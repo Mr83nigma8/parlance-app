@@ -5,12 +5,14 @@ plugins {
 
 android {
     namespace = "app.parlance"
-    // Android 17 with its first minor SDK update (37.1), which Compose 1.13 needs.
+    // Android 17 with its newest minor SDK update (37.2, QPR2). Minor SDK
+    // updates add APIs but no behavior changes; targetSdk stays 37.
     compileSdk {
         version = release(37) {
-            minorApiLevel = 1
+            minorApiLevel = 2
         }
     }
+    buildToolsVersion = "37.0.0"
 
     defaultConfig {
         // Final package name is confirmed before the first Play upload,
