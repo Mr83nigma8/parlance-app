@@ -3,8 +3,8 @@ agp = "9.5.3"
 kotlin = "2.4.21"
 # Compose 1.13 needs compileSdk 37.1 or later (set in app/build.gradle.kts).
 composeBom = "2026.11.01"
-coreKtx = "1.16.0"
-activityCompose = "1.10.1"
+coreKtx = "1.19.1"
+activityCompose = "1.13.0"
 junit = "4.13.2"
 
 [libraries]
