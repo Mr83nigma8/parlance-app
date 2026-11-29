@@ -12,6 +12,7 @@ Parlance (working name Wingman X) is an Android dating and communication compani
 | --- | --- |
 | Pre-implementation review | Done: [review doc](https://claude.ai/artifact/Q7MgVYJ5GwBA8Hehr2coQC) |
 | Owner approval to start building | Given 2026-11-29 |
+| Launch plan | Two waves; wave 1 targeted for weeks 21 to 22 (see docs/DECISIONS.md) |
 | Google Cloud and Firebase project | Created: `parlance-app`, used for development |
 | Android app | In progress: project skeleton, built in CI |
 | Backend and AI gateway | Not started |
@@ -40,7 +41,7 @@ docs/       Decisions, requirements checklist, privacy and security notes
 
 ## Builds
 
-GitHub Actions will build every push in the cloud, so nothing has to compile on a Chromebook. Test builds will go to Google Play's internal testing track and install from the Play Store. Today CI runs a secret scan and builds, tests and lints both versions of the Android app on every push. The newest test build of `main` is always at the [test-latest release](https://github.com/Mr83nigma8/parlance-app/releases/tag/test-latest), as two APKs you can install directly.
+GitHub Actions will build every push in the cloud, so nothing has to compile on a Chromebook. Test builds will go to Google Play's internal testing track and install from the Play Store. Every push runs a secret scan, and changes to the Android app also build, test and lint both versions. The newest test build of `main` is always at the [test-latest release](https://github.com/Mr83nigma8/parlance-app/releases/tag/test-latest), as two APKs you can install directly.
 
 ## Secrets
 

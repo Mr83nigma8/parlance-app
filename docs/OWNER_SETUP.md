@@ -13,7 +13,19 @@ These are the steps only you can take, in the order they're needed. Claude keeps
 | Connect GitHub Integration in claude.ai (Customize > Connectors), so Claude can add workflow files and work with git | Done, 2026-11-29 |
 | Create the Firebase project | Done, 2026-11-29: `parlance-app` (project number 871449109873) |
 | Send the build approval | Done, 2026-11-29, in chat |
+| Choose the two-wave launch and parallel workers | Done, 2026-11-29, in chat |
+| Confirm which wave X Dates, X Insights, rewarded ads, X Points and referrals belong to | Waiting |
+| Set a GitHub Actions budget (Settings > Billing and licensing > Budgets and alerts), for example $25 a month, so builds don't stop when the 2,000 free monthly minutes run out | Waiting |
 | Confirm the US-only, English-only launch | Done, 2026-11-29: English only for now |
+
+## Start now: these take weeks of calendar time
+
+| Step | Status |
+| --- | --- |
+| Form the LLC and request its D-U-N-S number | Not started |
+| Open the Google Play organization developer account once the D-U-N-S number arrives | Not started |
+| Start the trademark attorney's clearance search for Parlance | Not started |
+| Engage a lawyer to review the privacy policy, terms of service and dating-app terms (Claude drafts them) | Not started |
 
 ## Before the backend goes live
 
@@ -26,7 +38,6 @@ These are the steps only you can take, in the order they're needed. Claude keeps
 
 | Step | Status |
 | --- | --- |
-| Form the LLC, get its D-U-N-S number and open a Google Play organization developer account | Not started |
 | Create the app's upload key and store it as a GitHub secret (Claude will send exact steps) | Not started |
 
 ## Before billing and ads testing
@@ -39,5 +50,5 @@ These are the steps only you can take, in the order they're needed. Claude keeps
 
 | Step | Status |
 | --- | --- |
-| Trademark attorney clearance for Parlance | Not started |
-| Lawyer review of the privacy policy, terms of service and dating-app terms | Not started |
+| Trademark clearance received | Not started |
+| Lawyer's sign-off on the privacy policy, terms of service and dating-app terms | Not started |
