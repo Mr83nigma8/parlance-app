@@ -32,7 +32,7 @@ One row per section of the master specification. Status values: **Not started**,
 | 26 | Cost protection and financial model | Routing, caps, on-device AI, caching, alerts; five-size model drafted in the review | In progress | 1 |
 | 27 | Privacy and security | Encryption, minimization, prompt-injection defense, deletion and export, policy drafts for legal review. Done and tested in the AI gateway: masking, content-free logs, delimited prompts, request size limit | In progress | 1 |
 | 28 | Google Play compliance | Target API 37 (set in the build); foreground-service, accessibility and Data safety declarations; UGC and AI-report rules | In progress | 1 |
-| 29 | Quality assurance | Unit, UI and end-to-end tests; wrong-person and prompt-injection suites; device matrix | Not started | Both |
+| 29 | Quality assurance | Unit, UI and end-to-end tests; wrong-person and prompt-injection suites; device matrix. Today: Android unit tests and Robolectric screen tests run in CI for every module | In progress | Both |
 | 30 | Deliverables | Source, backend, admin, CI, docs, listing assets, signed-release instructions | In progress | 1 |
 | 31 | Launch and marketing | Listing, positioning, launch budget (decision due around week 26) | Not started | 1 |
 | 32 | Definition of completion | This checklist, kept current | In progress | Both |

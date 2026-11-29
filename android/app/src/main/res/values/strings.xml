@@ -1,8 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <!-- app_name is set per build version in app/build.gradle.kts. -->
-    <string name="tagline">Confidence. Amplified.</string>
-    <string name="edition_play_safe">Play-safe version</string>
-    <string name="edition_full">Full version</string>
-    <string name="build_label">%1$s, version %2$s</string>
-</resources>

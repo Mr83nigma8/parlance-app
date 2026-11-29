@@ -32,7 +32,7 @@ The requirement-by-requirement checklist is in [docs/REQUIREMENTS.md](docs/REQUI
 ## Planned layout
 
 ```
-android/    Android app (today one app module; feature, core, data and design-system modules follow)
+android/    Android app: build-logic conventions, :app, :core (common, designsystem) and one module per feature
 backend/    AI gateway for Cloud Run (TypeScript, Node.js 26, Fastify); built and tested in CI, not deployed yet
 command/    X Command admin web app (React, TypeScript)
 infra/      Google Cloud setup scripts

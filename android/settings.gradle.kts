@@ -1,4 +1,6 @@
 pluginManagement {
+    // Convention plugins shared by every module (see build-logic/).
+    includeBuild("build-logic")
     repositories {
         google {
             content {
@@ -22,3 +24,6 @@ dependencyResolutionManagement {
 
 rootProject.name = "Parlance"
 include(":app")
+include(":core:common")
+include(":core:designsystem")
+include(":feature:welcome")

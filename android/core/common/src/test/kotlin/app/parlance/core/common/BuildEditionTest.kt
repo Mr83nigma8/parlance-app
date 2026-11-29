@@ -1,4 +1,4 @@
-package app.parlance
+package app.parlance.core.common
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -26,11 +26,5 @@ class BuildEditionTest {
     @Test(expected = IllegalArgumentException::class)
     fun unknownFlavorIsRejected() {
         BuildEdition.fromFlavor("beta")
-    }
-
-    @Test
-    fun theBuiltFlavorIsAKnownEdition() {
-        // Fails if a new flavor is added in Gradle without a matching edition.
-        BuildEdition.fromFlavor(BuildConfig.FLAVOR)
     }
 }

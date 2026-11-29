@@ -1,4 +1,4 @@
-package app.parlance.ui.theme
+package app.parlance.core.designsystem.theme
 
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
