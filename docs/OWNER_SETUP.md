@@ -14,7 +14,7 @@ These are the steps only you can take, in the order they're needed. Claude keeps
 | Create the Firebase project | Done, 2026-11-29: `parlance-app` (project number 871449109873) |
 | Send the build approval | Done, 2026-11-29, in chat |
 | Choose the two-wave launch and parallel workers | Done, 2026-11-29, in chat |
-| Confirm which wave X Dates, X Insights, rewarded ads, X Points and referrals belong to | Waiting |
+| Confirm which wave X Dates, X Insights, rewarded ads, X Points and referrals belong to | Done, 2026-11-29: Dates, Insights and rewarded ads in wave 1; Points and referrals in wave 2 |
 | Set a GitHub Actions budget (Settings > Billing and licensing > Budgets and alerts), for example $25 a month, so builds don't stop when the 2,000 free monthly minutes run out | Waiting |
 | Confirm the US-only, English-only launch | Done, 2026-11-29: English only for now |
 

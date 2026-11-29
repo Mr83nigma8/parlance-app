@@ -12,7 +12,7 @@ Parlance (working name Wingman X) is an Android dating and communication compani
 | --- | --- |
 | Pre-implementation review | Done: [review doc](https://claude.ai/artifact/Q7MgVYJ5GwBA8Hehr2coQC) |
 | Owner approval to start building | Given 2026-11-29 |
-| Launch plan | Two waves; wave 1 targeted for weeks 21 to 22 (see docs/DECISIONS.md) |
+| Launch plan | Two waves; wave 1 targeted for weeks 23 to 24 (see docs/DECISIONS.md) |
 | Google Cloud and Firebase project | Created: `parlance-app`, used for development |
 | Android app | In progress: project skeleton, built in CI |
 | Backend and AI gateway | Not started |
