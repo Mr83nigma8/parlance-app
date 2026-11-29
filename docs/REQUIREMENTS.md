@@ -15,7 +15,7 @@ One row per section of the master specification. Status values: **Not started**,
 | 9 | X Voice | Imports of user-exported files, user's own writing only, style profiles, pause/reset/delete | Not started | 1 |
 | 10 | X Vault and wrong-person protection | Encrypted local Connections, provenance labels, two-sided firewall, confirmed merge and split | Not started | 1 |
 | 11 | Dashboard and reminders | Timelines, reminders, quiet hours, discreet notifications, no automatic messages | Not started | 1 |
-| 12 | X Dates | Venues from Google Maps grounding with attribution; no automatic bookings | Not started | 2 (to confirm) |
+| 12 | X Dates | Venues from Google Maps grounding with attribution; no automatic bookings | Not started | 1 |
 | 13 | X Shield | Scam and pressure checks; server-side check-in timers; time-limited location sharing; essentials free | Not started | 1 |
 | 14 | Photo library | System photo picker including Google Photos; categories; original and enhanced versions | Not started | 2 |
 | 15 | X Discover | On-device batch analysis and deduplication; no attractiveness scores | Not started | 2 |
@@ -23,11 +23,11 @@ One row per section of the master specification. Status values: **Not started**,
 | 17 | X Pose | CameraX with on-device landmarks; consented auto-capture; nothing retained | Not started | 2 |
 | 18 | X Lab community | Voluntary photos, suitability ratings, give-to-get voting, moderation, report and block | Not started | 2 |
 | 19 | X Makeover | Combined report and lineup; standalone purchase | Not started | 2 |
-| 20 | X Insights | Versions and results labelled actual, user-reported or estimated | Not started | 2 (to confirm) |
+| 20 | X Insights | Versions and results labelled actual, user-reported or estimated | Not started | 1 (message results; photo results in 2) |
 | 21 | Monetization | Free, Elite and one-time items through Play Billing and RevenueCat | Not started | 1 (one-time items arrive with their features) |
-| 22 | Rewarded ads | AdMob rewarded video on one screen; server-verified; Elite ad-free | Not started | 2 (to confirm) |
-| 23 | X Points | Server-authoritative ledger; self-improvement rewards; earned points never lost | Not started | 2 (to confirm) |
-| 24 | Referrals | Codes and links through Play Install Referrer; fraud checks; no contact uploads | Not started | 2 (to confirm) |
+| 22 | Rewarded ads | AdMob rewarded video on one screen; server-verified; Elite ad-free | Not started | 1 |
+| 23 | X Points | Server-authoritative ledger; self-improvement rewards; earned points never lost | Not started | 2 |
+| 24 | Referrals | Codes and links through Play Install Referrer; fraud checks; no contact uploads | Not started | 2 |
 | 25 | X Command | Analytics, finance, flags, moderation, support; MFA, roles, audit log | Not started | 1 essentials, 2 full dashboards |
 | 26 | Cost protection and financial model | Routing, caps, on-device AI, caching, alerts; five-size model drafted in the review | In progress | 1 |
 | 27 | Privacy and security | Encryption, minimization, prompt-injection defense, deletion and export, policy drafts for legal review | Not started | 1 |
