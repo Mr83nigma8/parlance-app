@@ -26,10 +26,6 @@ function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
 }
 
-function codePointLength(value: string): number {
-  return [...value].length;
-}
-
 /** Stops text that already looks like a placeholder from being mistaken for one. */
 function neutralizeBrackets(text: string): string {
   let out = text;
@@ -51,7 +47,7 @@ function buildNamePatterns(names: readonly string[]): NamePattern[] {
   const candidates = new Map<string, string>();
   const add = (value: string): void => {
     const key = value.toLowerCase();
-    if (codePointLength(value) >= 2 && !candidates.has(key)) {
+    if (value.length >= 2 && !candidates.has(key)) {
       candidates.set(key, value);
     }
   };
@@ -63,7 +59,7 @@ function buildNamePatterns(names: readonly string[]): NamePattern[] {
     }
   }
   return [...candidates.values()]
-    .sort((a, b) => codePointLength(b) - codePointLength(a))
+    .sort((a, b) => b.length - a.length)
     .map((canonical) => ({
       canonical,
       pattern: new RegExp(
