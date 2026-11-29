@@ -4,6 +4,10 @@ Newest first. "Owner" means the product owner decided. "Technical" means Claude 
 
 | Date | Area | Decision | Decided by |
 | --- | --- | --- | --- |
+| 2026-11-29 | Android modules | Gradle convention plugins in `android/build-logic` set the SDK levels, Java level, test logging and lint once for every module. Modules: `:app` (shell, build versions, navigation), `:core:common` (pure Kotlin, tested on the plain JVM), `:core:designsystem` (theme), `:feature:welcome`. Each new feature gets its own module. | Technical |
+| 2026-11-29 | Dependency injection | Hilt 2.60.1 with KSP 2.3.14. Hilt is Android's standard, and its Gradle plugin has supported AGP 9 since 2.59. | Technical |
+| 2026-11-29 | Navigation | Navigation 3 (1.2.2, stable). Each feature exposes a serializable route key, and the app keeps the back stack with `rememberNavBackStack`, so it survives configuration changes. | Technical |
+| 2026-11-29 | Android tests | JUnit 4 for logic, and Robolectric 4.18.1 to run Compose screen tests on the plain JVM in CI (Android 17, SDK 37) without an emulator. Emulator tests come with the keyboard and X Assist work, which needs real system services. | Technical |
 | 2026-11-29 | Backend runtime | The AI gateway runs on Node.js 26 'Lithium', the newest LTS, with Fastify 5.12 and zod 4.6 for request and response schemas. TypeScript is 6.0.3: 7.0 (the native compiler) is out, but typescript-eslint 8.74 only supports up to 6.0, so the move to 7 waits for it. | Technical |
 | 2026-11-29 | Backend lockfile | The workspace can't run npm, so on pull requests CI creates or refreshes `backend/package-lock.json` with `npm install --package-lock-only --ignore-scripts` and commits it to the branch. Builds of `main` install strictly from the committed lockfile with `npm ci`. | Technical |
 | 2026-11-29 | Backend checks | Vitest 5.1, ESLint 10.16 with typescript-eslint's strict type-checked rules, a strict `tsc` typecheck and a Docker build run in CI. No test calls a live model. | Technical |

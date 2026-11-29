@@ -48,11 +48,14 @@ jobs:
 
       - name: Build, test and lint both versions
         working-directory: android
+        # Unit tests: the app's two versions, every Android library module
+        # (testDebugUnitTest) and the pure Kotlin module. Lint: the app's two
+        # versions and every Android library module (lintDebug).
         run: >-
           gradle --stacktrace
           assemblePlaySafeDebug assembleFullDebug
-          testPlaySafeDebugUnitTest testFullDebugUnitTest
-          lintPlaySafeDebug lintFullDebug
+          testPlaySafeDebugUnitTest testFullDebugUnitTest testDebugUnitTest :core:common:test
+          lintPlaySafeDebug lintFullDebug lintDebug
 
       - name: Show what was built
         run: |
@@ -77,8 +80,8 @@ jobs:
         with:
           name: android-reports
           path: |
-            android/app/build/reports
-            android/app/build/test-results
+            android/**/build/reports
+            android/**/build/test-results
           retention-days: 7
 
   publish-test-build:

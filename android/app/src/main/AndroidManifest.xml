@@ -5,6 +5,7 @@
          device-to-device transfer. Parlance will offer its own end-to-end
          encrypted backup instead. -->
     <application
+        android:name=".ParlanceApplication"
         android:allowBackup="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:icon="@mipmap/ic_launcher"
