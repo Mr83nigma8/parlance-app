@@ -1,7 +1,7 @@
 version: 2
 updates:
-  # Keeps the pinned GitHub Actions current. Gradle and npm entries are
-  # added when the Android, backend and admin code lands.
+  # Keeps the pinned GitHub Actions current. npm entries are added when the
+  # backend and admin code lands.
   - package-ecosystem: github-actions
     directory: /
     schedule:
@@ -10,4 +10,13 @@ updates:
       prefix: "deps"
     groups:
       github-actions:
+        patterns: ["*"]
+  - package-ecosystem: gradle
+    directory: /android
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: "deps"
+    groups:
+      android:
         patterns: ["*"]

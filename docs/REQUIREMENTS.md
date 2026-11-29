@@ -6,7 +6,7 @@ One row per section of the master specification. Status values: **Not started**,
 | --- | --- | --- | --- |
 | 1 | Complete, commercial Android app and business | This repository; see the review doc | In progress |
 | 2 | Review, approvals, no hidden gaps | Review delivered 2026-11-28; build approval given 2026-11-29 | In progress |
-| 3 | Technical freedom, Chromebook-friendly | Kotlin/Compose, Firebase plus Cloud Run, cloud builds | In progress |
+| 3 | Technical freedom, Chromebook-friendly | Kotlin/Compose, Firebase plus Cloud Run; every build runs in CI | In progress |
 | 4 | Branding and visual identity | Parlance pending clearance; palette and logo after clearance | Not started |
 | 5 | Sign-in, onboarding, 18+ eligibility | Google and email sign-in, deletion and export, birth-date gate plus Play Age Signals, permission ladder | Not started |
 | 6 | X Assist floating assistant | `playSafe` and `full` build flavors; What Now?, paste, screenshot and share fallbacks | Not started |
@@ -31,9 +31,9 @@ One row per section of the master specification. Status values: **Not started**,
 | 25 | X Command | Analytics, finance, flags, moderation, support; MFA, roles, audit log | Not started |
 | 26 | Cost protection and financial model | Routing, caps, on-device AI, caching, alerts; five-size model drafted in the review | In progress |
 | 27 | Privacy and security | Encryption, minimization, prompt-injection defense, deletion and export, policy drafts for legal review | Not started |
-| 28 | Google Play compliance | Target API 37; foreground-service, accessibility and Data safety declarations; UGC and AI-report rules | Not started |
+| 28 | Google Play compliance | Target API 37 (set in the build); foreground-service, accessibility and Data safety declarations; UGC and AI-report rules | In progress |
 | 29 | Quality assurance | Unit, UI and end-to-end tests; wrong-person and prompt-injection suites; device matrix | Not started |
-| 30 | Deliverables | Source, backend, admin, CI, docs, listing assets, signed-release instructions | Not started |
+| 30 | Deliverables | Source, backend, admin, CI, docs, listing assets, signed-release instructions | In progress |
 | 31 | Launch and marketing | Listing, positioning, launch budget (decision due around week 26) | Not started |
 | 32 | Definition of completion | This checklist, kept current | In progress |
 | 33 | First response | Review delivered 2026-11-28 | Verified |
