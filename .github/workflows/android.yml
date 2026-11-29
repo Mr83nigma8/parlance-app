@@ -1,51 +1,28 @@
-name: CI
+name: Android
 
-# Scans for leaked secrets and builds the Android app. Jobs for the backend
-# and X Command are added as their code lands.
+# Builds, tests and lints both versions of the app when Android files change,
+# and publishes main's test build to the test-latest release.
 
 on:
   push:
     branches: [main]
+    paths:
+      - "android/**"
+      - ".github/workflows/android.yml"
   pull_request:
+    paths:
+      - "android/**"
+      - ".github/workflows/android.yml"
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: android-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  secret-scan:
-    name: Secret scan
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    env:
-      # Not an action, so Dependabot won't bump it. Check gitleaks releases now and then.
-      GITLEAKS_VERSION: 8.30.1
-    steps:
-      - name: Check out the full history
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-
-      - name: Install gitleaks
-        run: |
-          set -euo pipefail
-          base="https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}"
-          archive="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
-          cd "${RUNNER_TEMP}"
-          curl -fsSLO "${base}/${archive}"
-          curl -fsSLO "${base}/gitleaks_${GITLEAKS_VERSION}_checksums.txt"
-          sha256sum --check --ignore-missing "gitleaks_${GITLEAKS_VERSION}_checksums.txt"
-          tar -xzf "${archive}" gitleaks
-          echo "${RUNNER_TEMP}" >> "${GITHUB_PATH}"
-
-      - name: Scan every commit for secrets
-        run: gitleaks git --redact --verbose --no-banner .
-
   android:
     name: Android build
     runs-on: ubuntu-latest
@@ -106,9 +83,9 @@ jobs:
 
   publish-test-build:
     name: Publish test build
-    # Only builds of main, after every check has passed.
+    # Only builds of main, after the build and tests have passed.
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [secret-scan, android]
+    needs: [android]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
