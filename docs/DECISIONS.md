@@ -4,11 +4,11 @@ Newest first. "Owner" means the product owner decided. "Technical" means Claude 
 
 | Date | Area | Decision | Decided by |
 | --- | --- | --- | --- |
-| 2026-11-29 | Android build setup | AGP 9.5.3 with its built-in Kotlin, Kotlin 2.4.21, Gradle 9.6.0, compileSdk 37.1 and targetSdk 37 (Android 17), Compose BOM 2026.11.01 (Compose 1.13). Dependabot proposes updates weekly; CI must pass before any is merged. | Technical |
+| 2026-11-29 | Android build setup | AGP 9.5.3 with its built-in Kotlin, Kotlin 2.4.21, Gradle 9.9.2, compileSdk 37.1 and targetSdk 37 (Android 17), Compose BOM 2026.11.01 (Compose 1.13). Dependabot proposes updates weekly; CI must pass before any is merged. | Technical |
 | 2026-11-29 | Package name and minimum Android | `app.parlance`, to be confirmed before the first Play upload once the name is cleared. Minimum Android 10 (API 29), for the assistant role that X Assist uses. | Technical |
 | 2026-11-29 | Side-by-side versions | The Full version installs as its own app (`app.parlance.full`), so both versions can be compared on one phone. Test builds add `.debug`. | Technical |
 | 2026-11-29 | Android backup | Android cloud backup and device-to-device transfer are off for all app data. Parlance's own end-to-end encrypted backup replaces them. | Technical |
-| 2026-11-29 | CI tooling | CI installs Gradle 9.6.0 directly and uses the open-source basic cache in gradle/actions, so no extra license terms apply. A Gradle wrapper is added once CI can generate it. Dependabot currently can't propose updates for some AndroidX libraries (its cooldown filter drops every version of them), so those are checked by hand. | Technical |
+| 2026-11-29 | CI tooling | CI installs Gradle 9.9.2 directly and uses the open-source basic cache in gradle/actions, so no extra license terms apply. A Gradle wrapper is added once CI can generate it. Dependabot currently can't propose updates for some AndroidX libraries (its cooldown filter drops every version of them), so those are checked by hand. | Technical |
 | 2026-11-29 | Cloud projects | Firebase project `parlance-app` (number 871449109873) is for development and internal testing. Production gets its own project, built from the setup scripts before the closed beta, so test data never mixes with real users' data. | Technical |
 | 2026-11-28 | Name | Parlance replaces Wingman X, pending a trademark attorney's clearance. Flag for the attorney: Parlance Corporation (Woburn, MA) has used PARLANCE for speech-recognition call routing. | Owner |
 | 2026-11-28 | Keyboard | Visit mode by default: X Keyboard inserts a reply, then switches back to the user's usual keyboard. It stays a full keyboard that users may set as their default. | Owner |
