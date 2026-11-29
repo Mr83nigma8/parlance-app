@@ -4,7 +4,7 @@ Newest first. "Owner" means the product owner decided. "Technical" means Claude 
 
 | Date | Area | Decision | Decided by |
 | --- | --- | --- | --- |
-| 2026-11-29 | Android build setup | AGP 9.5.1 with its built-in Kotlin, Kotlin 2.4.20, Gradle 9.6.0, compileSdk and targetSdk 37 (Android 17), Compose BOM 2026.08.00 (Compose 1.12). The November BOM (Compose 1.13) needs compileSdk 37.1 and comes after the first green build. | Technical |
+| 2026-11-29 | Android build setup | AGP 9.5.3 with its built-in Kotlin, Kotlin 2.4.21, Gradle 9.6.0, compileSdk 37.1 and targetSdk 37 (Android 17), Compose BOM 2026.11.01 (Compose 1.13). Dependabot proposes updates weekly; CI must pass before any is merged. | Technical |
 | 2026-11-29 | Package name and minimum Android | `app.parlance`, to be confirmed before the first Play upload once the name is cleared. Minimum Android 10 (API 29), for the assistant role that X Assist uses. | Technical |
 | 2026-11-29 | Side-by-side versions | The Full version installs as its own app (`app.parlance.full`), so both versions can be compared on one phone. Test builds add `.debug`. | Technical |
 | 2026-11-29 | Android backup | Android cloud backup and device-to-device transfer are off for all app data. Parlance's own end-to-end encrypted backup replaces them. | Technical |
