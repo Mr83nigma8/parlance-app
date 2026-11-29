@@ -5,7 +5,7 @@ One row per section of the master specification. Status values: **Not started**,
 | § | Requirement | Plan or approved alternative | Status |
 | --- | --- | --- | --- |
 | 1 | Complete, commercial Android app and business | This repository; see the review doc | In progress |
-| 2 | Review, approvals, no hidden gaps | Review delivered 2026-11-28; build approval pending | In progress |
+| 2 | Review, approvals, no hidden gaps | Review delivered 2026-11-28; build approval given 2026-11-29 | In progress |
 | 3 | Technical freedom, Chromebook-friendly | Kotlin/Compose, Firebase plus Cloud Run, cloud builds | In progress |
 | 4 | Branding and visual identity | Parlance pending clearance; palette and logo after clearance | Not started |
 | 5 | Sign-in, onboarding, 18+ eligibility | Google and email sign-in, deletion and export, birth-date gate plus Play Age Signals, permission ladder | Not started |

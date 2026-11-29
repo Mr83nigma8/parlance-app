@@ -11,7 +11,7 @@ Newest first. "Owner" means the product owner decided. "Technical" means Claude 
 | 2026-11-28 | X Assist screen reading | Two build flavors from one codebase: `playSafe` (assistant mode, bubble capture, share, paste) and `full` (adds an opt-in accessibility reader, submitted with Play's declaration). `playSafe` ships if Play refuses `full`. | Owner |
 | 2026-11-28 | Pricing | Elite $14.99 a month or $99.99 a year, with an optional 7-day trial. One-time items as listed in spec §21. | Spec, confirmed in review |
 | 2026-11-28 | Free plan | Basic overlay, keyboard and limited AI, plus wrong-person protection within each conversation. Saved Connections and X Pose are Elite, with previews or trials. | Spec §21 |
-| 2026-11-28 | Launch market | United States, English only. | Default, awaiting owner confirmation |
+| 2026-11-28 | Launch market | United States, English only, for now. | Owner, confirmed 2026-11-29 |
 | 2026-11-28 | Play developer account | Organization account through an LLC with a D-U-N-S number. | Default, awaiting owner confirmation |
 | 2026-11-28 | Rewarded ads | AdMob rewarded video on one dedicated screen, never in the keyboard or overlay. Rewards are verified on the server, and no personal data reaches the ad SDK. | Technical |
 | 2026-11-28 | Stack | Kotlin and Jetpack Compose; Firebase plus Cloud Run in TypeScript; Gemini paid tier behind our gateway; RevenueCat over Play Billing; React admin. | Technical |
