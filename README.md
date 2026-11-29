@@ -1,0 +1,49 @@
+# Parlance
+
+**Confidence. Amplified.**
+
+Parlance (working name Wingman X) is an Android dating and communication companion. It helps people write better messages and remember what matters about each connection without mixing people up. It also helps them choose and take better photos, plan dates and stay safe, working alongside the dating and messaging apps they already use. It is not a dating app.
+
+> **Name status:** Parlance is the chosen name, pending a trademark attorney's clearance. Brand strings will live in one config file, so a rename stays cheap.
+
+## Status
+
+| Area | Status |
+| --- | --- |
+| Pre-implementation review | Done: [review doc](https://claude.ai/artifact/Q7MgVYJ5GwBA8Hehr2coQC) |
+| Owner approval to start building | Pending |
+| Google Cloud and Firebase project | Created: `parlance-app`, used for development |
+| Android app | Not started |
+| Backend and AI gateway | Not started |
+| X Command admin | Not started |
+
+The requirement-by-requirement checklist is in [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md). Every product decision is logged in [docs/DECISIONS.md](docs/DECISIONS.md). Steps only the owner can take are in [docs/OWNER_SETUP.md](docs/OWNER_SETUP.md).
+
+## Architecture at a glance
+
+- **Android app** in Kotlin and Jetpack Compose, with native services for the keyboard (input method), the assistant session and the floating overlay.
+- **Private data stays on the phone.** Connections, writing-style profiles and notes are stored encrypted, with keys held in the Android Keystore. Other people's messages are analyzed in the moment and never stored word for word.
+- **Backend** on Firebase (sign-in, App Check, Firestore, Storage, push, Remote Config) plus Cloud Run services in TypeScript, including the AI gateway.
+- **AI** through Gemini on the paid tier, behind our own gateway. The gateway enforces plan limits, safety filters and name masking, and keeps no message text in logs.
+- **Billing** through Google Play Billing and RevenueCat. Rewarded ads run through AdMob on one dedicated screen only.
+- **X Command** admin as a React and TypeScript web app on Firebase Hosting.
+
+## Planned layout
+
+```
+android/    Android app: one Gradle module per feature, plus core, data and design-system modules
+backend/    AI gateway and server services (TypeScript)
+command/    X Command admin web app (React, TypeScript)
+infra/      Google Cloud setup scripts
+docs/       Decisions, requirements checklist, privacy and security notes
+```
+
+## Builds
+
+GitHub Actions will build every push in the cloud, so nothing has to compile on a Chromebook. Test builds will go to Google Play's internal testing track and install from the Play Store. For now, CI runs a secret scan on every push.
+
+## Secrets
+
+Nothing secret is ever committed. GitHub Actions signs in to Google Cloud through Workload Identity Federation, so no service-account keys exist. Server API keys live in Google Secret Manager. The Play upload key lives in GitHub's encrypted secrets, with an offline backup the owner keeps.
+
+Google Cloud setup: see [infra/README.md](infra/README.md).
