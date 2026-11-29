@@ -40,7 +40,7 @@ docs/       Decisions, requirements checklist, privacy and security notes
 
 ## Builds
 
-GitHub Actions will build every push in the cloud, so nothing has to compile on a Chromebook. Test builds will go to Google Play's internal testing track and install from the Play Store. The first workflow, a secret scan on every push, will be added once Claude has GitHub's workflow permission.
+GitHub Actions will build every push in the cloud, so nothing has to compile on a Chromebook. Test builds will go to Google Play's internal testing track and install from the Play Store. For now, CI runs a secret scan on every push.
 
 ## Secrets
 

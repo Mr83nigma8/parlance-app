@@ -10,7 +10,7 @@ These are the steps only you can take, in the order they're needed. Claude keeps
 | Connect GitHub to Claude | Done, 2026-11-29 |
 | Create the private repository `parlance-app` | Done, 2026-11-29 |
 | Install both Claude GitHub apps (Claude, and Claude Github MCP Connector) | Done, 2026-11-29. Both can reach all your repositories. That's fine while `parlance-app` is the only one; limit them to it if you add others. |
-| Connect GitHub Integration in claude.ai (Customize > Connectors), so Claude can add workflow files and work with git | Waiting |
+| Connect GitHub Integration in claude.ai (Customize > Connectors), so Claude can add workflow files and work with git | Done, 2026-11-29 |
 | Create the Firebase project | Done, 2026-11-29: `parlance-app` (project number 871449109873) |
 | Send the build approval | Waiting |
 | Confirm the US-only, English-only launch (comment in the review doc) | Waiting |

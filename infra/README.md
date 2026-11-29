@@ -38,4 +38,4 @@ gcloud iam workload-identity-pools delete github --location=global
 | Google Play upload key | GitHub's encrypted Actions secrets, plus an offline backup you keep. Google holds the app signing key through Play App Signing. |
 | Your passwords and payment details | Never in this repository and never in chat. |
 
-If a secret is ever exposed, revoke or rotate it first, then clean up the history. Once it's added, the CI secret scan will check every push.
+If a secret is ever exposed, revoke or rotate it first, then clean up the history. The CI secret scan checks every push.
