@@ -40,7 +40,7 @@ docs/       Decisions, requirements checklist, privacy and security notes
 
 ## Builds
 
-GitHub Actions will build every push in the cloud, so nothing has to compile on a Chromebook. Test builds will go to Google Play's internal testing track and install from the Play Store. Today CI runs a secret scan and builds, tests and lints both versions of the Android app on every push; the test APKs can be downloaded from each run.
+GitHub Actions will build every push in the cloud, so nothing has to compile on a Chromebook. Test builds will go to Google Play's internal testing track and install from the Play Store. Today CI runs a secret scan and builds, tests and lints both versions of the Android app on every push. The newest test build of `main` is always at the [test-latest release](https://github.com/Mr83nigma8/parlance-app/releases/tag/test-latest), as two APKs you can install directly.
 
 ## Secrets
 

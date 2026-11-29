@@ -82,7 +82,8 @@ jobs:
           aapt2="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)aapt2"
           for apk in android/app/build/outputs/apk/*/debug/*.apk; do
             echo "== ${apk##*/} ($(du -h "$apk" | cut -f1))"
-            "$aapt2" dump badging "$apk" | grep -E "^(package|sdkVersion|targetSdkVersion|application-label):"
+            "$aapt2" dump badging "$apk" | grep -E "^(package|minSdkVersion|targetSdkVersion|application-label):"
+            "$(dirname "$aapt2")/apksigner" verify --print-certs "$apk" | grep "certificate DN"
           done
 
       - name: Upload test APKs
@@ -102,3 +103,34 @@ jobs:
             android/app/build/reports
             android/app/build/test-results
           retention-days: 7
+
+  publish-test-build:
+    name: Publish test build
+    # Only builds of main, after every check has passed.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [secret-scan, android]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Download the APKs
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: parlance-debug-apks
+          path: apks
+
+      - name: Replace the test-latest release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          cp "$(find apks -name app-playSafe-debug.apk)" Parlance-test.apk
+          cp "$(find apks -name app-full-debug.apk)" Parlance-Full-test.apk
+          gh release delete test-latest --yes --cleanup-tag || true
+          gh release create test-latest Parlance-test.apk Parlance-Full-test.apk \
+            --prerelease \
+            --target "$GITHUB_SHA" \
+            --title "Test build ${GITHUB_RUN_NUMBER}" \
+            --notes "Newest test build of main (commit ${GITHUB_SHA::7}). Parlance-test.apk is the Play-safe version; Parlance-Full-test.apk is the Full version. Test builds only, never for the Play Store."
