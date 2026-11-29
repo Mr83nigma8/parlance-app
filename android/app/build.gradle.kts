@@ -42,6 +42,19 @@ android {
         }
     }
 
+    signingConfigs {
+        // Test builds only (package names ending in .debug). The key is checked
+        // in on purpose so every new test build installs over the last one. It
+        // can't publish to Google Play: release builds use the Play upload key.
+        getByName("debug") {
+            storeFile = file("test-signing.p12")
+            storeType = "pkcs12"
+            storePassword = "parlance-test"
+            keyAlias = "parlance-test"
+            keyPassword = "parlance-test"
+        }
+    }
+
     buildTypes {
         debug {
             applicationIdSuffix = ".debug"

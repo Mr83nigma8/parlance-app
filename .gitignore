@@ -42,3 +42,5 @@ ui-debug.log
 *-sa-key.json
 gha-creds-*.json
 secrets/
+# Test-build signing key, checked in on purpose (see docs/DECISIONS.md)
+!android/app/test-signing.p12

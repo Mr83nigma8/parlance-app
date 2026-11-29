@@ -4,6 +4,8 @@ Newest first. "Owner" means the product owner decided. "Technical" means Claude 
 
 | Date | Area | Decision | Decided by |
 | --- | --- | --- | --- |
+| 2026-11-29 | Test-build signing | Test builds (package names ending in `.debug`) are signed with a key checked into the repository, so each new test build installs over the last one and keeps its data. The key can't publish to Google Play; release builds use the Play upload key from GitHub secrets. The secret scanner allows this one file. | Technical |
+| 2026-11-29 | Test-build downloads | Each passing build of `main` replaces the `test-latest` pre-release with fresh APKs, giving one fixed link for test installs until Firebase App Distribution or Play internal testing takes over. | Technical |
 | 2026-11-29 | Versions | Use the latest stable version of every tool, library, SDK and GitHub Action. Alpha, beta and release-candidate versions only if the owner asks. | Owner |
 | 2026-11-29 | Android build setup | AGP 9.5.3 with its built-in Kotlin, Kotlin 2.4.21, Gradle 9.9.2, Java 27 to run builds, build tools 37.0.0, compileSdk 37.2 (Android 17 QPR2) and targetSdk 37 (minor SDK versions can't be targets), Compose BOM 2026.11.01 (Compose 1.13), JUnit 4.13.2 (Android's test tools run on JUnit 4). App code compiles at the Java 17 language level. Dependabot proposes updates weekly; CI must pass before any is merged. | Technical |
 | 2026-11-29 | Package name and minimum Android | `app.parlance`, to be confirmed before the first Play upload once the name is cleared. Minimum Android 10 (API 29), for the assistant role that X Assist uses. | Technical |

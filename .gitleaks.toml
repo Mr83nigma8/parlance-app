@@ -1,0 +1,7 @@
+# Secret scanner settings: the default rules, plus one intentional exception.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Test-build signing key, checked in on purpose (see docs/DECISIONS.md)"
+paths = ["""^android/app/test-signing\\.p12$"""]
