@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Parlance Keyboard Test</string>
+    <string name="keyboard_name">Parlance Keyboard Test</string>
+    <string name="subtype_label">English (US)</string>
+
+    <!-- Keyboard panel -->
+    <string name="panel_label">Sample text, not real suggestions. Tap one to insert it.</string>
+    <string name="not_available">Not available in this field</string>
+    <string name="back_to_keyboard">Back to my keyboard</string>
+
+    <!-- Setup screen -->
+    <string name="setup_title">Parlance keyboard test</string>
+    <string name="setup_intro">This test app checks one thing: whether Parlance can pop in to insert a reply and then hand you straight back to your usual keyboard. The replies are fixed sample text, not AI, and the app has no internet access.</string>
+    <string name="status_not_turned_on">Status: not turned on yet</string>
+    <string name="status_turned_on">Status: turned on, but not your current keyboard</string>
+    <string name="status_selected">Status: it\'s your current keyboard</string>
+    <string name="try_here_hint">Try it here</string>
+    <string name="try_password_hint">Password box: the test keyboard should refuse</string>
+    <string name="setup_steps">1. Tap Open keyboard settings and turn on Parlance Keyboard Test. Android warns that a keyboard can see what you type; it shows that warning for every keyboard.\n2. Tap the Try it here box so your usual keyboard opens.\n3. Tap Switch keyboard, or your keyboard\'s globe or switch key, and pick Parlance Keyboard Test.\n4. Tap a sample reply. It should appear in the box, and your usual keyboard should come straight back.\n5. Try the password box too. The test keyboard should say it\'s not available there.</string>
+    <string name="open_settings">Open keyboard settings</string>
+    <string name="switch_keyboard">Switch keyboard</string>
+    <string name="privacy_note">Nothing you type is saved, logged or sent anywhere.</string>
+</resources>

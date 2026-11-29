@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Placeholder colors, matching the main app until the brand is designed. -->
+    <color name="ic_launcher_background">#E5604D</color>
+    <color name="panel_background">#F6F4F1</color>
+    <color name="panel_text">#1B1F3B</color>
+    <color name="panel_warning">#B3261E</color>
+</resources>
