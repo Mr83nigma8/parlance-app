@@ -30,7 +30,7 @@ One row per section of the master specification. Status values: **Not started**,
 | 24 | Referrals | Codes and links through Play Install Referrer; fraud checks; no contact uploads | Not started | 2 |
 | 25 | X Command | Analytics, finance, flags, moderation, support; MFA, roles, audit log | Not started | 1 essentials, 2 full dashboards |
 | 26 | Cost protection and financial model | Routing, caps, on-device AI, caching, alerts; five-size model drafted in the review | In progress | 1 |
-| 27 | Privacy and security | Encryption, minimization, prompt-injection defense, deletion and export, policy drafts for legal review | Not started | 1 |
+| 27 | Privacy and security | Encryption, minimization, prompt-injection defense, deletion and export, policy drafts for legal review. Done and tested in the AI gateway: masking, content-free logs, delimited prompts, request size limit | In progress | 1 |
 | 28 | Google Play compliance | Target API 37 (set in the build); foreground-service, accessibility and Data safety declarations; UGC and AI-report rules | In progress | 1 |
 | 29 | Quality assurance | Unit, UI and end-to-end tests; wrong-person and prompt-injection suites; device matrix | Not started | Both |
 | 30 | Deliverables | Source, backend, admin, CI, docs, listing assets, signed-release instructions | In progress | 1 |

@@ -33,7 +33,7 @@ The requirement-by-requirement checklist is in [docs/REQUIREMENTS.md](docs/REQUI
 
 ```
 android/    Android app (today one app module; feature, core, data and design-system modules follow)
-backend/    AI gateway and server services (TypeScript)
+backend/    AI gateway for Cloud Run (TypeScript, Node.js 26, Fastify); built and tested in CI, not deployed yet
 command/    X Command admin web app (React, TypeScript)
 infra/      Google Cloud setup scripts
 docs/       Decisions, requirements checklist, privacy and security notes

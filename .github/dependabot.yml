@@ -1,7 +1,7 @@
 version: 2
 updates:
-  # Keeps the pinned GitHub Actions current. npm entries are added when the
-  # backend and admin code lands.
+  # Keeps the pinned GitHub Actions current. An npm entry for X Command is
+  # added when its code lands.
   - package-ecosystem: github-actions
     directory: /
     schedule:
@@ -19,4 +19,13 @@ updates:
       prefix: "deps"
     groups:
       android:
+        patterns: ["*"]
+  - package-ecosystem: npm
+    directory: /backend
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: "deps"
+    groups:
+      backend:
         patterns: ["*"]
