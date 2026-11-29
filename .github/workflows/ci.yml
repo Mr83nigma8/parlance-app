@@ -69,10 +69,6 @@ jobs:
           # The open-source cache: free for private repositories, no extra terms.
           cache-provider: basic
 
-      - name: List available Android SDK packages (temporary)
-        run: |
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --list 2>/dev/null | grep -E "build-tools;|platforms;android-3[7-9]" | sort -u || true
-
       - name: Build, test and lint both versions
         working-directory: android
         run: >-
