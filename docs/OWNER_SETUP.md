@@ -33,6 +33,7 @@ These are the steps only you can take, in the order they're needed. Claude keeps
 | --- | --- |
 | Move the Firebase project to the Blaze (pay-as-you-go) plan and set a budget alert in Cloud Billing | Not started |
 | Run `infra/setup-github-ci.sh` in Cloud Shell and send Claude the three lines it prints (see [infra/README.md](../infra/README.md)) | Not started |
+| Turn on Vertex AI in the `parlance-app` project, so the AI gateway can reach Gemini (Claude will send exact steps) | Not started |
 
 ## Before the first Play Store test build
 
