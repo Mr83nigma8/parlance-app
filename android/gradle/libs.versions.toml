@@ -1,8 +1,7 @@
 [versions]
 agp = "9.5.3"
 kotlin = "2.4.21"
-# Compose 1.12 (compileSdk 37). The November '26 BOM moves to Compose 1.13,
-# which needs compileSdk 37.1; that upgrade comes after the first green build.
+# Compose 1.13 needs compileSdk 37.1 or later (set in app/build.gradle.kts).
 composeBom = "2026.11.01"
 coreKtx = "1.16.0"
 activityCompose = "1.10.1"
