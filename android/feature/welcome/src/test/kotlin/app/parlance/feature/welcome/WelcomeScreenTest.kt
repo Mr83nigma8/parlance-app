@@ -1,7 +1,7 @@
 package app.parlance.feature.welcome
 
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import app.parlance.core.common.BuildEdition
 import app.parlance.core.designsystem.theme.ParlanceTheme

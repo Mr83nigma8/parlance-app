@@ -29,9 +29,13 @@ internal object ParlanceSdk {
 internal val Project.libs: VersionCatalog
     get() = extensions.getByType<VersionCatalogsExtension>().named("libs")
 
-/** Lists every test result in the build log, so CI shows exactly what ran. */
+/**
+ * Lists every test result in the build log, so CI shows exactly what ran, and lets
+ * Robolectric's native runtime load without the JDK's restricted-method warnings.
+ */
 internal fun Project.configureTestLogging() {
     tasks.withType<Test>().configureEach {
+        jvmArgs("--enable-native-access=ALL-UNNAMED")
         testLogging {
             events("passed", "skipped", "failed")
         }
