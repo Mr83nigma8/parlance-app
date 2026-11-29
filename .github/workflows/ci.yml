@@ -77,6 +77,14 @@ jobs:
           testPlaySafeDebugUnitTest testFullDebugUnitTest
           lintPlaySafeDebug lintFullDebug
 
+      - name: Show what was built
+        run: |
+          aapt2="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)aapt2"
+          for apk in android/app/build/outputs/apk/*/debug/*.apk; do
+            echo "== ${apk##*/} ($(du -h "$apk" | cut -f1))"
+            "$aapt2" dump badging "$apk" | grep -E "^(package|sdkVersion|targetSdkVersion|application-label):"
+          done
+
       - name: Upload test APKs
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

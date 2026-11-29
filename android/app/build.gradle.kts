@@ -61,6 +61,13 @@ android {
     }
 }
 
+// List every test result in the build log, so CI shows exactly what ran.
+tasks.withType<Test>().configureEach {
+    testLogging {
+        events("passed", "skipped", "failed")
+    }
+}
+
 dependencies {
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.core.ktx)
