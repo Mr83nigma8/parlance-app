@@ -1,0 +1,42 @@
+# Owner setup checklist
+
+These are the steps only you can take, in the order they're needed. Claude keeps this list current. None of them asks you to paste a password, key or token into chat. The full list of accounts, services and costs is in the [review doc](https://claude.ai/artifact/Q7MgVYJ5GwBA8Hehr2coQC).
+
+## Now
+
+| Step | Status |
+| --- | --- |
+| Create the GitHub account `Mr83nigma8` | Done |
+| Connect GitHub to Claude | Done, 2026-11-29 |
+| Create the private repository `parlance-app` | Done, 2026-11-29 |
+| Install both Claude GitHub apps (Claude, and Claude Github MCP Connector) | Done, 2026-11-29. Both can reach all your repositories. That's fine while `parlance-app` is the only one; limit them to it if you add others. |
+| Create the Firebase project | Done, 2026-11-29: `parlance-app` (project number 871449109873) |
+| Send the build approval | Waiting |
+| Confirm the US-only, English-only launch (comment in the review doc) | Waiting |
+
+## Before the backend goes live
+
+| Step | Status |
+| --- | --- |
+| Move the Firebase project to the Blaze (pay-as-you-go) plan and set a budget alert in Cloud Billing | Not started |
+| Run `infra/setup-github-ci.sh` in Cloud Shell and send Claude the three lines it prints (see [infra/README.md](../infra/README.md)) | Not started |
+
+## Before the first Play Store test build
+
+| Step | Status |
+| --- | --- |
+| Form the LLC, get its D-U-N-S number and open a Google Play organization developer account | Not started |
+| Create the app's upload key and store it as a GitHub secret (Claude will send exact steps) | Not started |
+
+## Before billing and ads testing
+
+| Step | Status |
+| --- | --- |
+| Create RevenueCat and AdMob accounts and link them to Play (Claude will send exact steps) | Not started |
+
+## Before launch
+
+| Step | Status |
+| --- | --- |
+| Trademark attorney clearance for Parlance | Not started |
+| Lawyer review of the privacy policy, terms of service and dating-app terms | Not started |

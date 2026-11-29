@@ -1,0 +1,11 @@
+version: 2
+updates:
+  # Keeps the pinned GitHub Actions current. Gradle and npm entries are
+  # added when the Android, backend and admin code lands.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      github-actions:
+        patterns: ["*"]
