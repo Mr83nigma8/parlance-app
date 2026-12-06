@@ -152,12 +152,23 @@ ensure_service_account "${CI_SA_NAME}" "GitHub Actions CI" \
 ensure_service_account "${RUNTIME_SA_NAME}" "AI gateway (Cloud Run)" \
   "Runs the Parlance AI gateway on Cloud Run"
 
-echo "6/9 Letting only that repository use the CI service account..."
+echo "6/9 Letting only builds of main in that repository use the CI service account..."
+# The provider above only accepts this repository. Within it, only workflows
+# running on main (pushes to main, and manual runs started from main) may act
+# as github-ci: other branches and pull requests can't, even if they change a
+# workflow file.
 with_retry gcloud iam service-accounts add-iam-policy-binding "${ci_sa}" \
   --project="${project}" \
   --role="roles/iam.workloadIdentityUser" \
-  --member="principalSet://iam.googleapis.com/${pool_name}/attribute.repository/${GITHUB_REPO}" \
+  --member="principalSet://iam.googleapis.com/${pool_name}/attribute.ref/refs/heads/main" \
   --condition=None
+# Earlier versions of this script let every branch of the repository use the
+# account. Remove that grant if it's there.
+gcloud iam service-accounts remove-iam-policy-binding "${ci_sa}" \
+  --project="${project}" \
+  --role="roles/iam.workloadIdentityUser" \
+  --member="principalSet://iam.googleapis.com/${pool_name}/attribute.repository/${GITHUB_REPO}" \
+  --condition=None >/dev/null 2>&1 || true
 
 echo "7/9 Creating the store for the gateway's container images..."
 if ! gcloud artifacts repositories describe "${REPOSITORY}" \

@@ -32,7 +32,7 @@ It's safe to run again: anything that already exists is left as it is, and anyth
 | --- | --- | --- |
 | `gateway-runtime` (the AI gateway on Cloud Run) | Vertex AI User | Call Gemini |
 | | Firebase Authentication Viewer | Check that a signed-in account hasn't been disabled or signed out |
-| `github-ci` (GitHub Actions) | Workload Identity User, from this repository only | Sign in without a key |
+| `github-ci` (GitHub Actions) | Workload Identity User, for workflows running on `main` in this repository only | Sign in without a key. Pull requests and other branches can't use it, even if they change a workflow file: outside coding agents push branches here. |
 | | Cloud Run Admin | Deploy the gateway and keep it open to the app. Cloud Run Developer can't make a service public. |
 | | Artifact Registry Writer, on the `parlance` repository only | Push the gateway's images |
 | | Service Account User, on `gateway-runtime` only | Deploy the gateway as `gateway-runtime`. Not granted project-wide, so CI can't act as any other account. |

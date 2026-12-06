@@ -1,7 +1,8 @@
 name: Firebase setup
 
-# Run by hand (Actions > Firebase setup > Run workflow) after the owner has run
-# infra/setup-github-ci.sh. It registers the Android apps in Firebase, adds the
+# Run by hand from main (Actions > Firebase setup > Run workflow) after the
+# owner has run infra/setup-github-ci.sh: only runs on main can sign in to
+# Google Cloud. It registers the Android apps in Firebase, adds the
 # test key's fingerprints, turns on Anonymous sign-in, creates the App
 # Distribution group "testers", and pushes android/app/google-services.json to
 # the firebase-config branch for review. It never opens a pull request.

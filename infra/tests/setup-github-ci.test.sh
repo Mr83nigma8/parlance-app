@@ -13,10 +13,13 @@ trap 'rm -rf "${work}"' EXIT
 
 CI_SA="github-ci@parlance-app.iam.gserviceaccount.com"
 RUNTIME_SA="gateway-runtime@parlance-app.iam.gserviceaccount.com"
-PRINCIPAL_SET="principalSet://iam.googleapis.com/projects/871449109873/locations/global/workloadIdentityPools/github/attribute.repository/Mr83nigma8/parlance-app"
+POOL="principalSet://iam.googleapis.com/projects/871449109873/locations/global/workloadIdentityPools/github"
+MAIN_ONLY="${POOL}/attribute.ref/refs/heads/main"
+WHOLE_REPOSITORY="${POOL}/attribute.repository/Mr83nigma8/parlance-app"
 
 # Every grant the script should make, and nothing else: no Owner or Editor,
-# and Service Account User only on the gateway's own service account.
+# Service Account User only on the gateway's own service account, and only
+# builds of main may act as github-ci.
 sort >"${work}/expected-grants" <<EOF
 project projects/parlance-app/roles/ciFirebaseSetup serviceAccount:${CI_SA}
 project roles/aiplatform.user serviceAccount:${RUNTIME_SA}
@@ -25,7 +28,7 @@ project roles/firebaseauth.viewer serviceAccount:${RUNTIME_SA}
 project roles/run.admin serviceAccount:${CI_SA}
 repository:parlance roles/artifactregistry.writer serviceAccount:${CI_SA}
 service-account:${RUNTIME_SA} roles/iam.serviceAccountUser serviceAccount:${CI_SA}
-service-account:${CI_SA} roles/iam.workloadIdentityUser ${PRINCIPAL_SET}
+service-account:${CI_SA} roles/iam.workloadIdentityUser ${MAIN_ONLY}
 EOF
 
 sort >"${work}/expected-apis" <<'EOF'
@@ -101,6 +104,19 @@ check "updates the custom role instead of creating it" contains "${dir}/calls.lo
 check "leaves the same grants in place" \
   same_lines "${work}/expected-grants" <(sort -u "${dir}/grants")
 check "doesn't wait for anything" test ! -s "${dir}/sleeps.log"
+show_output_if_failed "${before}" "${dir}/output.txt"
+
+echo "== Upgrading from an earlier version that let every branch sign in"
+dir="${work}/upgrade"
+before=${failures}
+mkdir -p "${dir}/resources" && : >"${dir}/billing-on"
+for resource in pool provider sa-github-ci; do : >"${dir}/resources/${resource}"; done
+echo "service-account:${CI_SA} roles/iam.workloadIdentityUser ${WHOLE_REPOSITORY}" >"${dir}/grants"
+run_setup "${dir}"
+check "exits successfully" equals 0 "${status}"
+check "removes the grant to every branch" lacks "${dir}/grants" "${WHOLE_REPOSITORY}"
+check "leaves exactly the expected grants" \
+  same_lines "${work}/expected-grants" <(sort -u "${dir}/grants")
 show_output_if_failed "${before}" "${dir}/output.txt"
 
 echo "== Billing off"

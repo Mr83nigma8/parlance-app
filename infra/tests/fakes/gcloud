@@ -110,6 +110,16 @@ case "${command_line}" in
     [[ "$(flag condition)" == "None" ]] || unexpected "$@" "(missing --condition=None)"
     grant "service-account:${words[3]}"
     ;;
+  "iam service-accounts remove-iam-policy-binding "*)
+    has "sa-${words[3]%%@*}" || not_found "service account ${words[3]}"
+    binding="service-account:${words[3]} $(flag role) $(flag member)"
+    if ! grep -qxF -- "${binding}" "${state}/grants" 2>/dev/null; then
+      echo "ERROR: (gcloud) Policy binding with the specified principal, role, and condition not found!" >&2
+      exit 1
+    fi
+    grep -vxF -- "${binding}" "${state}/grants" >"${state}/grants.new" || true
+    mv "${state}/grants.new" "${state}/grants"
+    ;;
   "iam roles describe ciFirebaseSetup")
     has role-ciFirebaseSetup || not_found "role ciFirebaseSetup"
     echo ""   # the "deleted" field: empty while the role is in use
