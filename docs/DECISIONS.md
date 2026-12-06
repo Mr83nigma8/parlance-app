@@ -4,6 +4,8 @@ Newest first. "Owner" means the product owner decided. "Technical" means Claude 
 
 | Date | Area | Decision | Decided by |
 | --- | --- | --- | --- |
+| 2026-12-06 | Concept test build first | Before the rest of wave 1, get the core loop working end to end on real phones for the owner and a few testers: capture a conversation, get AI reply suggestions for a goal and tone, insert the reply, with each person's notes kept separate. Test builds reach testers through Firebase App Distribution. The business steps (LLC, Play account, lawyer) run on the owner's own schedule. | Owner |
+| 2026-12-06 | Outside coding agents | Codex (ChatGPT) and Jules (Gemini) may take self-contained tasks from docs/tasks/ on their own branches. AGENTS.md gives them the same rules, their pull requests must pass the same CI, and Claude reviews and merges. The master specification lives in docs/spec/ so every agent can read it. | Owner |
 | 2026-11-29 | Android modules | Gradle convention plugins in `android/build-logic` set the SDK levels, Java level, test logging and lint once for every module. Modules: `:app` (shell, build versions, navigation), `:core:common` (pure Kotlin, tested on the plain JVM), `:core:designsystem` (theme), `:feature:welcome`. Each new feature gets its own module. | Technical |
 | 2026-11-29 | Dependency injection | Hilt 2.60.1 with KSP 2.3.14. Hilt is Android's standard, and its Gradle plugin has supported AGP 9 since 2.59. | Technical |
 | 2026-11-29 | Navigation | Navigation 3 (1.2.2, stable). Each feature exposes a serializable route key, and the app keeps the back stack with `rememberNavBackStack`, so it survives configuration changes. | Technical |
