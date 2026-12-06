@@ -26,6 +26,11 @@ updates:
       interval: weekly
     commit-message:
       prefix: "deps"
+    ignore:
+      # typescript-eslint doesn't support TypeScript 7 yet. Remove this once it does
+      # (checked by hand at each milestone, per CLAUDE.md).
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
     groups:
       backend:
         patterns: ["*"]
