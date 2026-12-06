@@ -3,8 +3,10 @@ package app.parlance.feature.welcome
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import app.parlance.core.common.BuildEdition
 import app.parlance.core.designsystem.theme.ParlanceTheme
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -23,7 +25,12 @@ class WelcomeScreenTest {
     fun showsTheNameTaglineAndPlaySafeBuild() {
         composeRule.setContent {
             ParlanceTheme {
-                WelcomeScreen(appName = "Parlance", edition = BuildEdition.PLAY_SAFE, versionName = "0.1.0")
+                WelcomeScreen(
+                    appName = "Parlance",
+                    edition = BuildEdition.PLAY_SAFE,
+                    versionName = "0.1.0",
+                    onGetReplyIdeas = {},
+                )
             }
         }
 
@@ -36,11 +43,35 @@ class WelcomeScreenTest {
     fun namesTheFullBuild() {
         composeRule.setContent {
             ParlanceTheme {
-                WelcomeScreen(appName = "Parlance Full", edition = BuildEdition.FULL, versionName = "0.1.0-full")
+                WelcomeScreen(
+                    appName = "Parlance Full",
+                    edition = BuildEdition.FULL,
+                    versionName = "0.1.0-full",
+                    onGetReplyIdeas = {},
+                )
             }
         }
 
         composeRule.onNodeWithText("Parlance Full").assertIsDisplayed()
         composeRule.onNodeWithText("Full version, version 0.1.0-full").assertIsDisplayed()
+    }
+
+    @Test
+    fun theReplyButtonOpensReplyIdeas() {
+        var opened = 0
+        composeRule.setContent {
+            ParlanceTheme {
+                WelcomeScreen(
+                    appName = "Parlance",
+                    edition = BuildEdition.PLAY_SAFE,
+                    versionName = "0.1.0",
+                    onGetReplyIdeas = { opened++ },
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Get reply ideas").assertIsDisplayed().performClick()
+
+        assertEquals(1, opened)
     }
 }

@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -22,12 +23,14 @@ import app.parlance.core.designsystem.theme.ParlanceTheme
  * Placeholder first screen for the project skeleton. Onboarding replaces it.
  *
  * @param appName the installed app's name, which differs per build version.
+ * @param onGetReplyIdeas opens the reply screen.
  */
 @Composable
 fun WelcomeScreen(
     appName: String,
     edition: BuildEdition,
     versionName: String,
+    onGetReplyIdeas: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -47,6 +50,9 @@ fun WelcomeScreen(
             style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.primary,
         )
+        Button(onClick = onGetReplyIdeas, modifier = Modifier.padding(vertical = 12.dp)) {
+            Text(stringResource(R.string.welcome_get_reply_ideas))
+        }
         Text(
             text = stringResource(R.string.welcome_build_label, stringResource(edition.labelRes()), versionName),
             style = MaterialTheme.typography.bodyMedium,
@@ -66,6 +72,11 @@ internal fun BuildEdition.labelRes(): Int = when (this) {
 @Composable
 private fun WelcomeScreenPreview() {
     ParlanceTheme {
-        WelcomeScreen(appName = "Parlance", edition = BuildEdition.PLAY_SAFE, versionName = "0.1.0")
+        WelcomeScreen(
+            appName = "Parlance",
+            edition = BuildEdition.PLAY_SAFE,
+            versionName = "0.1.0",
+            onGetReplyIdeas = {},
+        )
     }
 }

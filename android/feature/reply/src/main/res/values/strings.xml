@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="reply_title">Reply ideas</string>
+    <string name="reply_back">Back</string>
+    <string name="reply_clear">Clear</string>
+
+    <string name="reply_conversation_hint">Paste the chat here, or share it to Parlance from another app. Start each line with “Me:” or “Them:”, or tap a message below to switch who sent it.</string>
+    <string name="reply_conversation_label">Conversation</string>
+    <string name="reply_conversation_placeholder">Them: their message\nMe: your reply</string>
+    <string name="reply_paste">Paste</string>
+
+    <string name="reply_messages_title">Who said what</string>
+    <string name="reply_speaker_me">Me</string>
+    <string name="reply_speaker_them">Them</string>
+    <string name="reply_switch_speaker">Switch who sent this</string>
+    <plurals name="reply_left_out">
+        <item quantity="one">This chat is long, so %d older message isn\'t sent.</item>
+        <item quantity="other">This chat is long, so %d older messages aren\'t sent.</item>
+    </plurals>
+
+    <string name="reply_goal_title">Goal</string>
+    <string name="reply_tone_title">Tone</string>
+    <string name="reply_choices_are_placeholders">Goal and tone names are placeholders in this test build.</string>
+    <!-- PLACEHOLDER wording for the provisional goals and tones of the AI gateway. The owner decides the final names. -->
+    <string name="reply_goal_keep_it_going">Keep it going</string>
+    <string name="reply_goal_ask_them_out">Ask them out</string>
+    <string name="reply_goal_make_plans">Make plans</string>
+    <string name="reply_goal_flirt">Flirt</string>
+    <string name="reply_goal_clarify">Clarify</string>
+    <string name="reply_goal_smooth_things_over">Smooth things over</string>
+    <string name="reply_goal_end_kindly">End it kindly</string>
+    <string name="reply_tone_playful">Playful</string>
+    <string name="reply_tone_warm">Warm</string>
+    <string name="reply_tone_confident">Confident</string>
+    <string name="reply_tone_direct">Direct</string>
+    <string name="reply_tone_calm">Calm</string>
+
+    <string name="reply_get_ideas">Get reply ideas</string>
+    <string name="reply_loading">Getting reply ideas…</string>
+
+    <string name="reply_copy">Copy</string>
+    <string name="reply_copied">Copied</string>
+    <string name="reply_clip_label">Reply idea</string>
+    <string name="reply_use_with_keyboard">Use with Parlance Keyboard (coming soon)</string>
+    <string name="reply_saved_for_keyboard">Saved for Parlance Keyboard. The keyboard comes in a later test build, so copy the reply for now.</string>
+    <string name="reply_why_show">Why this works</string>
+    <string name="reply_why_hide">Hide the explanation</string>
+    <string name="reply_never_sends">Copy a reply and paste it into your chat. Parlance never sends anything for you.</string>
+
+    <!-- Problems, in plain words. -->
+    <string name="reply_problem_not_connected">AI isn\'t connected in this test build yet.</string>
+    <string name="reply_problem_no_connection">Couldn\'t reach Parlance. Check your internet connection and try again.</string>
+    <string name="reply_problem_signed_out">You\'re signed out. Sign in again to get reply ideas.</string>
+    <string name="reply_problem_limit_later">You\'ve reached today\'s limit for reply ideas. Try again later.</string>
+    <plurals name="reply_problem_limit_minutes">
+        <item quantity="one">You\'ve reached today\'s limit for reply ideas. Try again in %d minute.</item>
+        <item quantity="other">You\'ve reached today\'s limit for reply ideas. Try again in %d minutes.</item>
+    </plurals>
+    <plurals name="reply_problem_limit_hours">
+        <item quantity="one">You\'ve reached today\'s limit for reply ideas. Try again in about %d hour.</item>
+        <item quantity="other">You\'ve reached today\'s limit for reply ideas. Try again in about %d hours.</item>
+    </plurals>
+    <string name="reply_problem_rejected">This conversation couldn\'t be sent. Try a shorter one.</string>
+    <string name="reply_problem_unavailable">Reply ideas aren\'t available right now. Try again in a moment.</string>
+</resources>

@@ -26,4 +26,6 @@ rootProject.name = "Parlance"
 include(":app")
 include(":core:common")
 include(":core:designsystem")
+include(":core:gateway")
+include(":feature:reply")
 include(":feature:welcome")

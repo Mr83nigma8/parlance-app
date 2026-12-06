@@ -1,0 +1,153 @@
+package app.parlance.feature.reply
+
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import app.parlance.core.common.ReplyHandoff
+import app.parlance.core.gateway.ConversationMessage
+import app.parlance.core.gateway.ReplyGoal
+import app.parlance.core.gateway.ReplyOutcome
+import app.parlance.core.gateway.ReplyRepository
+import app.parlance.core.gateway.ReplyRequestBuilder
+import app.parlance.core.gateway.ReplyTone
+import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+
+/** What the reply screen shows. [toString] leaves the conversation and suggestions out. */
+data class ReplyUiState(
+    val conversationText: String,
+    val messages: List<PastedMessage>,
+    val leftOutMessages: Int,
+    val goal: ReplyGoal,
+    val tone: ReplyTone,
+    val canAsk: Boolean,
+    val isLoading: Boolean,
+    val outcome: ReplyOutcome?,
+    val copiedIndex: Int?,
+    val savedForKeyboardIndex: Int?,
+) {
+    val canClear: Boolean get() = conversationText.isNotEmpty() || outcome != null || isLoading
+
+    override fun toString(): String =
+        "ReplyUiState(${messages.size} messages, goal=$goal, tone=$tone, loading=$isLoading, outcome=$outcome)"
+}
+
+/**
+ * The reply screen's state. Everything here lives in memory only: it's never put in saved state,
+ * written to disk or logged. Leaving the screen clears this ViewModel (it's scoped to the screen's
+ * back-stack entry), and [onCleared] drops the conversation with it.
+ */
+@HiltViewModel
+class ReplyViewModel @Inject constructor(
+    private val repository: ReplyRepository,
+    private val keyboardHandoff: ReplyHandoff,
+    sharedConversations: SharedConversationInbox,
+) : ViewModel() {
+
+    private var conversationText by mutableStateOf(sharedConversations.take().orEmpty())
+    private var goal by mutableStateOf(DEFAULT_GOAL)
+    private var tone by mutableStateOf(DEFAULT_TONE)
+    private var isLoading by mutableStateOf(false)
+    private var outcome by mutableStateOf<ReplyOutcome?>(null)
+    private var copiedIndex by mutableStateOf<Int?>(null)
+    private var savedForKeyboardIndex by mutableStateOf<Int?>(null)
+    private var requestJob: Job? = null
+
+    private val messages by derivedStateOf { ConversationParser.parse(conversationText) }
+
+    private val request by derivedStateOf {
+        ReplyRequestBuilder.build(messages.map { ConversationMessage(it.speaker, it.text) }, goal, tone)
+    }
+
+    /** Everything the screen shows, recomputed when any part of it changes. */
+    val state: ReplyUiState by derivedStateOf {
+        ReplyUiState(
+            conversationText = conversationText,
+            messages = messages,
+            leftOutMessages = request?.leftOutMessages ?: 0,
+            goal = goal,
+            tone = tone,
+            canAsk = request != null && !isLoading,
+            isLoading = isLoading,
+            outcome = outcome,
+            copiedIndex = copiedIndex,
+            savedForKeyboardIndex = savedForKeyboardIndex,
+        )
+    }
+
+    fun onConversationChange(text: String) {
+        conversationText = text
+    }
+
+    /** Adds pasted text below what's already there. */
+    fun onPaste(text: String) {
+        conversationText = if (conversationText.isBlank()) text else conversationText.trimEnd() + "\n" + text
+    }
+
+    fun onSwitchSpeaker(index: Int) {
+        conversationText = ConversationParser.withSpeakerSwitched(conversationText, index)
+    }
+
+    fun onGoalChange(goal: ReplyGoal) {
+        this.goal = goal
+    }
+
+    fun onToneChange(tone: ReplyTone) {
+        this.tone = tone
+    }
+
+    fun onGetReplies() {
+        val prepared = request ?: return
+        if (isLoading) return
+        isLoading = true
+        outcome = null
+        copiedIndex = null
+        savedForKeyboardIndex = null
+        requestJob = viewModelScope.launch {
+            val result = repository.suggestReplies(prepared)
+            outcome = result
+            isLoading = false
+        }
+    }
+
+    fun onCopied(index: Int) {
+        copiedIndex = index
+    }
+
+    /** Keeps the chosen suggestion for Parlance Keyboard, in memory (see [ReplyHandoff]). */
+    fun onUseWithKeyboard(index: Int) {
+        val suggestion = (outcome as? ReplyOutcome.Suggestions)?.suggestions?.getOrNull(index) ?: return
+        keyboardHandoff.offer(suggestion.text)
+        savedForKeyboardIndex = index
+    }
+
+    /** Forgets the conversation, the suggestions and any reply waiting for the keyboard. */
+    fun onClear() {
+        requestJob?.cancel()
+        requestJob = null
+        conversationText = ""
+        isLoading = false
+        outcome = null
+        copiedIndex = null
+        savedForKeyboardIndex = null
+        keyboardHandoff.clear()
+    }
+
+    override fun onCleared() {
+        // The person left the screen: drop the conversation and its suggestions. A reply they
+        // handed to the keyboard stays until it's used or expires, because that's why they chose it.
+        conversationText = ""
+        outcome = null
+    }
+
+    companion object {
+        /** Starting choices for this test build; the person can change both. */
+        val DEFAULT_GOAL = ReplyGoal.KEEP_IT_GOING
+        val DEFAULT_TONE = ReplyTone.WARM
+    }
+}
