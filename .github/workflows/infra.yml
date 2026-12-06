@@ -1,0 +1,76 @@
+name: Infra
+
+# Tests the Google Cloud and Firebase setup scripts against local fakes (no
+# cloud access) when infra files change, and checks every workflow file.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "infra/**"
+      - ".github/workflows/infra.yml"
+      - ".github/workflows/firebase-setup.yml"
+  pull_request:
+    paths:
+      - "infra/**"
+      - ".github/workflows/infra.yml"
+      - ".github/workflows/firebase-setup.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: infra-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  infra:
+    name: Script tests and workflow checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      # Not an action, so Dependabot won't bump it. Check actionlint releases now and then.
+      ACTIONLINT_VERSION: 1.7.12
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Show tool versions
+        run: |
+          bash --version | head -1
+          shellcheck --version | grep '^version'
+          jq --version
+          python3 --version
+          openssl version
+
+      - name: Check the scripts with ShellCheck
+        run: >-
+          shellcheck --external-sources
+          infra/*.sh infra/lib/*.sh infra/tests/*.sh infra/tests/fakes/*
+
+      - name: Test the Google Cloud setup script against a fake gcloud
+        run: bash infra/tests/setup-github-ci.test.sh
+
+      - name: Test the Firebase scripts against fake Google APIs
+        run: bash infra/tests/firebase.test.sh
+
+      - name: Install actionlint
+        run: |
+          set -euo pipefail
+          base="https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}"
+          archive="actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          cd "${RUNNER_TEMP}"
+          curl -fsSLO "${base}/${archive}"
+          curl -fsSLO "${base}/actionlint_${ACTIONLINT_VERSION}_checksums.txt"
+          sha256sum --check --ignore-missing "actionlint_${ACTIONLINT_VERSION}_checksums.txt"
+          tar -xzf "${archive}" actionlint
+          echo "${RUNNER_TEMP}" >> "${GITHUB_PATH}"
+
+      - name: Check every workflow file with actionlint
+        # actionlint also runs ShellCheck on each step's script. SC2012 (the
+        # informational "use find instead of ls" in the Android workflows'
+        # "Show what was built" steps) is ignored.
+        run: actionlint -color -ignore 'SC2012'

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { BODY_LIMIT_BYTES, buildApp } from "./app.js";
-import { APP_CHECK_HEADER } from "./auth/verifier.js";
+import { APP_CHECK_HEADER, type AppCheckMode } from "./auth/verifier.js";
 import type { ModelRequest, ModelSuggestion } from "./models/provider.js";
 import { InMemoryQuotaStore } from "./quota/quota.js";
 import { captureLogs, FakeProvider, FakeVerifier, VALID_APP_CHECK } from "./testing/fakes.js";
@@ -41,11 +41,12 @@ function greetEveryone(request: ModelRequest): readonly ModelSuggestion[] {
   return [{ text: `Hey ${tokens.join(" and ")}, Friday at 7 works for me!`, why: "Warm and specific." }];
 }
 
-function setup(options: { provider?: FakeProvider; freeLimit?: number } = {}) {
+function setup(options: { provider?: FakeProvider; freeLimit?: number; appCheck?: AppCheckMode } = {}) {
   const provider = options.provider ?? new FakeProvider(greetEveryone);
   const logs = captureLogs();
   const app = buildApp({
     verifier: new FakeVerifier(),
+    appCheck: options.appCheck,
     provider,
     quota: new InMemoryQuotaStore(DAY_MS),
     limits: { free: options.freeLimit ?? 10, elite: 100 },
@@ -208,6 +209,88 @@ describe("POST /v1/replies", () => {
 
     expect(response.statusCode).toBe(502);
     expect(response.json<ErrorBody>().error.code).toBe("no_usable_suggestions");
+  });
+});
+
+describe("App Check in monitor-only mode (concept test build only)", () => {
+  it("allows a signed-in request without an App Check token, and logs that it did", async () => {
+    const { app, provider, logs } = setup({ appCheck: "monitor" });
+    const response = await app.inject({
+      method: "POST",
+      url: "/v1/replies",
+      headers: { authorization: "Bearer token-free" },
+      payload: validBody,
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(provider.requests).toHaveLength(1);
+    expect(logs.lines.join("\n")).toContain("app_check_missing");
+  });
+
+  it("allows an invalid App Check token, and logs that it did", async () => {
+    const { app, logs } = setup({ appCheck: "monitor" });
+    const response = await app.inject({
+      method: "POST",
+      url: "/v1/replies",
+      headers: { authorization: "Bearer token-free", [APP_CHECK_HEADER]: "forged-app-check" },
+      payload: validBody,
+    });
+
+    expect(response.statusCode).toBe(200);
+    const everything = logs.lines.join("\n");
+    expect(everything).toContain("app_check_invalid");
+    expect(everything).not.toContain("forged-app-check");
+    expect(everything).not.toContain("token-free");
+  });
+
+  it("logs nothing about App Check when the token is valid", async () => {
+    const { app, logs } = setup({ appCheck: "monitor" });
+    const response = await app.inject({ method: "POST", url: "/v1/replies", headers: FREE_CALLER, payload: validBody });
+
+    expect(response.statusCode).toBe(200);
+    expect(logs.lines.join("\n")).not.toMatch(/app_check_(missing|invalid)/u);
+  });
+
+  it("still requires a valid sign-in", async () => {
+    const { app, provider } = setup({ appCheck: "monitor" });
+    const noSignIn = await app.inject({
+      method: "POST",
+      url: "/v1/replies",
+      headers: { [APP_CHECK_HEADER]: VALID_APP_CHECK },
+      payload: validBody,
+    });
+    const badSignIn = await app.inject({
+      method: "POST",
+      url: "/v1/replies",
+      headers: { authorization: "Bearer stolen" },
+      payload: validBody,
+    });
+
+    for (const response of [noSignIn, badSignIn]) {
+      expect(response.statusCode).toBe(401);
+      expect(response.json<ErrorBody>().error.code).toBe("unauthenticated");
+    }
+    expect(provider.requests).toHaveLength(0);
+  });
+
+  it("warns at startup that it isn't for production", () => {
+    const monitor = setup({ appCheck: "monitor" });
+    const enforce = setup();
+
+    expect(monitor.logs.lines.join("\n")).toContain("app_check_monitor_only");
+    expect(enforce.logs.lines.join("\n")).not.toContain("app_check_monitor_only");
+  });
+
+  it("is off by default: a missing App Check token is refused", async () => {
+    const { app } = setup();
+    const response = await app.inject({
+      method: "POST",
+      url: "/v1/replies",
+      headers: { authorization: "Bearer token-free" },
+      payload: validBody,
+    });
+
+    expect(response.statusCode).toBe(401);
   });
 });
 

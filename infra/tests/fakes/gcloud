@@ -1,0 +1,146 @@
+#!/usr/bin/env bash
+# TEST FAKE: a stand-in for gcloud, used only by
+# infra/tests/setup-github-ci.test.sh. It never contacts Google Cloud.
+#
+# It records every call in $FAKE_GCLOUD_STATE/calls.log, keeps what it
+# "creates" as files in $FAKE_GCLOUD_STATE/resources, and records IAM grants
+# in $FAKE_GCLOUD_STATE/grants as "RESOURCE ROLE MEMBER". Commands it doesn't
+# model fail loudly, so the tests notice new calls.
+#
+# Settings, as files in $FAKE_GCLOUD_STATE:
+#   billing-on      present: the project has billing turned on
+#   iam-not-ready   a number: that many IAM grants fail first, as they do
+#                   while a new service account is still being created
+set -euo pipefail
+
+state="${FAKE_GCLOUD_STATE:?FAKE_GCLOUD_STATE must be set}"
+mkdir -p "${state}/resources"
+printf '%s\n' "$*" >>"${state}/calls.log"
+
+words=()
+declare -A flags=()
+for arg in "$@"; do
+  case "${arg}" in
+    --*=*)
+      name="${arg%%=*}"
+      flags["${name#--}"]="${arg#*=}"
+      ;;
+    --*) flags["${arg#--}"]="true" ;;
+    *) words+=("${arg}") ;;
+  esac
+done
+command_line="${words[*]}"
+
+flag() { printf '%s' "${flags[$1]-}"; }
+has() { [[ -e "${state}/resources/$1" ]]; }
+add() { printf '%s\n' "${2-}" >"${state}/resources/$1"; }
+not_found() {
+  echo "ERROR: (gcloud) NOT_FOUND: $1 doesn't exist (fake gcloud)" >&2
+  exit 1
+}
+unexpected() {
+  echo "fake gcloud: unexpected command: gcloud $*" >&2
+  exit 2
+}
+
+# Every command that acts on the project must name it with --project, so the
+# script never depends on whichever project happens to be selected.
+case "${command_line}" in
+  "config get-value project" | "billing projects describe "* | "projects describe "* | \
+    "projects add-iam-policy-binding "*) ;;
+  *)
+    [[ "$(flag project)" == "parlance-app" ]] || unexpected "$@" "(missing --project=parlance-app)"
+    ;;
+esac
+
+grant() {   # RESOURCE
+  if [[ -s "${state}/iam-not-ready" ]]; then
+    local left
+    left="$(<"${state}/iam-not-ready")"
+    if (( left > 0 )); then
+      echo $((left - 1)) >"${state}/iam-not-ready"
+      echo "ERROR: (gcloud) INVALID_ARGUMENT: Service account $(flag member) does not exist." >&2
+      exit 1
+    fi
+  fi
+  [[ -n "$(flag role)" && -n "$(flag member)" ]] || unexpected "$@"
+  printf '%s %s %s\n' "$1" "$(flag role)" "$(flag member)" >>"${state}/grants"
+  echo "bindings: (the whole policy, which the script should hide)"
+}
+
+case "${command_line}" in
+  "config get-value project")
+    echo "${FAKE_SELECTED_PROJECT-parlance-app}"
+    ;;
+  "billing projects describe parlance-app")
+    # The API leaves billingEnabled out when it's false.
+    if [[ -e "${state}/billing-on" ]]; then echo "True"; else echo ""; fi
+    ;;
+  "services enable "*)
+    printf '%s\n' "${words[@]:2}" >>"${state}/enabled-apis"
+    ;;
+  "projects describe parlance-app")
+    [[ "$(flag format)" == "value(projectNumber)" ]] || unexpected "$@"
+    echo "871449109873"
+    ;;
+  "projects add-iam-policy-binding parlance-app")
+    [[ "$(flag condition)" == "None" ]] || unexpected "$@" "(missing --condition=None)"
+    grant "project"
+    ;;
+  "iam workload-identity-pools describe github")
+    has pool || not_found "pool github"
+    ;;
+  "iam workload-identity-pools create github")
+    add pool
+    ;;
+  "iam workload-identity-pools providers describe parlance-app")
+    has provider || not_found "provider parlance-app"
+    ;;
+  "iam workload-identity-pools providers create-oidc parlance-app")
+    add provider "$(flag attribute-condition)"
+    ;;
+  "iam service-accounts describe "*)
+    has "sa-${words[3]%%@*}" || not_found "service account ${words[3]}"
+    ;;
+  "iam service-accounts create "*)
+    add "sa-${words[3]}"
+    ;;
+  "iam service-accounts add-iam-policy-binding "*)
+    has "sa-${words[3]%%@*}" || not_found "service account ${words[3]}"
+    [[ "$(flag condition)" == "None" ]] || unexpected "$@" "(missing --condition=None)"
+    grant "service-account:${words[3]}"
+    ;;
+  "iam roles describe ciFirebaseSetup")
+    has role-ciFirebaseSetup || not_found "role ciFirebaseSetup"
+    echo ""   # the "deleted" field: empty while the role is in use
+    ;;
+  "iam roles create ciFirebaseSetup")
+    [[ "$(flag stage)" == "GA" ]] || unexpected "$@"
+    add role-ciFirebaseSetup "$(flag permissions)"
+    ;;
+  "iam roles update ciFirebaseSetup")
+    has role-ciFirebaseSetup || not_found "role ciFirebaseSetup"
+    add role-ciFirebaseSetup "$(flag permissions)"
+    ;;
+  "artifacts repositories describe parlance")
+    [[ "$(flag location)" == "us-central1" ]] || unexpected "$@"
+    has repo-parlance || not_found "repository parlance"
+    ;;
+  "artifacts repositories create parlance")
+    [[ "$(flag location)" == "us-central1" && "$(flag repository-format)" == "docker" ]] || unexpected "$@"
+    add repo-parlance
+    ;;
+  "artifacts repositories set-cleanup-policies parlance")
+    has repo-parlance || not_found "repository parlance"
+    [[ "$(flag no-dry-run)" == "true" ]] || unexpected "$@" "(cleanup would only be simulated)"
+    jq -e 'type == "array" and length > 0' "$(flag policy)" >/dev/null || unexpected "$@" "(bad policy file)"
+    cp "$(flag policy)" "${state}/cleanup-policy.json"
+    ;;
+  "artifacts repositories add-iam-policy-binding parlance")
+    has repo-parlance || not_found "repository parlance"
+    grant "repository:parlance"
+    ;;
+  *)
+    unexpected "$@"
+    ;;
+esac

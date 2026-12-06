@@ -17,6 +17,9 @@ These are the steps only you can take, in the order they're needed. Claude keeps
 | Confirm which wave X Dates, X Insights, rewarded ads, X Points and referrals belong to | Done, 2026-11-29: Dates, Insights and rewarded ads in wave 1; Points and referrals in wave 2 |
 | Set a GitHub Actions budget (Settings > Billing and licensing > Budgets and alerts), for example $25 a month, so builds don't stop when the 2,000 free monthly minutes run out | Waiting |
 | Confirm the US-only, English-only launch | Done, 2026-11-29: English only for now |
+| Turn on billing: move the Firebase project to the Blaze (pay-as-you-go) plan, and set a budget alert of about $10 a month. Steps in [infra/README.md](../infra/README.md#before-you-run-it). | Waiting |
+| Then run the updated `infra/setup-github-ci.sh` in Cloud Shell and send Claude the lines it prints. It sets up everything the concept test build needs: the AI gateway's hosting, Gemini, and test-build delivery. Steps in [infra/README.md](../infra/README.md#how-to-run-it). | Waiting, after billing |
+| Later, when Claude says the test apps are registered: add testers' email addresses in the Firebase console (Release & Monitor > App Distribution > Testers & Groups > Testers > Add testers). Each tester gets an email invitation with install steps. | Later |
 
 ## Start now: these take weeks of calendar time
 
@@ -26,14 +29,6 @@ These are the steps only you can take, in the order they're needed. Claude keeps
 | Open the Google Play organization developer account once the D-U-N-S number arrives | Not started |
 | Start the trademark attorney's clearance search for Parlance | Not started |
 | Engage a lawyer to review the privacy policy, terms of service and dating-app terms (Claude drafts them) | Not started |
-
-## Before the backend goes live
-
-| Step | Status |
-| --- | --- |
-| Move the Firebase project to the Blaze (pay-as-you-go) plan and set a budget alert in Cloud Billing | Not started |
-| Run `infra/setup-github-ci.sh` in Cloud Shell and send Claude the three lines it prints (see [infra/README.md](../infra/README.md)) | Not started |
-| Turn on Vertex AI in the `parlance-app` project, so the AI gateway can reach Gemini (Claude will send exact steps) | Not started |
 
 ## Before the first Play Store test build
 

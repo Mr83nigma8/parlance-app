@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# TEST FAKE: skips waits so the tests run fast, and records them in
+# $FAKE_SLEEP_LOG when it's set.
+printf 'sleep %s\n' "$*" >>"${FAKE_SLEEP_LOG:-/dev/null}"

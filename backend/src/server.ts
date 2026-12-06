@@ -11,6 +11,8 @@ const config = loadConfig(process.env);
 const app = buildApp({
   // NOT YET CONNECTED: needs the service deployed in the parlance-app project.
   verifier: new FirebaseRequestVerifier(config.projectId),
+  // "monitor" only for the concept test build; production must enforce App Check.
+  appCheck: config.appCheckMode,
   // NOT YET CONNECTED: needs Vertex AI enabled for Gemini in the project.
   provider: new GeminiProvider(
     createVertexClient(config.projectId, config.geminiLocation),

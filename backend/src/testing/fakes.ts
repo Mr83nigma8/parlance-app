@@ -10,14 +10,17 @@ export const TEST_CALLERS: ReadonlyMap<string, VerifiedCaller> = new Map<string,
   ["token-elite", { uid: "user-elite", plan: "elite" }],
 ]);
 
-/** Accepts the ID tokens in TEST_CALLERS together with VALID_APP_CHECK. */
+/** Accepts VALID_APP_CHECK and the ID tokens in TEST_CALLERS. */
 export class FakeVerifier implements RequestVerifier {
-  verify(idToken: string, appCheckToken: string): Promise<VerifiedCaller> {
+  verifyAppCheck(appCheckToken: string): Promise<void> {
+    return appCheckToken === VALID_APP_CHECK
+      ? Promise.resolve()
+      : Promise.reject(new Error("App Check token rejected"));
+  }
+
+  verifyIdToken(idToken: string): Promise<VerifiedCaller> {
     const caller = TEST_CALLERS.get(idToken);
-    if (caller === undefined || appCheckToken !== VALID_APP_CHECK) {
-      return Promise.reject(new Error("token rejected"));
-    }
-    return Promise.resolve(caller);
+    return caller === undefined ? Promise.reject(new Error("ID token rejected")) : Promise.resolve(caller);
   }
 }
 

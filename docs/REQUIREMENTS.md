@@ -6,7 +6,7 @@ One row per section of the master specification. Status values: **Not started**,
 | --- | --- | --- | --- | --- |
 | 1 | Complete, commercial Android app and business | This repository; see the review doc | In progress | Both |
 | 2 | Review, approvals, no hidden gaps | Review delivered 2026-11-28; build approval given 2026-11-29 | In progress | Both |
-| 3 | Technical freedom, Chromebook-friendly | Kotlin/Compose, Firebase plus Cloud Run; every build runs in CI | In progress | Both |
+| 3 | Technical freedom, Chromebook-friendly | Kotlin/Compose, Firebase plus Cloud Run; every build runs in CI. Concept-test cloud setup (setup script, Firebase setup workflow, gateway deploy, App Distribution delivery): written and tested against stand-ins only, **Awaiting credentials** (the owner turns on billing and runs `infra/setup-github-ci.sh`) | In progress | Both |
 | 4 | Branding and visual identity | Parlance pending clearance; palette and logo after clearance | Not started | 1 |
 | 5 | Sign-in, onboarding, 18+ eligibility | Google and email sign-in, deletion and export, birth-date gate plus Play Age Signals, permission ladder | Not started | 1 |
 | 6 | X Assist floating assistant | `playSafe` and `full` build flavors; What Now?, paste, screenshot and share fallbacks | Not started | 1 |
@@ -29,10 +29,10 @@ One row per section of the master specification. Status values: **Not started**,
 | 23 | X Points | Server-authoritative ledger; self-improvement rewards; earned points never lost | Not started | 2 |
 | 24 | Referrals | Codes and links through Play Install Referrer; fraud checks; no contact uploads | Not started | 2 |
 | 25 | X Command | Analytics, finance, flags, moderation, support; MFA, roles, audit log | Not started | 1 essentials, 2 full dashboards |
-| 26 | Cost protection and financial model | Routing, caps, on-device AI, caching, alerts; five-size model drafted in the review | In progress | 1 |
-| 27 | Privacy and security | Encryption, minimization, prompt-injection defense, deletion and export, policy drafts for legal review. Done and tested in the AI gateway: masking, content-free logs, delimited prompts, request size limit | In progress | 1 |
+| 26 | Cost protection and financial model | Routing, caps, on-device AI, caching, alerts; five-size model drafted in the review. Concept test: the gateway is capped at 3 Cloud Run instances, old images are cleaned up, and the owner sets a $10 budget alert | In progress | 1 |
+| 27 | Privacy and security | Encryption, minimization, prompt-injection defense, deletion and export, policy drafts for legal review. Done and tested in the AI gateway: masking, content-free logs, delimited prompts, request size limit. CI signs in without keys and each service account has only the access it needs. **App Check is monitor-only for the concept test build** (labelled in code); production must enforce it | In progress | 1 |
 | 28 | Google Play compliance | Target API 37 (set in the build); foreground-service, accessibility and Data safety declarations; UGC and AI-report rules | In progress | 1 |
-| 29 | Quality assurance | Unit, UI and end-to-end tests; wrong-person and prompt-injection suites; device matrix. Today: Android unit tests and Robolectric screen tests run in CI for every module | In progress | Both |
+| 29 | Quality assurance | Unit, UI and end-to-end tests; wrong-person and prompt-injection suites; device matrix. Today: Android unit tests and Robolectric screen tests run in CI for every module; the cloud setup scripts are tested against a fake `gcloud` and fake Google APIs | In progress | Both |
 | 30 | Deliverables | Source, backend, admin, CI, docs, listing assets, signed-release instructions | In progress | 1 |
 | 31 | Launch and marketing | Listing, positioning, launch budget (decision due around week 26) | Not started | 1 |
 | 32 | Definition of completion | This checklist, kept current | In progress | Both |

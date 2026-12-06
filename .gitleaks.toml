@@ -1,7 +1,10 @@
-# Secret scanner settings: the default rules, plus one intentional exception.
+# Secret scanner settings: the default rules, plus two intentional exceptions.
 [extend]
 useDefault = true
 
 [allowlist]
-description = "Test-build signing key, checked in on purpose (see docs/DECISIONS.md)"
-paths = ["""^android/app/test-signing\\.p12$"""]
+description = "Files checked in on purpose (see docs/DECISIONS.md): the test-build signing key, and Firebase's Android config file, whose API key identifies the project and isn't a secret"
+paths = [
+  """^android/app/test-signing\\.p12$""",
+  """^android/app/google-services\\.json$""",
+]

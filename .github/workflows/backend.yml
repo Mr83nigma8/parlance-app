@@ -2,7 +2,8 @@ name: Backend
 
 # Typechecks, lints, tests and builds the AI gateway when backend files change.
 # The workspace can't run npm, so on pull requests CI also creates or refreshes
-# backend/package-lock.json and commits it to the branch.
+# backend/package-lock.json and commits it to the branch. Builds of main deploy
+# the gateway to Cloud Run once Google Cloud is set up (infra/gcp-ready).
 
 on:
   push:
@@ -10,6 +11,8 @@ on:
     paths:
       - "backend/**"
       - ".github/workflows/backend.yml"
+      # Added once Google Cloud is set up: triggers the first deploy.
+      - "infra/gcp-ready"
   pull_request:
     paths:
       - "backend/**"
@@ -73,6 +76,9 @@ jobs:
     if: ${{ !cancelled() && (needs.lockfile.result == 'success' || needs.lockfile.result == 'skipped') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    outputs:
+      # True once Google Cloud is set up (see infra/README.md).
+      gcp-ready: ${{ steps.gcp.outputs.ready }}
     defaults:
       run:
         working-directory: backend
@@ -84,6 +90,14 @@ jobs:
           # any lockfile commit from the job above.
           ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref || '' }}
           persist-credentials: false
+
+      - name: Check whether Google Cloud is set up
+        id: gcp
+        working-directory: ${{ github.workspace }}
+        run: |
+          if [ -f infra/gcp-ready ]; then ready=true; else ready=false; fi
+          echo "Google Cloud set up (infra/gcp-ready): ${ready}"
+          echo "ready=${ready}" >> "${GITHUB_OUTPUT}"
 
       - name: Set up Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -112,3 +126,83 @@ jobs:
 
       - name: Build the container image
         run: docker build --tag parlance-gateway:ci .
+
+  deploy:
+    name: Deploy the gateway to Cloud Run
+    needs: check
+    # Pushes to main only, after the checks pass, and only once Google Cloud is
+    # set up: the coordinator adds infra/gcp-ready after the owner runs
+    # infra/setup-github-ci.sh. Until then this job is skipped.
+    if: >-
+      ${{ !cancelled() && needs.check.result == 'success'
+      && github.event_name == 'push' && github.ref == 'refs/heads/main'
+      && needs.check.outputs.gcp-ready == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write   # sign in to Google Cloud without a stored key
+    env:
+      # Not secret: where CI signs in and deploys (see infra/README.md).
+      GCP_PROJECT_ID: parlance-app
+      GCP_WIF_PROVIDER: projects/871449109873/locations/global/workloadIdentityPools/github/providers/parlance-app
+      GCP_CI_SERVICE_ACCOUNT: github-ci@parlance-app.iam.gserviceaccount.com
+      REGION: us-central1
+      SERVICE: parlance-gateway
+      IMAGE: us-central1-docker.pkg.dev/parlance-app/parlance/gateway
+      RUNTIME_SERVICE_ACCOUNT: gateway-runtime@parlance-app.iam.gserviceaccount.com
+      # Gemini on Vertex AI: the newest stable Flash model, in the gateway's own
+      # region. The model bake-off picks the long-term model.
+      GEMINI_MODEL: gemini-3.8-flash
+      GEMINI_LOCATION: us-central1
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Sign in to Google Cloud (no stored keys)
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          workload_identity_provider: ${{ env.GCP_WIF_PROVIDER }}
+          service_account: ${{ env.GCP_CI_SERVICE_ACCOUNT }}
+
+      - name: Set up gcloud
+        uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
+
+      - name: Build and push the image
+        working-directory: backend
+        run: |
+          set -euo pipefail
+          gcloud auth configure-docker us-central1-docker.pkg.dev --quiet
+          docker build --tag "${IMAGE}:${GITHUB_SHA}" .
+          docker push "${IMAGE}:${GITHUB_SHA}"
+
+      - name: Deploy to Cloud Run
+        # Open to the internet (--allow-unauthenticated) because the gateway
+        # checks a Firebase sign-in token on every reply request itself.
+        # APP_CHECK_MODE=monitor is for the concept test build only: its test
+        # installs come from App Distribution, so they can't pass Play
+        # Integrity. Production must enforce App Check.
+        # At most 3 instances, to cap costs during the concept test.
+        run: >-
+          gcloud run deploy "${SERVICE}"
+          --project="${GCP_PROJECT_ID}"
+          --region="${REGION}"
+          --image="${IMAGE}:${GITHUB_SHA}"
+          --service-account="${RUNTIME_SERVICE_ACCOUNT}"
+          --allow-unauthenticated
+          --set-env-vars="GOOGLE_CLOUD_PROJECT=${GCP_PROJECT_ID},GEMINI_LOCATION=${GEMINI_LOCATION},GEMINI_MODEL=${GEMINI_MODEL},APP_CHECK_MODE=monitor"
+          --max-instances=3
+          --timeout=60
+          --quiet
+
+      - name: Show the gateway's address and check that it answers
+        run: |
+          set -euo pipefail
+          url="$(gcloud run services describe "${SERVICE}" --project="${GCP_PROJECT_ID}" \
+            --region="${REGION}" --format='value(status.url)')"
+          echo "Gateway URL: ${url}"
+          echo "### AI gateway deployed: ${url}" >> "${GITHUB_STEP_SUMMARY}"
+          curl --fail --silent --show-error --retry 5 --retry-all-errors --retry-delay 5 "${url}/healthz"
+          echo

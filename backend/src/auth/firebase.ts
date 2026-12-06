@@ -17,10 +17,13 @@ export class FirebaseRequestVerifier implements RequestVerifier {
     this.app = getApps()[0] ?? initializeApp({ projectId });
   }
 
-  async verify(idToken: string, appCheckToken: string): Promise<VerifiedCaller> {
-    // App Check first: it rejects calls that don't come from the genuine app.
+  async verifyAppCheck(appCheckToken: string): Promise<void> {
     await getAppCheck(this.app).verifyToken(appCheckToken);
-    // checkRevoked: a signed-out or disabled account is refused immediately.
+  }
+
+  async verifyIdToken(idToken: string): Promise<VerifiedCaller> {
+    // checkRevoked: a signed-out or disabled account is refused immediately. This
+    // reads the account, so the runtime needs the Firebase Authentication Viewer role.
     const decoded = await getAuth(this.app).verifyIdToken(idToken, true);
     // The plan comes from a custom claim set by the billing backend (not built yet).
     return { uid: decoded.uid, plan: decoded["plan"] === "elite" ? "elite" : "free" };

@@ -1,5 +1,5 @@
 import Fastify, { type FastifyInstance } from "fastify";
-import type { RequestVerifier } from "./auth/verifier.js";
+import type { AppCheckMode, RequestVerifier } from "./auth/verifier.js";
 import { AppError } from "./errors.js";
 import type { ModelProvider } from "./models/provider.js";
 import type { QuotaStore } from "./quota/quota.js";
@@ -20,6 +20,8 @@ export interface LogSettings {
 
 export interface AppDependencies {
   verifier: RequestVerifier;
+  /** Defaults to "enforce". "monitor" is for the concept test build only. */
+  appCheck?: AppCheckMode;
   provider: ModelProvider;
   quota: QuotaStore;
   limits: PlanLimits;
@@ -73,6 +75,13 @@ export function buildApp(deps: AppDependencies): FastifyInstance {
     },
     bodyLimit: BODY_LIMIT_BYTES,
   });
+
+  if (deps.appCheck === "monitor") {
+    app.log.warn(
+      { event: "app_check_monitor_only" },
+      "App Check is monitor-only: requests without a valid App Check token are allowed. Production must enforce it.",
+    );
+  }
 
   app.setErrorHandler((error, request, reply) => {
     const status = statusOf(error);

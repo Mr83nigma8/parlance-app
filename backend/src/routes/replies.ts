@@ -25,7 +25,7 @@ export function registerReplyRoutes(app: FastifyInstance, deps: AppDependencies)
   const makeNonce = deps.nonce ?? defaultNonce;
 
   app.post("/v1/replies", async (request, reply) => {
-    const caller = await authenticate(request.headers, deps.verifier);
+    const caller = await authenticate(request.headers, deps.verifier, deps.appCheck ?? "enforce", request.log);
 
     const parsed = repliesRequestSchema.safeParse(request.body);
     if (!parsed.success) {
