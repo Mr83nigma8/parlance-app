@@ -1,0 +1,114 @@
+WINGMAN X — COMPLETE APPLICATION DEVELOPMENT MASTER PROMPT
+Brand: Wingman X | Slogan: Confidence. Amplified.
+Marketing hook: Never wonder what to say next.
+Brand promise: Be yourself. Just better equipped.
+
+1. ROLE AND OBJECTIVE
+Act as my senior software engineer, AI architect, Android developer, UI/UX designer, cybersecurity engineer, product strategist, QA engineer, monetization specialist and technical business advisor. Build, integrate, test and prepare for commercial release a complete production-quality Android application. Wingman X is not a dating app; it is an intelligent dating and communication companion across existing dating platforms, messaging applications, social media and real-world relationships. Help users improve profiles, photos, communication, relationship memory, date planning and safety. Build a profitable, scalable subscription business.
+
+2. DEVELOPMENT INSTRUCTIONS
+I do not want a limited MVP or staged product releases. Deliver one complete integrated working version containing all approved features. Internal milestones are acceptable but must not justify omissions. Before implementation review this specification, identify limitations, dependencies, contradictions and platform restrictions, recommend improvements, estimate initial and recurring costs, identify required accounts, credentials and hardware, and present your architecture and compliant alternatives. Ask essential questions and obtain approval for material product changes. Make technical decisions independently. Once approved, implement the complete application. Do not silently remove features, substitute mockups, leave unfinished buttons or claim simulated functionality is real. Document blockers, implement everything possible and provide exact resolution instructions.
+
+3. TECHNICAL FREEDOM
+Choose the best architecture, languages, frameworks, database, hosting, AI providers and billing tools; Flutter, Kotlin, React Native, Firebase, Supabase and RevenueCat are not mandatory. Prioritize native Android overlays, input methods, secure context processing, real-time camera analysis, image processing, personalized AI, secure storage, scalability, performance, maintainability and cost. I have a Chromebook and mobile devices; support cloud development/build services as needed. Android-only initially, without unnecessarily preventing future expansion.
+
+4. BRANDING
+Wingman X Elite is premium; X Points is rewards; X Command is administration. Palette: obsidian #101010, metallic gold #D4AF37, charcoal #242424, champagne #F5E4A5, platinum #FFFFFF. Create a distinctive wing-and-X logo, adaptive icons, splash screens, promotional graphics, modern typography, accessible contrast, dark and coordinated light modes, smooth purposeful animations, responsive layouts, inclusive design and clear loading/error/empty/success states. Luxury lifestyle meets next-generation AI. Verify trademark, domain and store naming conflicts before launch; do not claim legal clearance without verification.
+
+5. AUTHENTICATION AND ONBOARDING
+Google sign-in, email/password, verification, recovery, secure sessions, account deletion, export and adult age eligibility (18+). Learn dating goals, personality, communication preferences, desired outcomes, platforms, profile improvement and optional AI training preferences. Allow skipping nonessential steps. Explain permissions individually, request only when needed, and guide keyboard, overlay, photo access and personalization setup.
+
+6. X ASSIST — UNIVERSAL FLOATING AI ASSISTANT
+Movable, collapsible, discreet, dismissible overlay for Tinder, Bumble, Hinge, Facebook Dating, Match, POF, OkCupid, Instagram, Messenger, SMS/RCS, WhatsApp and other compatible apps without separate integrations wherever possible. Analyze as much legitimately available visible context as Android permits: conversations, profiles, prompts, descriptions, authorized screenshots and user-provided history. Suggest openers, replies, follow-ups, date invitations, conversational opportunities, possible misunderstandings and recovery strategies. Include What Now? next-action guidance, alternative replies, optional explanations and correct X Vault context. Provide paste, screenshot and share-sheet fallbacks. Respect screen-capture consent, secure windows, foreground services and Play policies. No secret recording, accessibility misuse, protected-screen bypass or automatic sending. Do not promise hidden/off-screen access.
+
+7. X KEYBOARD
+Fully functional Android input method with standard typing, autocorrect, predictions, emojis, clipboard controls, themes, layouts and preferences. AI suggestions, grammar, rewrites, tone adjustment, conversation assistance, X Voice and X Vault. Tones: casual, confident, flirty, funny, romantic, professional, direct, playful, thoughtful, assertive and custom. Preview, edit and insert replies; optional explanations. Never automatically send or manipulate other apps. Protect passwords, financial information, authentication codes, detectable private browsing and sensitive fields; app-specific AI controls. No keyboard ads.
+
+8. CONVERSATION INTELLIGENCE
+Adaptive, supportive, constructive, context-aware AI with balanced proactivity and adaptive flirting/boldness. Optimize for selected goals: meaningful conversations, matches, dates, long-term relationships, casual dating, communication and confidence. Ready-to-send responses plus optional explanations. Learn from authorized feedback and edits. Avoid coercion, deception, harassment and manipulation. Interpret others' intentions as possibilities, not facts.
+
+9. X VOICE
+SwiftKey-like historical writing personalization through authorized SMS exports/backups, sent email archives or supported authorized integrations, messaging exports, manual samples and text files. Learn only the user's own writing: vocabulary, structure, punctuation, humor, emojis, greetings, flirting, length, formality, expressions and rhythm. Review/exclude/delete imports; avoid indefinite raw retention. Multiple dating, casual, professional, romantic, family and custom styles; automatic recommendation, manual switch, blending, comparisons and refinement. Explicit opt-in keyboard learning from approved edits; pause/reset/retrain/delete. No shared public model training without separate informed consent.
+
+10. X VAULT — MATCH INTELLIGENCE
+Premium persistent individual profiles: name/nickname, authorized photo, platform, birthday, favorite color/foods, interests, hobbies, activities, date ideas, events, preferences, goals, notes, authorized history, dates, reminders and timeline. Extract relevant authorized facts; distinguish confirmed, user-entered and inferred information; allow corrections/deletion. Support dating apps, SMS, social and manual in-person contacts. Link channels only with confirmation. WRONG-PERSON PROTECTION: Britney and Britisha must never be confused. Stable internal IDs, legitimate platform IDs, context and confirmation; never rely on similar names alone. Withhold uncertain details, ask for confirmation, never auto-merge, support confirmed merge/split. Basic protection is free wherever identity-aware assistance is offered.
+
+11. RELATIONSHIP DASHBOARD AND REMINDERS
+Individual timelines, recent interactions, upcoming dates, birthdays, reminders, follow-up suggestions, unfinished conversations, preparation, personal details and topics. Proactive notifications for birthdays, dates, requested follow-ups and important events. Configurable frequency, quiet hours, discreet text and per-person controls. No automatic messages or obsessive monitoring.
+
+12. X DATES
+Personalized activities, restaurants, entertainment, outdoor, budget-friendly, romantic and shared-interest ideas using authorized context. Current venue information from legitimate services; no fabricated details. Budget, location, type, diet, travel distance and scheduling controls. Preparation checklists, topics, follow-up messages, reflection, notes and reminders. No automatic reservations, purchases or invitations without explicit authorization.
+
+13. X SHIELD
+Recognize possible romance scams, financial manipulation, suspicious money requests, coercion, harassment, inconsistencies, sensitive-information pressure and unsafe meetings. Explain concerns without declaring someone dangerous from limited evidence. Safe public first dates, optional trusted-contact sharing, user-controlled check-ins, privacy, block/report guidance and emergency resources. Explicit, revocable, time-limited location sharing. No emergency-monitoring or safety guarantees. Essential safety guidance free.
+
+14. PHOTO LIBRARY
+Polished categorized upload grid, approximately 5–10 photos per category, configurable limits. Primary, everyday, full-body, hobbies, travel, sports/fitness, pets, outdoors, professional/formal, social, vibe and custom categories. Device picker, camera, authorized Google Photos picker, reordering, categories, favorites, deletion, comparison and original/enhanced versions. Private unless explicitly submitted.
+
+15. X DISCOVER
+Premium batch analysis (e.g. 100 authorized photos to shortlist 6–10). Analyze lighting, clarity, composition, visibility, expression, framing, distractions, diversity, lifestyle, duplicates and profile roles. Recommend primary, full-body, lifestyle, hobby and travel photos, enhancements, quality issues and missing categories. Integrate Studio, Pose, Lab and Makeover. Efficient batches, deduplication, on-device processing, progress and cancellation. No unrestricted Google Photos access or attractiveness/human-worth/predicted-success scores.
+
+16. X STUDIO
+Feasible intelligent enhancement: exposure, lighting, color, white balance, contrast, sharpness, noise reduction, smart crop, blur, background cleanup, minor object removal and subtle natural retouching. Preserve authentic appearance, facial structure, body proportions, skin tone, age and identity. Original/enhanced comparison, intensity, individual controls, undo/redo, reset, non-destructive edits, export/save. Evaluate cloud vs on-device quality, privacy, performance and costs. Disclose and seek approval for alternatives if advanced editing impractical.
+
+17. X POSE — SMART POSE COACH 2.0
+Major premium feature, not static tips. Existing-photo evaluation and real-time camera guidance: body/posture, head, angle, expression, framing, distance, lighting, background, positioning and hands. Real-time pose/facial landmarks where feasible; visual overlays and actionable instructions. Hands-free countdown, optional appropriate automatic capture, manual capture, category coaching, immediate feedback, retake recommendations, Discover/Studio integration. Avoid unnecessary biometric retention.
+
+18. X LAB — COMMUNITY PHOTO LAB
+Voluntary user-selected photos only. Anonymous suitability ratings, head-to-head battles, lineup comparisons, constructive feedback, AI vs human feedback, optional rewards and appropriate voluntary audience preferences. Comments private to recipient except narrowly authorized moderation. No public threads, text replies, DMs, followers, unrestricted profiles or contact exchange. Optional standard emoji acknowledgment (thumbs up, heart, thanks, helpful idea, fire). Automated/human moderation, reporting, blocking, duplicate-vote and reward-farming prevention, adult-only participation, withdrawal and content restrictions. Never automatically submit private photos or rank human worth.
+
+19. X MAKEOVER
+Premium and standalone purchase. Combine Discover, Studio, Pose, Lab, Voice and profile intelligence. Analyze photos, select primary, order balanced lineup, identify missing categories, suggest enhancements and new captures, improve bio and authentic prompts, adapt to platform formats and produce report. Save, compare, edit and export versions. No fabricated achievements, interests, occupations or lifestyle.
+
+20. X INSIGHTS
+Compare photos, bios and prompts; save versions, track changes, record user-reported results and authorized legitimate analytics, recommend improvements. Distinguish actual, user-reported and estimated data. No fabricated match statistics, guaranteed results or scraping protected analytics.
+
+21. MONETIZATION
+Free + Elite subscriptions + one-time purchases + optional rewarded ads + referrals. Proposed $14.99/month, $99.99/year, optional 7-day trial; validate economics. Free: basic overlay/keyboard/conversation assistance, limited AI, profile builder/library, Google Photos, limited community, essential safety, wrong-person protection, rewards/referrals. Elite: advanced context and keyboard, Voice, persistent Vault, dashboard/reminders, Dates, Discover, Studio, Pose, Makeover, advanced Insights, enhanced community, higher allowances, ad-free. Pose and persistent memory must be paid except controlled previews/trials. Recommend highest-revenue features for paid gating. Proposed purchases: makeover $4.99, advanced analysis $2.99, AI credits $2.99, 24h pass $1.99, 7-day pass $4.99; validate pricing. Compliant Play billing, restore, renewals, cancellation, refunds, entitlement synchronization. No unsustainable unlimited AI claims.
+
+22. REWARDED ADS
+Voluntary video for points, requests, limited premium access or photo analyses. No forced ads, keyboard/overlay ads or disruptive conversation ads; Elite ad-free. No private messages, match details or photo-analysis data to ad providers. Server-verified rewards where supported; fraud prevention.
+
+23. X POINTS
+Daily check-ins, streaks, profile completion, photography improvement, constructive community participation, learning, referrals, optional ads and milestones. Redeem approved digital benefits. Focus on self-improvement, not message/match/date volume. No loss of earned rewards for missed days, no manipulative mechanics. Configurable values, server-authoritative accounting and fraud prevention.
+
+24. REFERRALS
+Launch with unique codes/links, configurable qualifying rewards (points, AI credits, temporary Elite or approved benefits), anti-duplicate and fraud checks. No contact uploads, automatic invitations or incentives for positive reviews.
+
+25. X COMMAND
+Secure responsive web dashboard accessible from Chromebook/phone. Business analytics: registrations, DAU/MAU, retention, conversion, subscriptions, MRR/ARR, purchases, ads, refunds, cancellations, churn, referrals and adoption. Financials: AI/image/hosting/storage/service costs, per-user/subscriber costs, contribution margins, revenue vs expenses, thresholds, alerts, exports. Feature flags, usage limits, entitlements, trials, offers, reward/referral/ad values, model configuration, emergency disabling. Respect billing and existing entitlements. Moderation: reports, content review, warnings, suspensions, removal, abuse, appeals and audits. Support: requests, accounts, subscription troubleshooting, entitlement verification, issues and feedback. Marketing: opt-in campaigns, non-sensitive segmentation, supported promo codes and referrals. Monitoring: errors, API failures, latency, availability, queues, reliability and performance. MFA, RBAC, least privilege, audit logs, secure sessions, sensitive-action confirmation. No routine administrative browsing of private messages, emails or Vault profiles.
+
+26. COST PROTECTION
+Model selection/routing, on-device processing, safe caching, context compression, token/request limits, deduplication, batch optimization, rate limits, abuse detection, per-user tracking, thresholds, alerts, allowances and outage handling. Avoid repeated identical processing. Financial model for 100, 1,000, 10,000, 100,000 and 1,000,000 users with varied conversion/usage, fixed/variable costs, store fees, ads and contribution margins. Recommend sustainable launch configuration.
+
+27. PRIVACY AND SECURITY
+Encryption in transit and appropriate at rest, secure credentials, isolation, auth/authorization, minimization, retention, deletion/export, revocation, backups, incident response, vulnerability monitoring and secret management. Minimize AI context and identifiers. Prevent cross-account leaks. Treat imported/screen content as untrusted; defend against prompt injection. Controls for capture, keyboard learning, imports, photos, memory, notifications, community, analytics and ads. Evaluate privacy laws and third-party personal information. Draft accurate privacy policy/terms and flag legal review.
+
+28. GOOGLE PLAY COMPLIANCE
+Verify current official requirements for target API, overlays, capture, accessibility, IME, SMS, Photos, foreground/background services, UGC, adult eligibility, AI content, ads, billing, deletion, Data Safety, privacy and testing. No prohibited workarounds; propose compliant alternatives and explain impacts. No guarantee of approval.
+
+29. QA
+Unit, integration, E2E, UI, auth, billing, permissions, security, performance, AI quality, accessibility, moderation, rewards and dashboard tests. Specifically test wrong-person/similar names, platforms, denied capture, secure screens, keyboard switching, sensitive fields, image failures/batches, camera performance, outages, offline, expiration/restoration, deletion, unauthorized access, reward fraud and prompt injection. Representative Android versions/devices; never claim real-device tests not performed. Document credential/device dependencies.
+
+30. DELIVERABLES
+Complete Android source, backend, X Command, schema/migrations, AI orchestration, auth, billing, rewards/referrals, moderation, branding, environment templates, dependencies, automated tests, build/deploy scripts, CI, security documentation, privacy/terms drafts, backup/recovery, Play listing, promotional graphics/copy, screenshots, signed release instructions, AAB instructions, test APK where possible, admin setup, Chromebook setup, troubleshooting, operating budget, financial projections, readiness checklist and feature verification report. No production secrets in repository; exact external configuration instructions.
+
+31. LAUNCH AND MARKETING
+Play listing optimization, description, keywords, screenshot messaging, Elite positioning, organic social, short videos, referrals, influencers, acquisition, retention, trial conversion, ethical review solicitation, support and launch budget. Position as intelligence behind dating, not another dating app. Demonstrate value before payment.
+
+32. DEFINITION OF COMPLETION
+All approved features integrated or explicitly approved alternatives, functional UI/backend/auth/security/AI/keyboard/overlay/photo intelligence/entitlements/rewards/referrals/dashboard, error handling, verified builds, available tests, documentation and release preparation. Requirements traceability matrix with implementation, tests and status: verified, awaiting credentials, awaiting physical-device verification, blocked by platform, or alternative awaiting approval. No concealed incomplete work.
+
+33. FIRST RESPONSE
+Do not immediately generate disconnected snippets. Provide understanding, recommended architecture, feasibility, risks, improvements, initial/recurring costs, accounts/services, essential questions and implementation/verification approach. Separate owner approvals from independent technical decisions. After approval build the complete integrated application, not a prototype or MVP. Objective: commercially viable, professionally designed, secure, scalable Android application and business management platform.
+
+WINGMAN X — CONFIDENCE. AMPLIFIED.
+
+FOLLOW-UP PROMPT (SEND AFTER APPROVING CLAUDE'S PLAN)
+I approve the agreed architecture and product requirements. Proceed with the complete implementation of Wingman X.
+Create and maintain the actual project files in the development environment. Continue through all approved functionality, integrations, testing, security validation, documentation, and release preparation.
+Do not stop after completing a prototype or individual development milestone. Make technical decisions independently unless they materially change the approved product, increase costs beyond the agreed budget, introduce significant security or privacy risks, or require my authorization.
+Maintain a persistent requirements checklist and verify every feature against the original master specification.
+If you encounter a blocker, document it, implement everything that is not blocked, and provide the exact action required from me.
+Do not represent mock functionality or unverified integrations as completed work.
+Deliver the complete Wingman X application and X Command administrative platform.
