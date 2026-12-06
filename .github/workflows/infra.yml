@@ -51,13 +51,19 @@ jobs:
           shellcheck --external-sources
           infra/*.sh infra/lib/*.sh infra/tests/*.sh infra/tests/fakes/*
 
+      # The steps below also run when an earlier check failed, so one run
+      # reports every problem.
       - name: Test the Google Cloud setup script against a fake gcloud
+        if: ${{ !cancelled() }}
         run: bash infra/tests/setup-github-ci.test.sh
 
       - name: Test the Firebase scripts against fake Google APIs
+        if: ${{ !cancelled() }}
         run: bash infra/tests/firebase.test.sh
 
       - name: Install actionlint
+        id: actionlint
+        if: ${{ !cancelled() }}
         run: |
           set -euo pipefail
           base="https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}"
@@ -70,6 +76,7 @@ jobs:
           echo "${RUNNER_TEMP}" >> "${GITHUB_PATH}"
 
       - name: Check every workflow file with actionlint
+        if: ${{ !cancelled() && steps.actionlint.outcome == 'success' }}
         # actionlint also runs ShellCheck on each step's script. SC2012 (the
         # informational "use find instead of ls" in the Android workflows'
         # "Show what was built" steps) is ignored.

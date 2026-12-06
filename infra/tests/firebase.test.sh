@@ -165,8 +165,8 @@ check "uploads each file whole" equals "2048 4096" "$(q '[.releases[].bytes] | s
 check "sends each to the testers group" equals "testers testers" "$(q '[.releases[].distributedTo[]] | join(" ")')"
 check "adds the release notes" equals "Test build from commit abc1234" "$(q '[.releases[].releaseNotes.text] | unique | join("|")')"
 check "uploads to the right apps" equals "app.parlance.debug app.parlance.full.debug" \
-  "$(q '[.releases[].name | split("/")[3]] as $ids
-        | [.apps[] | select(.appId as $a | $ids | any(. == $a)) | .packageName] | sort | join(" ")')"
+  "$(jq -r '[.releases[].name | split("/")[3]] as $ids
+        | [.apps[] | select(.appId as $a | $ids | any(. == $a)) | .packageName] | sort | join(" ")' "${state}")"
 show_output_if_failed "${before}" "${out}"
 
 echo "== A package Firebase doesn't know"

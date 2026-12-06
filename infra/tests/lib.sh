@@ -18,8 +18,10 @@ check() {
 
 contains() { grep -qF -- "$2" "$1"; }      # FILE TEXT
 lacks() { ! grep -qF -- "$2" "$1"; }       # FILE TEXT
+lacks_match() { ! grep -qE -- "$2" "$1"; } # FILE EXTENDED_REGEX
 same_lines() { diff -u "$1" "$2"; }        # EXPECTED_FILE ACTUAL_FILE
 equals() { [[ "$1" == "$2" ]]; }           # EXPECTED ACTUAL
+differs() { [[ "$1" != "$2" ]]; }          # UNEXPECTED ACTUAL
 
 # Prints a scenario's output when one of its checks failed.
 show_output_if_failed() {   # FAILURES_BEFORE OUTPUT_FILE

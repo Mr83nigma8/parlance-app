@@ -79,7 +79,7 @@ check "makes exactly the expected grants" \
 check "never grants Service Account User project-wide" \
   lacks "${dir}/grants" "project roles/iam.serviceAccountUser"
 check "never grants Owner or Editor" \
-  bash -c '! grep -qE "roles/(owner|editor) " "$1"' _ "${dir}/grants"
+  lacks_match "${dir}/grants" 'roles/(owner|editor) '
 check "gives the custom role only its listed permissions" \
   equals "${FIREBASE_ROLE_PERMISSIONS}" "$(<"${dir}/resources/role-ciFirebaseSetup")"
 check "limits the identity provider to the repository and its owner's account ID" \
@@ -99,7 +99,7 @@ before=${failures}
 cp "${dir}/grants" "${work}/grants-after-first-run"
 run_setup "${dir}"
 check "exits successfully" equals 0 "${status}"
-check "creates nothing new" bash -c '! grep -qE "( create | create-oidc )" "$1"' _ "${dir}/calls.log"
+check "creates nothing new" lacks_match "${dir}/calls.log" '( create | create-oidc )'
 check "updates the custom role instead of creating it" contains "${dir}/calls.log" "iam roles update ciFirebaseSetup"
 check "leaves the same grants in place" \
   same_lines "${work}/expected-grants" <(sort -u "${dir}/grants")
@@ -128,7 +128,7 @@ check "tells the owner to move to the Blaze plan" contains "${dir}/output.txt" "
 check "suggests a budget alert" contains "${dir}/output.txt" "budget"
 check "turns on only the free Cloud Billing API" \
   equals "cloudbilling.googleapis.com" "$(sort -u "${dir}/enabled-apis")"
-check "creates nothing" bash -c '! grep -qE "( create | create-oidc )" "$1"' _ "${dir}/calls.log"
+check "creates nothing" lacks_match "${dir}/calls.log" '( create | create-oidc )'
 check "grants nothing" test ! -e "${dir}/grants"
 show_output_if_failed "${before}" "${dir}/output.txt"
 
@@ -161,7 +161,7 @@ dir="${work}/broken-iam"
 before=${failures}
 mkdir -p "${dir}" && : >"${dir}/billing-on" && echo 100 >"${dir}/iam-not-ready"
 run_setup "${dir}"
-check "stops with an error" bash -c '(( $1 != 0 ))' _ "${status}"
+check "stops with an error" differs 0 "${status}"
 check "shows Google Cloud's error on the last try" contains "${dir}/output.txt" "does not exist"
 check "gives up after six tries" equals "5" "$(wc -l <"${dir}/sleeps.log" | tr -d ' ')"
 show_output_if_failed "${before}" "${dir}/output.txt"
