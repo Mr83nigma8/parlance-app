@@ -1,0 +1,17 @@
+# Kept in step with android/gradle/libs.versions.toml.
+[versions]
+agp = "9.5.3"
+kotlin = "2.5.0"
+junit = "4.13.2"
+robolectric = "4.18.1"
+# On-device text recognition with the Latin model bundled in the APK (no download).
+mlkitTextRecognition = "16.0.1"
+
+[libraries]
+kotlin-gradle-plugin = { module = "org.jetbrains.kotlin:kotlin-gradle-plugin", version.ref = "kotlin" }
+junit = { module = "junit:junit", version.ref = "junit" }
+robolectric = { module = "org.robolectric:robolectric", version.ref = "robolectric" }
+mlkit-text-recognition = { module = "com.google.mlkit:text-recognition", version.ref = "mlkitTextRecognition" }
+
+[plugins]
+android-application = { id = "com.android.application", version.ref = "agp" }

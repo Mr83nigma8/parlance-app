@@ -1,0 +1,137 @@
+name: Assist prototype
+
+# Builds the throwaway X Assist screen-reading prototype when its files change,
+# and publishes main's build to the prototype-assist-latest release.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "prototypes/assist-capture/**"
+      - ".github/workflows/prototype-assist.yml"
+  pull_request:
+    paths:
+      - "prototypes/assist-capture/**"
+      - ".github/workflows/prototype-assist.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: prototype-assist-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Assist prototype build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Java 27
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "27"
+
+      - name: Set up Gradle 9.9.2
+        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          gradle-version: "9.9.2"
+          # The open-source cache: free for private repositories, no extra terms.
+          cache-provider: basic
+
+      - name: Build, test and lint
+        working-directory: prototypes/assist-capture
+        # --continue: lint still runs (and reports) when a test fails.
+        run: gradle --stacktrace --continue assembleDebug testDebugUnitTest lintDebug
+
+      - name: Count the tests
+        working-directory: prototypes/assist-capture/app/build/test-results/testDebugUnitTest
+        run: |
+          set -euo pipefail
+          total=0; failed=0; skipped=0
+          for f in TEST-*.xml; do
+            header="$(grep -m1 -o '<testsuite [^>]*>' "$f")"
+            value() { echo "$header" | grep -o " $1=\"[0-9]*\"" | grep -o '[0-9]*' || echo 0; }
+            total=$((total + $(value tests)))
+            failed=$((failed + $(value failures) + $(value errors)))
+            skipped=$((skipped + $(value skipped)))
+            echo "$(value tests) tests in ${f#TEST-}"
+          done
+          echo "Unit tests: $total run, $failed failed, $skipped skipped"
+
+      - name: Show what was built
+        run: |
+          set -euo pipefail
+          aapt2="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)aapt2"
+          for apk in prototypes/assist-capture/app/build/outputs/apk/debug/*.apk; do
+            echo "== ${apk##*/} ($(du -h "$apk" | cut -f1))"
+            "$aapt2" dump badging "$apk" | grep -E "^(package|minSdkVersion|targetSdkVersion|application-label|native-code):"
+            "$(dirname "$aapt2")/apksigner" verify --print-certs "$apk" | grep "certificate DN"
+            permissions="$("$aapt2" dump permissions "$apk")"
+            echo "Permissions requested:"
+            grep "uses-permission" <<<"$permissions" || echo "  none"
+            echo "Screen reader, screenshot service and share target:"
+            "$aapt2" dump xmltree --file AndroidManifest.xml "$apk" \
+              | grep -E "BIND_ACCESSIBILITY_SERVICE|foregroundServiceType|action.SEND\"|mimeType" | sed 's/^ */  /' || true
+            # The prototype must never go online.
+            if grep -q "name='android.permission.INTERNET'" <<<"$permissions"; then
+              echo "::error::The APK asks for internet access. It must not."
+              exit 1
+            fi
+            echo "No internet permission: confirmed."
+          done
+
+      - name: Upload the APK
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: assist-prototype-apk
+          path: prototypes/assist-capture/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload build reports
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: assist-prototype-reports
+          path: |
+            prototypes/assist-capture/app/build/reports
+            prototypes/assist-capture/app/build/test-results
+          retention-days: 7
+
+  publish:
+    name: Publish prototype build
+    # Only builds of main, after the build and tests have passed.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Download the APK
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: assist-prototype-apk
+          path: apk
+
+      - name: Replace the prototype-assist-latest release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          cp "$(find apk -name '*.apk' | head -1)" Parlance-Assist-Test.apk
+          gh release delete prototype-assist-latest --yes --cleanup-tag || true
+          gh release create prototype-assist-latest Parlance-Assist-Test.apk \
+            --prerelease \
+            --target "$GITHUB_SHA" \
+            --title "Assist prototype build ${GITHUB_RUN_NUMBER}" \
+            --notes "Throwaway test app for X Assist screen reading (commit ${GITHUB_SHA::7}). Shows only the text it read; no AI, no internet access, nothing saved. See prototypes/assist-capture/README.md for the test steps."

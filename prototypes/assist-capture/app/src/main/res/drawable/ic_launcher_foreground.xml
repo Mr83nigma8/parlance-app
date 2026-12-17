@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Placeholder icon for the X Assist test app: a speech bubble with two lines of text. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M36,34 H72 A6,6 0 0 1 78,40 V62 A6,6 0 0 1 72,68 H48 L38,76 V68 H36 A6,6 0 0 1 30,62 V40 A6,6 0 0 1 36,34 Z" />
+    <path
+        android:fillColor="#2E6B5E"
+        android:pathData="M38,44h32v4h-32z M38,53h22v4h-22z" />
+</vector>
