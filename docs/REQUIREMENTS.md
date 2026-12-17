@@ -1,14 +1,14 @@
 # Requirements checklist
 
-One row per section of the master specification. Status values: **Not started**, **In progress**, **Verified**, **Awaiting credentials**, **Awaiting physical-device verification**, **Blocked by platform**, **Alternative awaiting approval**. A feature is marked Verified only after it has been tested; nothing simulated counts. Wave 1 is the first Play release; wave 2 features follow as updates (see the launch plan in DECISIONS.md).
+One row per section of the master specification. Status values: **Not started**, **In progress**, **Verified**, **Awaiting credentials**, **Awaiting physical-device verification**, **Blocked by platform**, **Alternative awaiting approval**. A feature is marked Verified only after it has been tested; nothing simulated counts. Parlance is the owner's personal app and is never published on Google Play (DECISIONS.md, 2026-12-17). The Wave column is build order: 1 first. "Not needed" rows were business or store requirements.
 
 | § | Requirement | Plan or approved alternative | Status | Wave |
 | --- | --- | --- | --- | --- |
 | 1 | Complete, commercial Android app and business | This repository; see the review doc | In progress | Both |
 | 2 | Review, approvals, no hidden gaps | Review delivered 2026-11-28; build approval given 2026-11-29 | In progress | Both |
 | 3 | Technical freedom, Chromebook-friendly | Kotlin/Compose, Firebase plus Cloud Run; every build runs in CI | In progress | Both |
-| 4 | Branding and visual identity | Parlance pending clearance; palette and logo after clearance | Not started | 1 |
-| 5 | Sign-in, onboarding, 18+ eligibility | Google and email sign-in, deletion and export, birth-date gate plus Play Age Signals, permission ladder | Not started | 1 |
+| 4 | Branding and visual identity | Name, palette and icon for the owner's own phone; no trademark clearance needed | Not started | 2 |
+| 5 | Sign-in and onboarding | Sign-in with the owner's Google account (backend access and backup); short first-run setup and permission explanations; no 18+ gate | Not started | 1 |
 | 6 | X Assist floating assistant | `playSafe` and `full` build flavors; What Now?, paste, screenshot and share fallbacks | Not started | 1 |
 | 7 | X Keyboard | Full input method on the AOSP engine, visit mode by default, sensitive-field guards, per-app controls, no ads | Not started | 1 |
 | 8 | Conversation intelligence | Goal-aware coaching with optional explanations; interpretations shown as possibilities | Not started | 1 |
@@ -21,19 +21,19 @@ One row per section of the master specification. Status values: **Not started**,
 | 15 | X Discover | On-device batch analysis and deduplication; no attractiveness scores | Not started | 2 |
 | 16 | X Studio | Non-destructive on-device edits; AI cleanup on background areas only | Not started | 2 |
 | 17 | X Pose | CameraX with on-device landmarks; consented auto-capture; nothing retained | Not started | 2 |
-| 18 | X Lab community | Voluntary photos, suitability ratings, give-to-get voting, moderation, report and block | Not started | 2 |
+| 18 | X Lab | Was community photo rating by other users; with one user it becomes AI ratings, friends' votes or nothing | Awaiting owner decision | 2 |
 | 19 | X Makeover | Combined report and lineup; standalone purchase | Not started | 2 |
 | 20 | X Insights | Versions and results labelled actual, user-reported or estimated | Not started | 1 (message results; photo results in 2) |
-| 21 | Monetization | Free, Elite and one-time items through Play Billing and RevenueCat | Not started | 1 (one-time items arrive with their features) |
-| 22 | Rewarded ads | AdMob rewarded video on one screen; server-verified; Elite ad-free | Not started | 1 |
-| 23 | X Points | Server-authoritative ledger; self-improvement rewards; earned points never lost | Not started | 2 |
-| 24 | Referrals | Codes and links through Play Install Referrer; fraud checks; no contact uploads | Not started | 2 |
-| 25 | X Command | Analytics, finance, flags, moderation, support; MFA, roles, audit log | Not started | 1 essentials, 2 full dashboards |
+| 21 | Monetization | Not needed: personal app, no subscriptions or purchases | Not needed (personal app) | — |
+| 22 | Rewarded ads | Not needed: personal app, no ads | Not needed (personal app) | — |
+| 23 | X Points | Not needed: personal app | Not needed (personal app) | — |
+| 24 | Referrals | Not needed: personal app | Not needed (personal app) | — |
+| 25 | X Command | Not needed as a business dashboard; a small diagnostics and settings screen in the app covers one user | Not needed (personal app) | — |
 | 26 | Cost protection and financial model | Routing, caps, on-device AI, caching, alerts; five-size model drafted in the review | In progress | 1 |
 | 27 | Privacy and security | Encryption, minimization, prompt-injection defense, deletion and export, policy drafts for legal review. Done and tested in the AI gateway: masking, content-free logs, delimited prompts, request size limit | In progress | 1 |
-| 28 | Google Play compliance | Target API 37 (set in the build); foreground-service, accessibility and Data safety declarations; UGC and AI-report rules | In progress | 1 |
+| 28 | Google Play compliance | Not needed: never published on Play. Android platform rules still apply (target API 37, foreground-service types, restricted settings for sideloaded accessibility) | Not needed (personal app) | — |
 | 29 | Quality assurance | Unit, UI and end-to-end tests; wrong-person and prompt-injection suites; device matrix. Today: Android unit tests and Robolectric screen tests run in CI for every module | In progress | Both |
-| 30 | Deliverables | Source, backend, admin, CI, docs, listing assets, signed-release instructions | In progress | 1 |
-| 31 | Launch and marketing | Listing, positioning, launch budget (decision due around week 26) | Not started | 1 |
+| 30 | Deliverables | Source, backend, CI, docs, and signed builds installable from the fixed download link | In progress | 1 |
+| 31 | Launch and marketing | Not needed: personal app | Not needed (personal app) | — |
 | 32 | Definition of completion | This checklist, kept current | In progress | Both |
 | 33 | First response | Review delivered 2026-11-28 | Verified | Done |
