@@ -1,0 +1,340 @@
+package app.parlance.prototype.assist
+
+import android.annotation.SuppressLint
+import android.content.ComponentCallbacks
+import android.content.Context
+import android.content.res.Configuration
+import android.graphics.Color
+import android.graphics.PixelFormat
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.hardware.display.DisplayManager
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.provider.Settings
+import android.view.Display
+import android.view.Gravity
+import android.view.MotionEvent
+import android.view.View
+import android.view.ViewConfiguration
+import android.view.WindowManager
+import android.widget.TextView
+import android.widget.Toast
+import kotlin.math.hypot
+import kotlin.math.roundToInt
+
+/**
+ * The floating bubble over other apps (Android's "Appear on top" permission).
+ * Tap it: read the screen. Drag it: it settles on the nearer edge. Drop it on the ✕ that
+ * appears at the bottom: it hides. Every fold, unfold, rotation or display-size change puts
+ * it back fully on screen, on the same edge at the same relative height. Main thread only.
+ */
+@SuppressLint("StaticFieldLeak") // Holds the app's own overlay window context, never an activity.
+object BubbleController {
+    private const val BUBBLE_DP = 56
+    private const val EDGE_MARGIN_DP = 8
+    private const val TARGET_DP = 72
+    private const val TARGET_BOTTOM_DP = 40
+    private const val IDLE_ALPHA = 0.9f
+    private const val BUSY_ALPHA = 0.5f
+    private const val TARGET_ALPHA = 0.8f
+    private const val SETTLE_DELAY_MS = 400L
+
+    private val main = Handler(Looper.getMainLooper())
+    private val repositionLater = Runnable { reposition() }
+    private var windowContext: Context? = null
+    private var windowManager: WindowManager? = null
+    private var bubble: TextView? = null
+    private var bubbleParams: WindowManager.LayoutParams? = null
+    private var target: View? = null
+    private var targetBox: Box? = null
+    private var dragArea: Box? = null
+    private var displayListener: DisplayManager.DisplayListener? = null
+    private var configCallbacks: ComponentCallbacks? = null
+    private var spot = BubblePlacement.Spot(BubblePlacement.Side.RIGHT, 0.35)
+    private var dragging = false
+
+    val isShowing: Boolean get() = bubble != null
+
+    /** Shows the bubble. Returns false if "Appear on top" isn't allowed. */
+    fun show(context: Context): Boolean {
+        if (bubble != null) return true
+        if (!Settings.canDrawOverlays(context)) return false
+        BubblePrefs.setHidden(context, false)
+        val ctx = ScreenAreas.overlayContext(context)
+        val wm = ctx.getSystemService(WindowManager::class.java)
+        val view = createBubble(ctx)
+        val params = overlayParams(touchable = true)
+        windowContext = ctx
+        windowManager = wm
+        bubble = view
+        bubbleParams = params
+        placeBubble()
+        try {
+            wm.addView(view, params)
+        } catch (e: RuntimeException) {
+            // The permission was withdrawn a moment ago, or the display went away.
+            clearState()
+            return false
+        }
+        listenForScreenChanges(ctx)
+        return true
+    }
+
+    /** Shows the bubble unless it was hidden on purpose. */
+    fun showIfWanted(context: Context) {
+        if (!BubblePrefs.isHidden(context)) show(context)
+    }
+
+    fun hideByUser(context: Context) {
+        BubblePrefs.setHidden(context, true)
+        remove()
+    }
+
+    fun setBusy(busy: Boolean) {
+        val view = bubble ?: return
+        view.alpha = if (busy) BUSY_ALPHA else IDLE_ALPHA
+        view.setText(if (busy) R.string.bubble_busy else R.string.bubble_letter)
+    }
+
+    /** Hides the bubble while a screenshot is taken, so it isn't in the picture. */
+    fun setHiddenForCapture(hidden: Boolean) {
+        bubble?.visibility = if (hidden) View.INVISIBLE else View.VISIBLE
+    }
+
+    private fun remove() {
+        hideTarget()
+        val wm = windowManager
+        bubble?.let { view -> runCatching { wm?.removeView(view) } }
+        val ctx = windowContext
+        displayListener?.let { ctx?.getSystemService(DisplayManager::class.java)?.unregisterDisplayListener(it) }
+        configCallbacks?.let { ctx?.unregisterComponentCallbacks(it) }
+        clearState()
+    }
+
+    private fun clearState() {
+        main.removeCallbacks(repositionLater)
+        windowContext = null
+        windowManager = null
+        bubble = null
+        bubbleParams = null
+        displayListener = null
+        configCallbacks = null
+        dragging = false
+    }
+
+    private fun listenForScreenChanges(ctx: Context) {
+        val listener = object : DisplayManager.DisplayListener {
+            override fun onDisplayAdded(displayId: Int) = Unit
+
+            override fun onDisplayRemoved(displayId: Int) = Unit
+
+            override fun onDisplayChanged(displayId: Int) {
+                if (displayId == Display.DEFAULT_DISPLAY) screenChanged()
+            }
+        }
+        ctx.getSystemService(DisplayManager::class.java).registerDisplayListener(listener, main)
+        displayListener = listener
+        // The window context's own configuration (Android 12+: the overlay's display) changes
+        // after a fold, unfold or rotation; earlier versions report the app's configuration.
+        val callbacks = object : ComponentCallbacks {
+            override fun onConfigurationChanged(newConfig: Configuration) = screenChanged()
+
+            override fun onLowMemory() = Unit
+        }
+        ctx.registerComponentCallbacks(callbacks)
+        configCallbacks = callbacks
+    }
+
+    private fun screenChanged() {
+        reposition()
+        // The new size can reach the window context a moment after the display changes.
+        main.removeCallbacks(repositionLater)
+        main.postDelayed(repositionLater, SETTLE_DELAY_MS)
+    }
+
+    private fun reposition() {
+        val view = bubble ?: return
+        if (dragging) {
+            dragging = false
+            hideTarget()
+        }
+        placeBubble()
+        runCatching { windowManager?.updateViewLayout(view, bubbleParams) }
+    }
+
+    private fun placeBubble() {
+        val ctx = windowContext ?: return
+        val params = bubbleParams ?: return
+        val density = ctx.resources.displayMetrics.density
+        val size = (BUBBLE_DP * density).roundToInt()
+        val margin = (EDGE_MARGIN_DP * density).roundToInt()
+        val position = BubblePlacement.place(spot, size, size, ScreenAreas.safeArea(ctx), margin)
+        params.width = size
+        params.height = size
+        params.x = position.x
+        params.y = position.y
+    }
+
+    @SuppressLint("ClickableViewAccessibility") // Taps call performClick() in DragHandler.
+    private fun createBubble(ctx: Context): TextView = TextView(ctx).apply {
+        setText(R.string.bubble_letter)
+        gravity = Gravity.CENTER
+        setTextColor(Color.WHITE)
+        textSize = 22f
+        typeface = Typeface.DEFAULT_BOLD
+        background = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(ctx.getColor(R.color.bubble))
+        }
+        alpha = IDLE_ALPHA
+        contentDescription = ctx.getString(R.string.bubble_description)
+        setOnClickListener { AssistReader.readFromBubble(ctx) }
+        setOnTouchListener(DragHandler())
+    }
+
+    private class DragHandler : View.OnTouchListener {
+        private var downX = 0f
+        private var downY = 0f
+        private var startX = 0
+        private var startY = 0
+
+        override fun onTouch(view: View, event: MotionEvent): Boolean {
+            val params = bubbleParams ?: return false
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    downX = event.rawX
+                    downY = event.rawY
+                    startX = params.x
+                    startY = params.y
+                    dragging = false
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    val dx = event.rawX - downX
+                    val dy = event.rawY - downY
+                    if (!dragging && hypot(dx, dy) > ViewConfiguration.get(view.context).scaledTouchSlop) {
+                        dragging = true
+                        dragArea = windowContext?.let { ScreenAreas.safeArea(it) }
+                        showTarget()
+                    }
+                    if (dragging) moveTo(view, startX + dx.roundToInt(), startY + dy.roundToInt())
+                }
+                MotionEvent.ACTION_UP -> if (dragging) drop(view) else view.performClick()
+                MotionEvent.ACTION_CANCEL -> if (dragging) settle()
+            }
+            return true
+        }
+    }
+
+    private fun moveTo(view: View, x: Int, y: Int) {
+        val params = bubbleParams ?: return
+        val area = dragArea ?: return
+        val position = BubblePlacement.clamp(x, y, params.width, params.height, area)
+        params.x = position.x
+        params.y = position.y
+        runCatching { windowManager?.updateViewLayout(view, params) }
+        val over = isOverTarget()
+        target?.scaleX = if (over) 1.25f else 1f
+        target?.scaleY = if (over) 1.25f else 1f
+    }
+
+    private fun drop(view: View) {
+        if (isOverTarget()) {
+            dragging = false
+            hideByUser(view.context)
+            Toast.makeText(view.context.applicationContext, R.string.bubble_hidden_toast, Toast.LENGTH_LONG).show()
+        } else {
+            settle()
+        }
+    }
+
+    private fun settle() {
+        dragging = false
+        hideTarget()
+        val ctx = windowContext ?: return
+        val params = bubbleParams ?: return
+        spot = BubblePlacement.dock(params.x, params.y, params.width, params.height, ScreenAreas.safeArea(ctx))
+        reposition()
+    }
+
+    private fun showTarget() {
+        if (target != null) return
+        val ctx = windowContext ?: return
+        val wm = windowManager ?: return
+        val area = dragArea ?: return
+        val density = ctx.resources.displayMetrics.density
+        val size = (TARGET_DP * density).roundToInt()
+        val box = BubblePlacement.dismissTarget(area, size, (TARGET_BOTTOM_DP * density).roundToInt())
+        val view = TextView(ctx).apply {
+            setText(R.string.dismiss_target)
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+            textSize = 26f
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(ctx.getColor(R.color.dismiss_target))
+            }
+            contentDescription = ctx.getString(R.string.dismiss_target_description)
+        }
+        val params = overlayParams(touchable = false).apply {
+            width = size
+            height = size
+            x = box.left
+            y = box.top
+            // Kept see-through: Android blocks touches under opaque windows that ignore touches.
+            alpha = TARGET_ALPHA
+        }
+        runCatching {
+            wm.addView(view, params)
+            target = view
+            targetBox = box
+        }
+    }
+
+    private fun hideTarget() {
+        target?.let { view -> runCatching { windowManager?.removeView(view) } }
+        target = null
+        targetBox = null
+    }
+
+    private fun isOverTarget(): Boolean {
+        val box = targetBox ?: return false
+        val params = bubbleParams ?: return false
+        val bubbleBox = Box(params.x, params.y, params.x + params.width, params.y + params.height)
+        return BubblePlacement.isOverTarget(bubbleBox, box)
+    }
+
+    private fun overlayParams(touchable: Boolean): WindowManager.LayoutParams {
+        var flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
+        if (!touchable) flags = flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+        return WindowManager.LayoutParams(
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            flags,
+            PixelFormat.TRANSLUCENT,
+        ).apply {
+            // Absolute screen coordinates, worked out by BubblePlacement.
+            gravity = Gravity.TOP or Gravity.LEFT
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                fitInsetsTypes = 0
+                layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+            }
+        }
+    }
+}
+
+/** Remembers only whether the bubble was hidden on purpose. Nothing that was read is stored. */
+object BubblePrefs {
+    private const val FILE = "bubble"
+    private const val HIDDEN = "hidden"
+
+    fun isHidden(context: Context): Boolean = prefs(context).getBoolean(HIDDEN, false)
+
+    fun setHidden(context: Context, hidden: Boolean) {
+        prefs(context).edit().putBoolean(HIDDEN, hidden).apply()
+    }
+
+    private fun prefs(context: Context) = context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+}

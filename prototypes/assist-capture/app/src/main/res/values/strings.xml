@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Parlance Assist Test</string>
+    <string name="share_label">Share to Parlance Assist Test</string>
+    <string name="result_title">What Parlance read</string>
+    <string name="accessibility_label">Parlance Assist Test</string>
+    <string name="accessibility_description">Test app for Parlance. When you tap the Parlance bubble, it reads the chat that is on your screen at that moment and shows you the text it found. It never reads in the background, never reads password fields or anything you are typing, and never saves or sends what it reads: this test app has no internet access.</string>
+
+    <string name="prototype_banner">Prototype for testing. It only shows the text it read from the screen: no AI suggestions, no internet access, and nothing is saved.</string>
+    <string name="prototype_banner_short">Prototype: only the text it read. No AI suggestions, nothing saved.</string>
+
+    <!-- Setup screen -->
+    <string name="step_reader_title">1. Turn on screen reading</string>
+    <string name="step_reader_body">Parlance reads the chat on your screen only when you tap its bubble. Android calls this an accessibility service. Tap the button below, open Installed apps (Samsung), tap Parlance Assist Test and turn it on.</string>
+    <string name="open_accessibility">Open accessibility settings</string>
+    <string name="restricted_body">If Android says \"Restricted setting\", that\'s normal for an app installed from a file. Tap OK, then tap Open app info below, tap ⋮ at the top right, choose Allow restricted settings and confirm with your fingerprint or PIN. Then come back here and turn screen reading on.</string>
+    <string name="open_app_info">Open app info</string>
+    <string name="reader_on">Screen reading is on.</string>
+    <string name="reader_off">Screen reading is off.</string>
+
+    <string name="step_bubble_title">2. Allow the floating bubble</string>
+    <string name="step_bubble_body">The bubble floats over your other apps. Tap it while a chat is open to read the screen. Drag it to move it, or drop it on the ✕ at the bottom to hide it.</string>
+    <string name="allow_bubble">Allow the bubble</string>
+    <string name="show_bubble">Show the bubble</string>
+    <string name="hide_bubble">Hide the bubble</string>
+    <string name="bubble_showing">The bubble is showing.</string>
+    <string name="bubble_allowed">The bubble is allowed but hidden.</string>
+    <string name="bubble_not_allowed">The bubble isn\'t allowed yet.</string>
+
+    <string name="step_share_title">3. Or share to it</string>
+    <string name="step_share_body">In any app, share text or a screenshot and choose Share to Parlance Assist Test. Pictures are read on the phone.</string>
+
+    <string name="privacy_title">What it never does</string>
+    <string name="privacy_body">It never reads the screen unless you tap the bubble, never reads password fields or anything you\'re typing, and never saves, logs or sends what it reads. Closing a result forgets it.</string>
+
+    <!-- The explanation before Android's "Appear on top" screen -->
+    <string name="bubble_permission_title">Let the bubble appear on top</string>
+    <string name="bubble_permission_what">The bubble is a small round button that floats over your other apps, like a chat head.</string>
+    <string name="bubble_permission_why">It lets you tap Parlance while a chat is open in another app, so Parlance can read that chat.</string>
+    <string name="bubble_permission_limits">On its own the bubble can\'t see anything. The screen is read only when you tap it.</string>
+    <string name="bubble_permission_how">On the next screen, turn on the switch for Parlance Assist Test. Samsung calls it Appear on top; other phones say Display over other apps. Then come back.</string>
+    <string name="continue_to_settings">Continue</string>
+    <string name="not_now">Not now</string>
+
+    <!-- Bubble -->
+    <string name="bubble_letter">P</string>
+    <string name="bubble_busy">…</string>
+    <string name="bubble_description">Parlance bubble. Tap to read the chat on screen. Drag to move.</string>
+    <string name="dismiss_target">✕</string>
+    <string name="dismiss_target_description">Drop the bubble here to hide it</string>
+    <string name="bubble_hidden_toast">Bubble hidden. Open Parlance Assist Test to show it again.</string>
+
+    <!-- Result panel -->
+    <string name="result_summary">Read with %1$s.\nApp: %2$s · %3$d messages · %4$d ms</string>
+    <string name="method_accessibility">screen reading (accessibility)</string>
+    <string name="method_screenshot">a screenshot and on-phone text recognition</string>
+    <string name="method_shared_text">shared text</string>
+    <string name="method_shared_image">a shared picture and on-phone text recognition</string>
+    <string name="source_none">not known</string>
+    <string name="status_found">Tap a message to change who sent it. Nothing here is saved.</string>
+    <string name="status_no_chat">No chat text found on this screen. Some apps don\'t share their text with screen reading: try reading from a screenshot instead.</string>
+    <string name="status_reader_off">Screen reading is off. Turn it on in Parlance Assist Test (step 1), or read from a screenshot instead.</string>
+    <string name="status_no_window">No other app was found on screen. Open a chat, then tap the bubble again.</string>
+    <string name="status_failed">Reading didn\'t work (%1$s). Try again, or read from a screenshot instead.</string>
+    <string name="result_forgotten">This reading was closed and forgotten.</string>
+    <string name="read_screenshot_instead">Read from a screenshot instead</string>
+    <string name="read_screenshot_again">Read from a new screenshot</string>
+    <string name="show_left_out">Show left-out text (%1$d)</string>
+    <string name="done">Done (forget this)</string>
+    <string name="sender_me">Me</string>
+    <string name="sender_them">Them</string>
+    <string name="sender_unknown">Not sure</string>
+    <string name="sender_guess">%1$s (guess, tap to change)</string>
+    <string name="sender_unknown_guess">Not sure who sent this (tap to choose)</string>
+    <string name="sender_from_text">%1$s (from the text)</string>
+    <string name="sender_chosen">%1$s (you chose)</string>
+    <string name="left_out_label">Left out (time, status or button): %1$s</string>
+    <string name="left_out_outside">Left out (outside the chat): %1$s</string>
+
+    <!-- Screenshot backup and sharing -->
+    <string name="capture_channel">Screenshot reading</string>
+    <string name="capture_notification">Reading one screenshot…</string>
+    <string name="screenshot_cancelled">Screenshot reading cancelled.</string>
+    <string name="reading_shared">Reading what you shared…</string>
+</resources>

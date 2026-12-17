@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Placeholder colors for a throwaway test app. -->
+    <color name="ic_launcher_background">#2E6B5E</color>
+    <color name="accent">#2E6B5E</color>
+    <color name="bubble">#2E6B5E</color>
+    <color name="dismiss_target">#B3261E</color>
+    <color name="panel_background">#F6F4F1</color>
+    <color name="details_background">#EEEAE4</color>
+    <color name="panel_text">#1B1F3B</color>
+    <color name="panel_text_secondary">#5B5F73</color>
+    <color name="banner_background">#FFF1C2</color>
+    <color name="bubble_me">#D7E8FF</color>
+    <color name="bubble_them">#E3E0DA</color>
+    <color name="bubble_unknown">#FFF1C2</color>
+</resources>
