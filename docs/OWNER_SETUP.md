@@ -1,55 +1,27 @@
 # Owner setup checklist
 
-These are the steps only you can take, in the order they're needed. Claude keeps this list current. None of them asks you to paste a password, key or token into chat. The full list of accounts, services and costs is in the [review doc](https://claude.ai/artifact/Q7MgVYJ5GwBA8Hehr2coQC).
+These are the steps only you can take. Claude keeps this list current. None of them asks you to paste a password, key or token into chat. Parlance is your personal app, so there are no store, business or legal steps.
 
 ## Now
 
 | Step | Status |
 | --- | --- |
-| Create the GitHub account `Mr83nigma8` | Done |
-| Connect GitHub to Claude | Done, 2026-11-29 |
-| Create the private repository `parlance-app` | Done, 2026-11-29 |
-| Install both Claude GitHub apps (Claude, and Claude Github MCP Connector) | Done, 2026-11-29. Both can reach all your repositories. That's fine while `parlance-app` is the only one; limit them to it if you add others. |
-| Connect GitHub Integration in claude.ai (Customize > Connectors), so Claude can add workflow files and work with git | Done, 2026-11-29 |
-| Create the Firebase project | Done, 2026-11-29: `parlance-app` (project number 871449109873) |
-| Send the build approval | Done, 2026-11-29, in chat |
-| Choose the two-wave launch and parallel workers | Done, 2026-11-29, in chat |
-| Confirm which wave X Dates, X Insights, rewarded ads, X Points and referrals belong to | Done, 2026-11-29: Dates, Insights and rewarded ads in wave 1; Points and referrals in wave 2 |
-| Set a GitHub Actions budget (Settings > Billing and licensing > Budgets and alerts), for example $25 a month, so builds don't stop when the 2,000 free monthly minutes run out | Waiting |
-| Confirm the US-only, English-only launch | Done, 2026-11-29: English only for now |
+| Create the GitHub account, the private repository and Claude's access | Done, 2026-11-29 |
+| Create the Firebase project `parlance-app` (project number 871449109873) | Done, 2026-11-29 |
+| Turn on billing for the Firebase project (Blaze plan), with a budget alert of about $10 a month | Waiting |
+| Run the one Cloud Shell setup step Claude sends once billing is on | Waiting |
+| Decide what X Lab becomes: AI ratings, a link friends vote on, or nothing | Waiting |
+| Approve merging the Play-safe and Full versions into one | Waiting |
+| Set a GitHub Actions budget (Settings > Billing and licensing > Budgets and alerts), so builds don't stop when the 2,000 free monthly minutes run out | Waiting |
+| Optional: connect Codex (ChatGPT) and Jules (Gemini) to the repository, then give each the GitHub issue Claude names | Waiting |
 
-## Start now: these take weeks of calendar time
+## Trying things on your phone
 
 | Step | Status |
 | --- | --- |
-| Form the LLC and request its D-U-N-S number | Not started |
-| Open the Google Play organization developer account once the D-U-N-S number arrives | Not started |
-| Start the trademark attorney's clearance search for Parlance | Not started |
-| Engage a lawyer to review the privacy policy, terms of service and dating-app terms (Claude drafts them) | Not started |
+| Try the test keyboard (prototype-keyboard-latest release) and report what happened | Waiting |
+| Try the X Assist screen-reading prototype once it's ready | Not started |
 
-## Before the backend goes live
+## Not needed for a personal app
 
-| Step | Status |
-| --- | --- |
-| Move the Firebase project to the Blaze (pay-as-you-go) plan and set a budget alert in Cloud Billing | Not started |
-| Run `infra/setup-github-ci.sh` in Cloud Shell and send Claude the three lines it prints (see [infra/README.md](../infra/README.md)) | Not started |
-| Turn on Vertex AI in the `parlance-app` project, so the AI gateway can reach Gemini (Claude will send exact steps) | Not started |
-
-## Before the first Play Store test build
-
-| Step | Status |
-| --- | --- |
-| Create the app's upload key and store it as a GitHub secret (Claude will send exact steps) | Not started |
-
-## Before billing and ads testing
-
-| Step | Status |
-| --- | --- |
-| Create RevenueCat and AdMob accounts and link them to Play (Claude will send exact steps) | Not started |
-
-## Before launch
-
-| Step | Status |
-| --- | --- |
-| Trademark clearance received | Not started |
-| Lawyer's sign-off on the privacy policy, terms of service and dating-app terms | Not started |
+The LLC and D-U-N-S number, a Google Play developer account and upload key, trademark clearance, a lawyer's review, and RevenueCat and AdMob accounts.

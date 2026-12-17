@@ -1,7 +1,8 @@
 # Working rules for this repository
 
-Parlance (working name Wingman X) is built from the owner's master specification and the pre-implementation review linked in README.md. Full implementation starts only after the owner sends the build approval.
+Parlance (working name Wingman X) is the owner's **personal** Android app. It is never published on Google Play, so business, store and legal requirements don't apply (docs/DECISIONS.md, 2026-12-17). It is built from the master specification in docs/spec/, minus those parts, and the pre-implementation review linked in README.md.
 
+- Work is coordinated through GitHub Issues: one issue per task, labeled for one agent (`agent: claude`, `agent: codex`, `agent: jules`). Only work on issues labeled for you, stay inside the files the issue names, and write `Closes #N` in the pull request.
 - Before starting work, read `docs/REQUIREMENTS.md`, `docs/DECISIONS.md` and `docs/OWNER_SETUP.md`. Update them in the same commit as the change they describe.
 - Mark a requirement Verified only after it has actually been tested. Never present mocks, stubs, sample data or untested integrations as finished work: label them in code and in the checklist.
 - Never commit secrets, and never ask the owner to paste one into chat. Use Workload Identity Federation for CI, Secret Manager for server keys and GitHub encrypted secrets for the Play upload key.

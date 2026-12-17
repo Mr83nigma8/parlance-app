@@ -2,9 +2,9 @@
 
 **Confidence. Amplified.**
 
-Parlance (working name Wingman X) is an Android dating and communication companion. It helps people write better messages and remember what matters about each connection without mixing people up. It also helps them choose and take better photos, plan dates and stay safe, working alongside the dating and messaging apps they already use. It is not a dating app.
+Parlance (working name Wingman X) is the owner's personal Android companion for dating and messaging. It helps write better messages and remember what matters about each person without mixing people up. It also helps choose and take better photos, plan dates and stay safe, working alongside the dating and messaging apps already on the phone. It is not a dating app, and it is never published on Google Play.
 
-> **Name status:** Parlance is the chosen name, pending a trademark attorney's clearance. Brand strings will live in one config file, so a rename stays cheap.
+> **Personal app:** Parlance is built only for the owner's own phone (docs/DECISIONS.md, 2026-12-17). There are no subscriptions, ads or store listing, and no business or legal steps.
 
 ## Status
 
@@ -12,11 +12,10 @@ Parlance (working name Wingman X) is an Android dating and communication compani
 | --- | --- |
 | Pre-implementation review | Done: [review doc](https://claude.ai/artifact/Q7MgVYJ5GwBA8Hehr2coQC) |
 | Owner approval to start building | Given 2026-11-29 |
-| Launch plan | Two waves; wave 1 targeted for weeks 23 to 24 (see docs/DECISIONS.md) |
+| Plan | Personal app, built feature by feature, starting with the core reply loop |
 | Google Cloud and Firebase project | Created: `parlance-app`, used for development |
 | Android app | In progress: project skeleton, built in CI |
 | Backend and AI gateway | Not started |
-| X Command admin | Not started |
 
 The requirement-by-requirement checklist is in [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md). Every product decision is logged in [docs/DECISIONS.md](docs/DECISIONS.md). Steps only the owner can take are in [docs/OWNER_SETUP.md](docs/OWNER_SETUP.md).
 
@@ -26,15 +25,13 @@ The requirement-by-requirement checklist is in [docs/REQUIREMENTS.md](docs/REQUI
 - **Private data stays on the phone.** Connections, writing-style profiles and notes are stored encrypted, with keys held in the Android Keystore. Other people's messages are analyzed in the moment and never stored word for word.
 - **Backend** on Firebase (sign-in, App Check, Firestore, Storage, push, Remote Config) plus Cloud Run services in TypeScript, including the AI gateway.
 - **AI** through Gemini on the paid tier, behind our own gateway. The gateway enforces plan limits, safety filters and name masking, and keeps no message text in logs.
-- **Billing** through Google Play Billing and RevenueCat. Rewarded ads run through AdMob on one dedicated screen only.
-- **X Command** admin as a React and TypeScript web app on Firebase Hosting.
+- **Installs** come from the fixed download link (the `test-latest` release), signed with the same key every time so each build installs over the last.
 
 ## Planned layout
 
 ```
 android/    Android app: build-logic conventions, :app, :core (common, designsystem) and one module per feature
 backend/    AI gateway for Cloud Run (TypeScript, Node.js 26, Fastify); built and tested in CI, not deployed yet
-command/    X Command admin web app (React, TypeScript)
 infra/      Google Cloud setup scripts
 docs/       Decisions, requirements checklist, privacy and security notes
 ```
