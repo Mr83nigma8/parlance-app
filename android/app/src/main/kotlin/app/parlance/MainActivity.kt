@@ -17,6 +17,11 @@ import app.parlance.navigation.ParlanceNavHost
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 
+/**
+ * The app's only activity. Folding or unfolding the phone doesn't restart it: the manifest says it
+ * handles size, orientation and density changes itself, so Compose lays the current screen out
+ * again for the new window, and each screen's state, focus and keyboard stay as they were.
+ */
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
 
