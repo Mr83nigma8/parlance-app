@@ -1,12 +1,13 @@
 # Requirements checklist
 
-One row per section of the master specification. Status values: **Not started**, **In progress**, **Verified**, **Awaiting credentials**, **Awaiting physical-device verification**, **Blocked by platform**, **Alternative awaiting approval**. A feature is marked Verified only after it has been tested; nothing simulated counts. Parlance is the owner's personal app and is never published on Google Play (DECISIONS.md, 2026-12-17). The Wave column is build order: 1 first. "Not needed" rows were business or store requirements.
+One row per section of the master specification. Status values: **Not started**, **In progress**, **Verified**, **Awaiting credentials**, **Awaiting physical-device verification**, **Blocked by platform**, **Alternative awaiting approval**. A feature is marked Verified only after it has been tested; nothing simulated counts. Parlance is the owner's personal app and is never published on Google Play (DECISIONS.md, 2026-12-17). The Wave column is build order: 1 first. "Not needed" rows were business or store requirements. The row marked "Device" is the owner's own requirement for his phone, not a section of the specification.
 
 | § | Requirement | Plan or approved alternative | Status | Wave |
 | --- | --- | --- | --- | --- |
 | 1 | Complete, commercial Android app and business | This repository; see the review doc | In progress | Both |
 | 2 | Review, approvals, no hidden gaps | Review delivered 2026-11-28; build approval given 2026-11-29 | In progress | Both |
 | 3 | Technical freedom, Chromebook-friendly | Kotlin/Compose, Firebase plus Cloud Run; every build runs in CI | In progress | Both |
+| Device | Works on the owner's Galaxy Z Fold8 cover and inner screens | One column on the 5.5-inch cover screen, two panes on the 7.6-inch inner screen; the layout switches on fold and unfold without losing what's on screen; Robolectric tests at both sizes and orientations, then a check on the phone (issue #28) | Not started | 1 |
 | 4 | Branding and visual identity | Name, palette and icon for the owner's own phone; no trademark clearance needed | Not started | 2 |
 | 5 | Sign-in and onboarding | Sign-in with the owner's Google account (backend access and backup); short first-run setup and permission explanations; no 18+ gate | Not started | 1 |
 | 6 | X Assist floating assistant | `playSafe` and `full` build flavors; What Now?, paste, screenshot and share fallbacks. Done and tested in CI: the paste and share-to-Parlance fallbacks, which open the reply screen. The floating assistant, What Now? and screenshots are not started | In progress | 1 |

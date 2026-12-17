@@ -2,10 +2,11 @@
 
 Parlance (working name Wingman X) is the owner's **personal** Android app. It is never published on Google Play, so business, store and legal requirements don't apply (docs/DECISIONS.md, 2026-12-17). It is built from the master specification in docs/spec/, minus those parts, and the pre-implementation review linked in README.md.
 
-- Work is coordinated through GitHub Issues: one issue per task, labeled for one agent (`agent: claude`, `agent: codex`, `agent: jules`). Only work on issues labeled for you, stay inside the files the issue names, and write `Closes #N` in the pull request.
+- Claude builds everything (owner decision, 2026-12-17). Outside agents such as Codex and Jules are not used. Work is tracked through GitHub Issues: one issue per task, labeled `agent: claude`. Stay inside the files the issue names, and write `Closes #N` in the pull request.
+- The owner's phone is a Samsung Galaxy Z Fold8. Every screen must work on both the cover screen and the inner screen, and switch layouts when the phone is folded or unfolded without losing what's on screen (issue #28).
 - Before starting work, read `docs/REQUIREMENTS.md`, `docs/DECISIONS.md` and `docs/OWNER_SETUP.md`. Update them in the same commit as the change they describe.
 - Mark a requirement Verified only after it has actually been tested. Never present mocks, stubs, sample data or untested integrations as finished work: label them in code and in the checklist.
-- Never commit secrets, and never ask the owner to paste one into chat. Use Workload Identity Federation for CI, Secret Manager for server keys and GitHub encrypted secrets for the Play upload key.
+- Never commit secrets, and never ask the owner to paste one into chat. Use Workload Identity Federation for CI, Secret Manager for server keys and GitHub encrypted secrets for any signing key other than the checked-in test key.
 - Product, pricing, legal and brand choices belong to the owner: ask, then log the answer in `docs/DECISIONS.md` as Owner. Technical choices may be made and logged as Technical.
 - Pin GitHub Actions to full commit SHAs with a version comment. Dependabot keeps them current.
 - Use the latest stable version of every tool, library, SDK and action (owner decision), and check for newer ones at the start of each milestone. No alpha, beta or release-candidate versions unless the owner asks. Dependabot doesn't track the Java and Gradle versions in CI, gitleaks, the build tools or some AndroidX libraries, so check those by hand.
