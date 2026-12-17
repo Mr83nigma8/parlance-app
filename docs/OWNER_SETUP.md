@@ -13,7 +13,7 @@ These are the steps only you can take. Claude keeps this list current. None of t
 | Decide what X Lab becomes: AI ratings, a link friends vote on, or nothing | Waiting |
 | Approve merging the Play-safe and Full versions into one | Waiting |
 | Set a GitHub Actions budget (Settings > Billing and licensing > Budgets and alerts), so builds don't stop when the 2,000 free monthly minutes run out | Waiting |
-| Optional: connect Codex (ChatGPT) and Jules (Gemini) to the repository, then give each the GitHub issue Claude names | Waiting |
+| Only if you started a Jules or Codex task: cancel it, because Claude now builds everything. You can also remove their access under GitHub Settings > Applications | Only if needed |
 
 ## Trying things on your phone
 
@@ -21,6 +21,7 @@ These are the steps only you can take. Claude keeps this list current. None of t
 | --- | --- |
 | Try the test keyboard (prototype-keyboard-latest release) and report what happened | Waiting |
 | Try the X Assist screen-reading prototype once it's ready | Not started |
+| Check each screen on your Fold8's cover and inner screens, and fold or unfold mid-task, once the adaptive layouts are in (issue #28) | Not started |
 
 ## Not needed for a personal app
 
