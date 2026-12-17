@@ -8,8 +8,8 @@ These are the steps only you can take. Claude keeps this list current. None of t
 | --- | --- |
 | Create the GitHub account, the private repository and Claude's access | Done, 2026-11-29 |
 | Create the Firebase project `parlance-app` (project number 871449109873) | Done, 2026-11-29 |
-| Turn on billing for the Firebase project (Blaze plan), with a budget alert of about $10 a month | Waiting |
-| Run the one Cloud Shell setup step Claude sends once billing is on | Waiting |
+| Claim your Gemini plan's monthly Google Cloud credit and set up billing: open aistudio.google.com, signed in with the Google account that has your Gemini plan, choose the Google Cloud credits offer in the left menu, tap **Redeem and Continue**, and add a payment method in the same flow. Google asks for a $5 prepayment, kept as a balance on the account. Check spending any time at aistudio.google.com/billing | Waiting |
+| When Claude says the app is ready: create a Gemini API key in AI Studio and paste it into Parlance's Settings screen (never into chat) | Not started |
 | Decide what X Lab becomes: AI ratings, a link friends vote on, or nothing | Waiting |
 | Approve merging the Play-safe and Full versions into one | Waiting |
 | Set a GitHub Actions budget (Settings > Billing and licensing > Budgets and alerts), so builds don't stop when the 2,000 free monthly minutes run out | Waiting |
