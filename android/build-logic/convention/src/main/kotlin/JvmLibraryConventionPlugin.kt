@@ -24,6 +24,13 @@ class JvmLibraryConventionPlugin : Plugin<Project> {
                 add("testImplementation", libs.findLibrary("junit").get())
             }
             configureTestLogging()
+            // The Android CI command runs testDebugUnitTest in every module. Pure Kotlin modules
+            // answer to that name too, so their tests run without listing each one in the workflow.
+            tasks.register("testDebugUnitTest") {
+                group = "verification"
+                description = "Runs this module's tests (the same as test), under the Android CI task name."
+                dependsOn("test")
+            }
         }
     }
 }

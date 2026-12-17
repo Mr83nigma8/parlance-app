@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="welcome_tagline">Confidence. Amplified.</string>
+    <string name="welcome_get_reply_ideas">Get reply ideas</string>
     <string name="welcome_edition_play_safe">Play-safe version</string>
     <string name="welcome_edition_full">Full version</string>
     <string name="welcome_build_label">%1$s, version %2$s</string>

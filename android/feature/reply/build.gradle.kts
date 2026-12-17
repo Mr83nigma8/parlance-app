@@ -1,0 +1,27 @@
+plugins {
+    id("parlance.android.library")
+    id("parlance.android.compose")
+    id("parlance.hilt")
+    alias(libs.plugins.kotlin.serialization)
+}
+
+android {
+    namespace = "app.parlance.feature.reply"
+}
+
+dependencies {
+    implementation(project(":core:common"))
+    implementation(project(":core:designsystem"))
+    implementation(project(":core:gateway"))
+    implementation(libs.androidx.navigation3.runtime)
+    implementation(libs.androidx.lifecycle.viewmodel.core)
+    implementation(libs.androidx.hilt.lifecycle.viewmodel.compose)
+    implementation(libs.kotlinx.coroutines.android)
+    implementation(libs.kotlinx.serialization.core)
+
+    testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.compose.ui.test.junit4)
+    testImplementation(libs.kotlinx.coroutines.test)
+    // Registers the empty activity that Compose UI tests host their content in.
+    debugImplementation(libs.androidx.compose.ui.test.manifest)
+}

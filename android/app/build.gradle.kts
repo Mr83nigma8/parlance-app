@@ -4,6 +4,14 @@ plugins {
     id("parlance.hilt")
 }
 
+// The AI gateway's address for this build, from the Gradle property parlanceGatewayUrl
+// (for example -PparlanceGatewayUrl=https://…). Empty, the default, means this build isn't
+// connected to AI, and the reply screen says so.
+val gatewayUrl: String = providers.gradleProperty("parlanceGatewayUrl").getOrElse("").trim()
+require(gatewayUrl.isEmpty() || Regex("https://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[A-Za-z0-9._~/-]*)?").matches(gatewayUrl)) {
+    "parlanceGatewayUrl must be an https:// address without spaces, quotes or a query."
+}
+
 android {
     namespace = "app.parlance"
 
@@ -13,6 +21,7 @@ android {
         applicationId = "app.parlance"
         versionCode = 1
         versionName = "0.1.0"
+        buildConfigField("String", "GATEWAY_URL", "\"$gatewayUrl\"")
     }
 
     // Two versions of the app from one codebase (see docs/DECISIONS.md).
@@ -67,10 +76,17 @@ android {
 dependencies {
     implementation(project(":core:common"))
     implementation(project(":core:designsystem"))
+    implementation(project(":core:gateway"))
+    implementation(project(":feature:reply"))
     implementation(project(":feature:welcome"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.navigation3.runtime)
     implementation(libs.androidx.navigation3.ui)
+    implementation(libs.androidx.lifecycle.viewmodel.navigation3)
+
+    testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.compose.ui.test.junit4)
+    testImplementation(libs.androidx.test.core)
 }

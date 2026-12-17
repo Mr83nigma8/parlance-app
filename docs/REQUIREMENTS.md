@@ -9,9 +9,9 @@ One row per section of the master specification. Status values: **Not started**,
 | 3 | Technical freedom, Chromebook-friendly | Kotlin/Compose, Firebase plus Cloud Run; every build runs in CI | In progress | Both |
 | 4 | Branding and visual identity | Name, palette and icon for the owner's own phone; no trademark clearance needed | Not started | 2 |
 | 5 | Sign-in and onboarding | Sign-in with the owner's Google account (backend access and backup); short first-run setup and permission explanations; no 18+ gate | Not started | 1 |
-| 6 | X Assist floating assistant | `playSafe` and `full` build flavors; What Now?, paste, screenshot and share fallbacks | Not started | 1 |
+| 6 | X Assist floating assistant | `playSafe` and `full` build flavors; What Now?, paste, screenshot and share fallbacks. Done and tested in CI: the paste and share-to-Parlance fallbacks, which open the reply screen. The floating assistant, What Now? and screenshots are not started | In progress | 1 |
 | 7 | X Keyboard | Full input method on the AOSP engine, visit mode by default, sensitive-field guards, per-app controls, no ads | Not started | 1 |
-| 8 | Conversation intelligence | Goal-aware coaching with optional explanations; interpretations shown as possibilities | Not started | 1 |
+| 8 | Conversation intelligence | Goal-aware coaching with optional explanations; interpretations shown as possibilities. The reply screen (goal, tone, up to 5 suggestions, optional "why", copy) is built and tested in CI against a test fake. Live suggestions need Firebase sign-in, App Check and the deployed gateway | Awaiting credentials | 1 |
 | 9 | X Voice | Imports of user-exported files, user's own writing only, style profiles, pause/reset/delete | Not started | 1 |
 | 10 | X Vault and wrong-person protection | Encrypted local Connections, provenance labels, two-sided firewall, confirmed merge and split | Not started | 1 |
 | 11 | Dashboard and reminders | Timelines, reminders, quiet hours, discreet notifications, no automatic messages | Not started | 1 |
@@ -30,7 +30,7 @@ One row per section of the master specification. Status values: **Not started**,
 | 24 | Referrals | Not needed: personal app | Not needed (personal app) | — |
 | 25 | X Command | Not needed as a business dashboard; a small diagnostics and settings screen in the app covers one user | Not needed (personal app) | — |
 | 26 | Cost protection and financial model | Routing, caps, on-device AI, caching, alerts; five-size model drafted in the review | In progress | 1 |
-| 27 | Privacy and security | Encryption, minimization, prompt-injection defense, deletion and export, policy drafts for legal review. Done and tested in the AI gateway: masking, content-free logs, delimited prompts, request size limit | In progress | 1 |
+| 27 | Privacy and security | Encryption, minimization, prompt-injection defense, deletion and export, policy drafts for legal review. Done and tested in the AI gateway: masking, content-free logs, delimited prompts, request size limit. Done and tested in the app: the reply screen keeps conversations in memory only and never logs them | In progress | 1 |
 | 28 | Google Play compliance | Not needed: never published on Play. Android platform rules still apply (target API 37, foreground-service types, restricted settings for sideloaded accessibility) | Not needed (personal app) | — |
 | 29 | Quality assurance | Unit, UI and end-to-end tests; wrong-person and prompt-injection suites; device matrix. Today: Android unit tests and Robolectric screen tests run in CI for every module | In progress | Both |
 | 30 | Deliverables | Source, backend, CI, docs, and signed builds installable from the fixed download link | In progress | 1 |
