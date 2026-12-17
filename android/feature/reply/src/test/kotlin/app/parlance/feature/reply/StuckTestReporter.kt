@@ -10,7 +10,7 @@ import org.junit.runners.model.Statement
  * TEMPORARY DIAGNOSTIC (issue #28): while a test runs much longer than it should, prints the test
  * thread's stack to standard error, so the CI log shows where it is stuck. Removed after the fix.
  */
-internal class StuckTestReporter : TestRule {
+class StuckTestReporter : TestRule {
     override fun apply(base: Statement, description: Description): Statement = object : Statement() {
         override fun evaluate() {
             val testThread = Thread.currentThread()
