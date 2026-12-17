@@ -8,8 +8,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
 
-    <!-- Never online. ML Kit's libraries ask for these; they are removed here, and CI fails
-         the build if the APK asks for internet access. -->
+    <!-- Never online. No library asks for these today; if one ever does, they are removed
+         here, and CI fails the build if the APK asks for internet access. -->
     <uses-permission
         android:name="android.permission.INTERNET"
         tools:node="remove" />

@@ -106,7 +106,7 @@ object BubbleController {
     private fun remove() {
         hideTarget()
         val wm = windowManager
-        bubble?.let { view -> runCatching { wm?.removeView(view) } }
+        bubble?.let { view -> ignoringWindowErrors { wm?.removeView(view) } }
         val ctx = windowContext
         displayListener?.let { ctx?.getSystemService(DisplayManager::class.java)?.unregisterDisplayListener(it) }
         configCallbacks?.let { ctx?.unregisterComponentCallbacks(it) }
@@ -141,6 +141,7 @@ object BubbleController {
         val callbacks = object : ComponentCallbacks {
             override fun onConfigurationChanged(newConfig: Configuration) = screenChanged()
 
+            @Deprecated("Required by ComponentCallbacks; not used.")
             override fun onLowMemory() = Unit
         }
         ctx.registerComponentCallbacks(callbacks)
@@ -161,7 +162,7 @@ object BubbleController {
             hideTarget()
         }
         placeBubble()
-        runCatching { windowManager?.updateViewLayout(view, bubbleParams) }
+        ignoringWindowErrors { windowManager?.updateViewLayout(view, bubbleParams) }
     }
 
     private fun placeBubble() {
@@ -233,7 +234,7 @@ object BubbleController {
         val position = BubblePlacement.clamp(x, y, params.width, params.height, area)
         params.x = position.x
         params.y = position.y
-        runCatching { windowManager?.updateViewLayout(view, params) }
+        ignoringWindowErrors { windowManager?.updateViewLayout(view, params) }
         val over = isOverTarget()
         target?.scaleX = if (over) 1.25f else 1f
         target?.scaleY = if (over) 1.25f else 1f
@@ -285,7 +286,7 @@ object BubbleController {
             // Kept see-through: Android blocks touches under opaque windows that ignore touches.
             alpha = TARGET_ALPHA
         }
-        runCatching {
+        ignoringWindowErrors {
             wm.addView(view, params)
             target = view
             targetBox = box
@@ -293,7 +294,7 @@ object BubbleController {
     }
 
     private fun hideTarget() {
-        target?.let { view -> runCatching { windowManager?.removeView(view) } }
+        target?.let { view -> ignoringWindowErrors { windowManager?.removeView(view) } }
         target = null
         targetBox = null
     }
@@ -303,6 +304,15 @@ object BubbleController {
         val params = bubbleParams ?: return false
         val bubbleBox = Box(params.x, params.y, params.x + params.width, params.y + params.height)
         return BubblePlacement.isOverTarget(bubbleBox, box)
+    }
+
+    /** Window calls fail if the overlay was just removed or "Appear on top" was just turned off. */
+    private fun ignoringWindowErrors(windowCall: () -> Unit) {
+        try {
+            windowCall()
+        } catch (e: RuntimeException) {
+            // Nothing to do: the window is already gone.
+        }
     }
 
     private fun overlayParams(touchable: Boolean): WindowManager.LayoutParams {

@@ -48,7 +48,8 @@ jobs:
 
       - name: Build, test and lint
         working-directory: prototypes/assist-capture
-        run: gradle --stacktrace assembleDebug testDebugUnitTest lintDebug
+        # --continue: lint still runs (and reports) when a test fails.
+        run: gradle --stacktrace --continue assembleDebug testDebugUnitTest lintDebug
 
       - name: Count the tests
         working-directory: prototypes/assist-capture/app/build/test-results/testDebugUnitTest

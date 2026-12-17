@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Two panes for wider windows (the Fold's inner screen, and the cover screen turned
-     sideways): the conversation on the left, details and actions on the right. -->
+     sideways): the conversation on the left, details and actions on the right. Every id
+     shared with layout/activity_result.xml is on a view of the same type. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/root"
     android:layout_width="match_parent"
