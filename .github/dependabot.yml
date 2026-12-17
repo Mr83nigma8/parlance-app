@@ -20,6 +20,18 @@ updates:
     groups:
       android:
         patterns: ["*"]
+  # The standalone test apps in prototypes/ follow the same latest-stable rule.
+  - package-ecosystem: gradle
+    directories:
+      - /prototypes/assist-capture
+      - /prototypes/keyboard-visit
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: "deps"
+    groups:
+      prototypes:
+        patterns: ["*"]
   - package-ecosystem: npm
     directory: /backend
     schedule:
