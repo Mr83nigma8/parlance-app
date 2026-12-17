@@ -77,6 +77,8 @@ dependencies {
     implementation(project(":core:common"))
     implementation(project(":core:designsystem"))
     implementation(project(":core:gateway"))
+    // X Vault: Hilt picks up its module. No screen uses it yet.
+    implementation(project(":core:vault"))
     implementation(project(":feature:reply"))
     implementation(project(":feature:welcome"))
 

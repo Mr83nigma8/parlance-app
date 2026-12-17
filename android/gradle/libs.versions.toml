@@ -16,6 +16,10 @@ okhttp = "5.5.1"
 junit = "4.13.2"
 androidxTestCore = "1.7.0"
 robolectric = "4.18.1"
+# X Vault: Room 3 (androidx.room3) on SQLCipher's Room 3 driver.
+room3 = "3.0.3"
+androidxSqlite = "2.7.1"
+sqlcipherAndroid = "4.22.0"
 
 [libraries]
 # Gradle plugins used by the convention plugins in build-logic
@@ -52,6 +56,13 @@ hilt-compiler = { module = "com.google.dagger:hilt-compiler", version.ref = "hil
 junit = { module = "junit:junit", version.ref = "junit" }
 androidx-test-core = { module = "androidx.test:core", version.ref = "androidxTestCore" }
 robolectric = { module = "org.robolectric:robolectric", version.ref = "robolectric" }
+androidx-room3-runtime = { module = "androidx.room3:room3-runtime", version.ref = "room3" }
+androidx-room3-compiler = { module = "androidx.room3:room3-compiler", version.ref = "room3" }
+# The artifact is "sqlite"; the alias says "core" so it doesn't clash with sqlite-framework.
+androidx-sqlite-core = { module = "androidx.sqlite:sqlite", version.ref = "androidxSqlite" }
+# Test only: Room on Robolectric's plain SQLite (AndroidSQLiteDriver).
+androidx-sqlite-framework = { module = "androidx.sqlite:sqlite-framework", version.ref = "androidxSqlite" }
+sqlcipher-android = { module = "net.zetetic:sqlcipher-android", version.ref = "sqlcipherAndroid" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
