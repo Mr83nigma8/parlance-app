@@ -52,6 +52,10 @@ import org.robolectric.annotation.Config
 @Config(sdk = [37])
 class ReplyScreenLayoutTest {
 
+    // TEMPORARY DIAGNOSTIC (issue #28).
+    @get:Rule(order = Int.MIN_VALUE)
+    val stuckTestReporter = StuckTestReporter()
+
     @get:Rule
     val composeRule = createAndroidComposeRule<ComponentActivity>()
 
