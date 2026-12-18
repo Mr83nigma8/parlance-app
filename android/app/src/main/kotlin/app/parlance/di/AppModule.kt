@@ -1,6 +1,5 @@
 package app.parlance.di
 
-import app.parlance.BuildConfig
 import app.parlance.core.common.BuildEdition
 import app.parlance.core.common.ReplyHandoff
 import dagger.Module
@@ -14,9 +13,9 @@ import javax.inject.Singleton
 @InstallIn(SingletonComponent::class)
 object AppModule {
 
-    /** Which version of the app this is (Play-safe or Full), from the Gradle product flavor. */
+    /** Parlance is one app with every feature (issue #39), so it is always the Full edition. */
     @Provides
-    fun provideBuildEdition(): BuildEdition = BuildEdition.fromFlavor(BuildConfig.FLAVOR)
+    fun provideBuildEdition(): BuildEdition = BuildEdition.FULL
 
     /** The reply chosen for Parlance Keyboard: one holder for the whole app, in memory only. */
     @Provides

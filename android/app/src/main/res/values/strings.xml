@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The app's name on the home screen and in Settings. Test builds use it too. -->
+    <string name="app_name">Parlance</string>
+</resources>

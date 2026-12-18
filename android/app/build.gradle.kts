@@ -16,27 +16,16 @@ android {
     namespace = "app.parlance"
 
     defaultConfig {
-        // Final package name is confirmed before the first Play upload,
-        // after the trademark attorney clears the name.
+        // One app with every feature (issue #39). Test builds add .debug (see buildTypes).
         applicationId = "app.parlance"
         versionCode = 1
         versionName = "0.1.0"
         buildConfigField("String", "GATEWAY_URL", "\"$gatewayUrl\"")
-    }
-
-    // Two versions of the app from one codebase (see docs/DECISIONS.md).
-    // They have different package names so both can be installed side by side.
-    flavorDimensions += "distribution"
-    productFlavors {
-        create("playSafe") {
-            dimension = "distribution"
-            resValue("string", "app_name", "Parlance")
-        }
-        create("full") {
-            dimension = "distribution"
-            applicationIdSuffix = ".full"
-            versionNameSuffix = "-full"
-            resValue("string", "app_name", "Parlance Full")
+        ndk {
+            // The Galaxy Z Fold8 is arm64, so the APK leaves out native code for other CPUs
+            // (SQLCipher and Compose graphics libraries: the test APK went from 44 MB to 39 MB).
+            // CI checks the APK has arm64-v8a code only.
+            abiFilters += "arm64-v8a"
         }
     }
 
@@ -69,7 +58,6 @@ android {
 
     buildFeatures {
         buildConfig = true
-        resValues = true
     }
 }
 
