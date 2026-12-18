@@ -13,6 +13,10 @@
     <string name="reply_names_hint">Separate names with commas. Gemini sees placeholders instead, and the real names come back in your reply ideas.</string>
 
     <string name="reply_messages_title">Who said what</string>
+    <!-- A chat read from another app's screen with Parlance's bubble (issue #47). -->
+    <string name="reply_capture_screen">Read from your screen. Me and Them are guesses: tap a message under Who said what to switch it.</string>
+    <string name="reply_capture_screenshot">Read from a screenshot. Me and Them are guesses: tap a message under Who said what to switch it.</string>
+    <string name="reply_capture_read_screenshot">Wrong or missing? Read a screenshot instead</string>
     <string name="reply_speaker_me">Me</string>
     <string name="reply_speaker_them">Them</string>
     <string name="reply_switch_speaker">Switch who sent this</string>

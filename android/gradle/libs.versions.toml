@@ -22,6 +22,8 @@ robolectric = "4.18.1"
 room3 = "3.0.3"
 androidxSqlite = "2.7.1"
 sqlcipherAndroid = "4.22.0"
+# Parlance Assist's screenshot backup: on-device text recognition (Latin model bundled, no download).
+mlkitTextRecognition = "16.0.1"
 
 [libraries]
 # Gradle plugins used by the convention plugins in build-logic
@@ -68,6 +70,7 @@ androidx-sqlite-core = { module = "androidx.sqlite:sqlite", version.ref = "andro
 # Test only: Room on Robolectric's plain SQLite (AndroidSQLiteDriver).
 androidx-sqlite-framework = { module = "androidx.sqlite:sqlite-framework", version.ref = "androidxSqlite" }
 sqlcipher-android = { module = "net.zetetic:sqlcipher-android", version.ref = "sqlcipherAndroid" }
+mlkit-text-recognition = { module = "com.google.mlkit:text-recognition", version.ref = "mlkitTextRecognition" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

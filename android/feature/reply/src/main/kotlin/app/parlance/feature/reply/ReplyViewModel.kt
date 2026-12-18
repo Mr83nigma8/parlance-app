@@ -6,6 +6,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.parlance.core.common.CaptureMethod
+import app.parlance.core.common.ConversationHandoff
 import app.parlance.core.common.ReplyHandoff
 import app.parlance.core.gateway.ConversationMessage
 import app.parlance.core.gateway.ReplyGoal
@@ -35,6 +37,8 @@ data class ReplyUiState(
     val copiedIndex: Int?,
     val savedForKeyboardIndex: Int?,
     val keyboardReadiness: KeyboardReadiness,
+    /** How the conversation was read from another app's screen (its senders are guesses), or null if it wasn't. */
+    val capturedBy: CaptureMethod? = null,
 ) {
     val canClear: Boolean get() = conversationText.isNotEmpty() || namesText.isNotEmpty() || outcome != null || isLoading
 
@@ -46,16 +50,36 @@ data class ReplyUiState(
  * The reply screen's state. Everything here lives in memory only: it's never put in saved state,
  * written to disk or logged. Leaving the screen clears this ViewModel (it's scoped to the screen's
  * back-stack entry), and [onCleared] drops the conversation with it.
+ *
+ * The conversation starts as text shared into Parlance, or as the chat read from the screen when the
+ * owner tapped the bubble. Both arrive through in-memory hand-offs, which are emptied here, so a
+ * waiting conversation is used once at most.
  */
 @HiltViewModel
 class ReplyViewModel @Inject constructor(
     private val repository: ReplyRepository,
     private val keyboardHandoff: ReplyHandoff,
     sharedConversations: SharedConversationInbox,
+    capturedConversations: ConversationHandoff,
     private val keyboardSetup: KeyboardSetup,
 ) : ViewModel() {
 
-    private var conversationText by mutableStateOf(sharedConversations.take().orEmpty())
+    private var conversationText by mutableStateOf("")
+    private var capturedBy by mutableStateOf<CaptureMethod?>(null)
+
+    init {
+        // Both hand-offs are emptied, so neither conversation lingers. Shared text wins: it's what
+        // opened the screen, while a reading could only be one the screen never picked up.
+        val shared = sharedConversations.take()
+        val captured = capturedConversations.take()
+        if (shared != null) {
+            conversationText = shared
+        } else if (captured != null) {
+            conversationText = ConversationParser.fromCapture(captured.messages).latestPart(SharedConversationInbox.MAX_CHARS)
+            capturedBy = captured.method
+        }
+    }
+
     private var namesText by mutableStateOf("")
     private var goal by mutableStateOf(DEFAULT_GOAL)
     private var tone by mutableStateOf(DEFAULT_TONE)
@@ -92,11 +116,14 @@ class ReplyViewModel @Inject constructor(
             copiedIndex = copiedIndex,
             savedForKeyboardIndex = savedForKeyboardIndex,
             keyboardReadiness = keyboardReadiness,
+            capturedBy = capturedBy,
         )
     }
 
     fun onConversationChange(text: String) {
         conversationText = text
+        // Emptied by hand: whatever is typed next wasn't read from the screen.
+        if (text.isBlank()) capturedBy = null
     }
 
     /** Names to hide from Gemini, separated by commas. Kept in memory only, like the conversation. */
@@ -164,6 +191,7 @@ class ReplyViewModel @Inject constructor(
         requestJob = null
         conversationText = ""
         namesText = ""
+        capturedBy = null
         isLoading = false
         outcome = null
         copiedIndex = null

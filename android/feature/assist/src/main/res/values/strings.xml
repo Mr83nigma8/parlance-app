@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Shown in the phone's Settings, under Accessibility, Installed apps. -->
+    <string name="assist_accessibility_label">Parlance Assist</string>
+    <string name="assist_accessibility_description">When you tap the Parlance bubble, Parlance Assist reads the chat on your screen at that moment and opens Reply ideas with it. It never reads in the background, never reads password fields or anything you are typing, and never saves what it reads. The chat leaves your phone only if you tap Get reply ideas, and then only to Gemini.</string>
+
+    <!-- The floating bubble. -->
+    <string name="assist_bubble_letter">P</string>
+    <string name="assist_bubble_busy">…</string>
+    <string name="assist_bubble_description">Parlance bubble. Tap to read the chat on screen and get reply ideas. Drag to move.</string>
+    <string name="assist_dismiss_target">✕</string>
+    <string name="assist_dismiss_target_description">Drop the bubble here to turn it off</string>
+    <string name="assist_bubble_hidden_toast">Bubble turned off. Turn it on again in Parlance\'s Settings.</string>
+    <string name="assist_no_chat_on_screen">Open a chat in another app, then tap the bubble.</string>
+
+    <!-- The screenshot backup. -->
+    <string name="assist_capture_channel">Screenshot reading</string>
+    <string name="assist_capture_notification">Reading one screenshot…</string>
+    <string name="assist_screenshot_cancelled">Screenshot reading cancelled.</string>
+    <string name="assist_screenshot_found_nothing">Parlance couldn\'t find a chat in the screenshot. You can paste the chat into Reply ideas instead.</string>
+</resources>

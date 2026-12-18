@@ -28,11 +28,20 @@ import app.parlance.feature.welcome.WelcomeScreen
 /**
  * The app's screens. Each feature module provides its route key and screen; this maps keys to screens.
  *
- * @param startRoute the first screen: the welcome screen, or the reply screen when text was shared in.
+ * @param startRoute the first screen: the welcome screen, or the reply screen when text was shared in
+ *   or the bubble read a chat.
  * @param onExit closes this window, for Back on the first screen.
+ * @param onReadScreenshotInstead closes this window and reads one screenshot of the chat that the
+ *   bubble read, when screen reading got it wrong.
  */
 @Composable
-fun ParlanceNavHost(edition: BuildEdition, versionName: String, startRoute: NavKey, onExit: () -> Unit) {
+fun ParlanceNavHost(
+    edition: BuildEdition,
+    versionName: String,
+    startRoute: NavKey,
+    onExit: () -> Unit,
+    onReadScreenshotInstead: () -> Unit = {},
+) {
     val backStack = rememberNavBackStack(startRoute)
     val goBack: () -> Unit = {
         if (backStack.size > 1) backStack.removeLastOrNull() else onExit()
@@ -72,7 +81,7 @@ fun ParlanceNavHost(edition: BuildEdition, versionName: String, startRoute: NavK
                 }
 
                 ReplyRoute -> NavEntry(key) {
-                    ReplyScreen(onBack = goBack, onOpenSettings = openSettings)
+                    ReplyScreen(onBack = goBack, onOpenSettings = openSettings, onReadScreenshotInstead = onReadScreenshotInstead)
                 }
 
                 SettingsRoute -> NavEntry(key) {

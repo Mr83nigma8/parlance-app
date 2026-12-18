@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Parlance Assist (issue #47): read the chat on screen when the owner taps the bubble, then open
+     the reply screen with it. Nothing it reads is logged or stored, and this module has no network
+     code: a chat leaves the phone only when the owner taps Get reply ideas, and then only to Gemini
+     (docs/DECISIONS.md, 2026-12-18). -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- The floating bubble ("Appear on top"). -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <!-- The screenshot backup: a short foreground service of type mediaProjection. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
+
+    <application>
+        <!-- Asks Android's own screen-sharing question each time. It has no task affinity, so it
+             opens in a task of its own and never brings Parlance's other screens into the picture. -->
+        <activity
+            android:name="app.parlance.feature.assist.ScreenshotConsentActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
+        <!-- Only Android can bind it (BIND_ACCESSIBILITY_SERVICE). It asks for no events. -->
+        <service
+            android:name="app.parlance.feature.assist.AssistAccessibilityService"
+            android:exported="true"
+            android:label="@string/assist_accessibility_label"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/assist_accessibility_service" />
+        </service>
+
+        <service
+            android:name="app.parlance.feature.assist.ScreenCaptureService"
+            android:exported="false"
+            android:foregroundServiceType="mediaProjection" />
+
+        <!-- ML Kit sends Google usage metrics (which feature ran, how long it took; never the picture
+             or its text) through Google's data transport library, which finds its upload backend
+             only through this entry. Without it, the library drops those metrics instead of sending
+             them. A test checks the app's merged manifest. -->
+        <service
+            android:name="com.google.android.datatransport.runtime.backends.TransportBackendDiscovery"
+            tools:node="remove" />
+    </application>
+
+</manifest>

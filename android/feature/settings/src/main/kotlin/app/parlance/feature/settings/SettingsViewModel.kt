@@ -12,6 +12,7 @@ import app.parlance.core.gateway.GeminiApiKey
 import app.parlance.core.gateway.GeminiKeyTester
 import app.parlance.core.gateway.KeyTestResult
 import app.parlance.core.gateway.StoredKey
+import app.parlance.feature.assist.AssistSetup
 import app.parlance.feature.keyboard.KeyboardChoice
 import app.parlance.feature.keyboard.KeyboardSetup
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -43,6 +44,18 @@ data class KeyboardSettings(
 )
 
 /** What the Settings screen shows. [toString] never shows the key or what's typed. */
+/** Parlance Assist's part of Settings: the bubble, and the two permissions it needs. */
+data class AssistSettings(
+    /** Screen reading (the accessibility service) is turned on. */
+    val screenReadingOn: Boolean,
+    /** "Appear on top" is allowed, so the bubble can float over other apps. */
+    val canAppearOnTop: Boolean,
+    /** The owner wants the bubble. */
+    val bubbleOn: Boolean,
+    /** The bubble is on screen now. */
+    val bubbleShowing: Boolean,
+)
+
 data class SettingsUiState(
     val key: KeyStatus,
     val showKeyInput: Boolean,
@@ -57,6 +70,7 @@ data class SettingsUiState(
     val limitInvalid: Boolean,
     val limitSaved: Boolean,
     val keyboard: KeyboardSettings,
+    val assist: AssistSettings,
 ) {
     val canSaveKey: Boolean get() = keyInput.isNotBlank()
 
@@ -74,6 +88,7 @@ class SettingsViewModel @Inject constructor(
     private val cap: DailyRequestCap,
     private val keyTester: GeminiKeyTester,
     private val keyboardSetup: KeyboardSetup,
+    private val assistSetup: AssistSetup,
 ) : ViewModel() {
 
     private var key by mutableStateOf<KeyStatus>(KeyStatus.Loading)
@@ -89,6 +104,7 @@ class SettingsViewModel @Inject constructor(
     private var limitInvalid by mutableStateOf(false)
     private var limitSaved by mutableStateOf(false)
     private var keyboard by mutableStateOf(readKeyboards())
+    private var assist by mutableStateOf(readAssist())
 
     /** Everything the screen shows, recomputed when any part of it changes. */
     val state: SettingsUiState by derivedStateOf {
@@ -106,6 +122,7 @@ class SettingsViewModel @Inject constructor(
             limitInvalid = limitInvalid,
             limitSaved = limitSaved,
             keyboard = keyboard,
+            assist = assist,
         )
     }
 
@@ -209,6 +226,21 @@ class SettingsViewModel @Inject constructor(
         keyboard = readKeyboards()
     }
 
+    /**
+     * Settings is showing again, perhaps after the owner turned on screen reading or allowed "Appear
+     * on top": check both again, and show the bubble if it's wanted and now allowed.
+     */
+    fun onRefreshAssist() {
+        assistSetup.showBubbleIfWanted()
+        assist = readAssist()
+    }
+
+    /** Turns the bubble on or off. Only that choice is stored. */
+    fun onBubbleOnChange(on: Boolean) {
+        assistSetup.setBubbleOn(on)
+        assist = readAssist()
+    }
+
     override fun onCleared() {
         // The screen closed: forget anything typed.
         keyInput = ""
@@ -225,6 +257,13 @@ class SettingsViewModel @Inject constructor(
             mainKeyboardTurnedOff = chosen != null && usable == null,
         )
     }
+
+    private fun readAssist(): AssistSettings = AssistSettings(
+        screenReadingOn = assistSetup.isScreenReadingOn(),
+        canAppearOnTop = assistSetup.canAppearOnTop(),
+        bubbleOn = assistSetup.isBubbleOn(),
+        bubbleShowing = assistSetup.isBubbleShowing(),
+    )
 
     private suspend fun readKey(): KeyStatus = when (val stored = keyStore.storedKey()) {
         is StoredKey.Present -> KeyStatus.Saved(stored.key.lastFour)

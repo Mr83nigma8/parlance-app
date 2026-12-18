@@ -33,6 +33,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import androidx.test.platform.app.InstrumentationRegistry
+import app.parlance.core.common.ConversationHandoff
 import app.parlance.core.common.ReplyHandoff
 import app.parlance.core.designsystem.theme.ParlanceTheme
 import app.parlance.core.gateway.ReplyOutcome
@@ -70,7 +71,7 @@ class ReplyScreenLayoutTest {
     )
 
     private fun showScreen() {
-        val viewModel = ReplyViewModel(repository, ReplyHandoff(), SharedConversationInbox(), FakeKeyboardSetup())
+        val viewModel = ReplyViewModel(repository, ReplyHandoff(), SharedConversationInbox(), ConversationHandoff(), FakeKeyboardSetup())
         composeRule.setContent {
             ParlanceTheme {
                 ReplyScreen(onBack = {}, onOpenSettings = {}, viewModel = viewModel)
