@@ -92,13 +92,3 @@ dependencies {
     testImplementation(libs.androidx.compose.ui.test.junit4)
     testImplementation(libs.androidx.test.core)
 }
-
-// TEMPORARY DIAGNOSTICS (issue #28): full stack traces and test output in the CI log, and every
-// module's tests run even after a failure. Removed with the fix.
-tasks.withType<Test>().configureEach {
-    ignoreFailures = true
-    testLogging {
-        exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
-        showStandardStreams = true
-    }
-}
