@@ -23,7 +23,8 @@ android {
         buildConfigField("String", "GATEWAY_URL", "\"$gatewayUrl\"")
         ndk {
             // The Galaxy Z Fold8 is arm64, so the APK leaves out native code for other CPUs
-            // (about 9 MB of SQLCipher libraries). CI checks the APK has arm64-v8a code only.
+            // (SQLCipher and Compose graphics libraries: the test APK went from 44 MB to 39 MB).
+            // CI checks the APK has arm64-v8a code only.
             abiFilters += "arm64-v8a"
         }
     }
