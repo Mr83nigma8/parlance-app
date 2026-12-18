@@ -44,6 +44,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import app.parlance.core.common.CaptureMethod
 import app.parlance.core.designsystem.adaptive.AdaptivePanes
 import app.parlance.core.designsystem.adaptive.PaneLayout
 import app.parlance.core.designsystem.adaptive.currentPaneLayout
@@ -82,6 +83,12 @@ object ReplyScreenTags {
     /** What the suggestions pane says before the first request. */
     const val SUGGESTIONS_HINT = "reply_suggestions_hint"
 
+    /** Says the chat was read from the screen and that Me and Them are guesses. */
+    const val CAPTURE_NOTE = "reply_capture_note"
+
+    /** Under that note: read one screenshot instead, when screen reading got the chat wrong. */
+    const val READ_SCREENSHOT = "reply_read_screenshot"
+
     fun message(index: Int): String = "reply_message_$index"
 
     fun suggestion(index: Int): String = "reply_suggestion_$index"
@@ -110,12 +117,16 @@ object ReplyScreenTags {
  * Narrow windows, such as the Galaxy Z Fold8's cover screen, show one column. Wide windows, such
  * as the inner screen, show the conversation, goal and tone in one pane and the suggestions in
  * another. Folding or unfolding switches the layout and keeps everything on the screen.
+ *
+ * A chat read from the screen with Parlance's bubble arrives with a note that Me and Them are
+ * guesses. [onReadScreenshotInstead], when given, offers to read one screenshot of it instead.
  */
 @Composable
 fun ReplyScreen(
     onBack: () -> Unit,
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
+    onReadScreenshotInstead: (() -> Unit)? = null,
     viewModel: ReplyViewModel = hiltViewModel(),
 ) {
     val context = LocalContext.current
@@ -143,6 +154,7 @@ fun ReplyScreen(
         },
         onUseWithKeyboard = viewModel::onUseWithKeyboard,
         onOpenKeyboardList = { openKeyboardList(context) },
+        onReadScreenshotInstead = onReadScreenshotInstead,
         paneLayout = currentPaneLayout(),
         modifier = modifier,
     )
@@ -164,6 +176,7 @@ private fun ReplyContent(
     onCopy: (index: Int, text: String) -> Unit,
     onUseWithKeyboard: (Int) -> Unit,
     onOpenKeyboardList: () -> Unit,
+    onReadScreenshotInstead: (() -> Unit)?,
     paneLayout: PaneLayout,
     modifier: Modifier = Modifier,
 ) {
@@ -181,6 +194,7 @@ private fun ReplyContent(
             spacing = 16.dp,
             first = {
                 Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    state.capturedBy?.let { method -> CaptureNote(method, onReadScreenshotInstead) }
                     ConversationInput(text = state.conversationText, onChange = onConversationChange, onPaste = onPaste)
                     NamesInput(text = state.namesText, onChange = onNamesChange)
                     if (state.messages.isNotEmpty()) {
@@ -241,6 +255,30 @@ private fun TopBar(canClear: Boolean, onBack: () -> Unit, onOpenSettings: () -> 
                 painter = painterResource(R.drawable.reply_ic_settings),
                 contentDescription = stringResource(R.string.reply_settings),
             )
+        }
+    }
+}
+
+/** The chat came from the screen: say how, that senders are guesses, and offer a screenshot instead. */
+@Composable
+private fun CaptureNote(method: CaptureMethod, onReadScreenshotInstead: (() -> Unit)?) {
+    Column(
+        modifier = Modifier.fillMaxWidth().testTag(ReplyScreenTags.CAPTURE_NOTE),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(
+            text = stringResource(
+                when (method) {
+                    CaptureMethod.SCREEN_READING -> R.string.reply_capture_screen
+                    CaptureMethod.SCREENSHOT -> R.string.reply_capture_screenshot
+                },
+            ),
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        if (method == CaptureMethod.SCREEN_READING && onReadScreenshotInstead != null) {
+            OutlinedButton(onClick = onReadScreenshotInstead, modifier = Modifier.testTag(ReplyScreenTags.READ_SCREENSHOT)) {
+                Text(stringResource(R.string.reply_capture_read_screenshot))
+            }
         }
     }
 }

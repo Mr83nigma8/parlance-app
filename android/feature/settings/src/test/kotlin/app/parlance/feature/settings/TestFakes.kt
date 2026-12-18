@@ -9,6 +9,7 @@ import app.parlance.core.gateway.GeminiApiKey
 import app.parlance.core.gateway.GeminiKeyTester
 import app.parlance.core.gateway.KeyTestResult
 import app.parlance.core.gateway.StoredKey
+import app.parlance.feature.assist.AssistSetup
 import app.parlance.feature.keyboard.KeyboardChoice
 import app.parlance.feature.keyboard.KeyboardSetup
 
@@ -71,6 +72,37 @@ class FakeKeyboardSetup(
 
     override fun chooseMainKeyboard(id: String) {
         main = id
+    }
+}
+
+/**
+ * TEST FAKE: screen reading, "Appear on top" and the bubble, kept in memory instead of asking Android.
+ * By default nothing is allowed yet and the bubble is wanted, as on a fresh install.
+ */
+class FakeAssistSetup(
+    var screenReadingOn: Boolean = false,
+    var canAppearOnTop: Boolean = false,
+    var wantsBubble: Boolean = true,
+) : AssistSetup {
+    var showing = false
+    var showRequests = 0
+
+    override fun isScreenReadingOn(): Boolean = screenReadingOn
+
+    override fun canAppearOnTop(): Boolean = canAppearOnTop
+
+    override fun isBubbleOn(): Boolean = wantsBubble
+
+    override fun isBubbleShowing(): Boolean = showing
+
+    override fun setBubbleOn(on: Boolean) {
+        wantsBubble = on
+        showing = on && canAppearOnTop
+    }
+
+    override fun showBubbleIfWanted() {
+        showRequests++
+        if (wantsBubble && canAppearOnTop) showing = true
     }
 }
 

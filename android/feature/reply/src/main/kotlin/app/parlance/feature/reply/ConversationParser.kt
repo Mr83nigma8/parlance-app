@@ -1,5 +1,7 @@
 package app.parlance.feature.reply
 
+import app.parlance.core.common.CapturedMessage
+import app.parlance.core.common.CapturedSender
 import app.parlance.core.gateway.Speaker
 
 /** One message the person pasted, and who sent it. [toString] leaves the text out. */
@@ -44,6 +46,26 @@ object ConversationParser {
         return messages.mapIndexed { i, message ->
             val speaker = if (i == index) message.speaker.other else message.speaker
             "${labelFor(speaker)}: ${message.text}"
+        }.joinToString("\n")
+    }
+
+    /**
+     * A conversation read from the screen when the bubble was tapped, written with a label on every
+     * message, so the screen shows each sender and a tap switches it. A message whose sender Parlance
+     * couldn't guess goes with the message before it (the other person's at the start), as unlabelled
+     * pasted lines do. Each message stays on one line.
+     */
+    fun fromCapture(messages: List<CapturedMessage>): String {
+        var speaker = Speaker.THEM
+        return messages.mapNotNull { message ->
+            val text = message.text.lines().map { it.trim() }.filter { it.isNotEmpty() }.joinToString(" ")
+            if (text.isEmpty()) return@mapNotNull null
+            speaker = when (message.sender) {
+                CapturedSender.ME -> Speaker.ME
+                CapturedSender.THEM -> Speaker.THEM
+                CapturedSender.NOT_SURE -> speaker
+            }
+            "${labelFor(speaker)}: $text"
         }.joinToString("\n")
     }
 

@@ -60,6 +60,25 @@
     <string name="settings_main_keyboard_none">No other keyboard is turned on. Turn one on in your phone\'s keyboard list.</string>
 
     <!-- Privacy. -->
+    <!-- Parlance Assist: the bubble (issue #47). -->
+    <string name="settings_assist_title">Parlance bubble</string>
+    <string name="settings_assist_explainer">Tap the bubble while a chat is open in another app. Parlance reads the chat on your screen at that moment and opens Reply ideas with it. It never reads in the background, never reads password fields or anything you\'re typing, and never saves what it reads. If it can\'t read the chat, it asks to read one screenshot instead.</string>
+    <string name="settings_assist_bubble_switch">Show the bubble</string>
+    <string name="settings_assist_bubble_on">The bubble is on. Drag it anywhere, or drop it on the ✕ at the bottom to turn it off.</string>
+    <string name="settings_assist_bubble_needs_top">The bubble is on, but it can\'t show until you allow Appear on top (below).</string>
+    <string name="settings_assist_bubble_off">The bubble is off.</string>
+    <string name="settings_assist_reading_title">Screen reading</string>
+    <string name="settings_assist_reading_on">Screen reading is on.</string>
+    <string name="settings_assist_reading_off">Screen reading is off. Until it\'s on, the bubble reads a screenshot instead, and Android asks you first every time.</string>
+    <string name="settings_assist_reading_steps">To turn it on, tap Open accessibility settings, then Installed apps, then Parlance Assist, and turn it on. Android warns that the app can see your screen: it shows that warning for every accessibility app. Parlance reads only when you tap the bubble.</string>
+    <string name="settings_assist_open_reading">Open accessibility settings</string>
+    <string name="settings_assist_restricted_steps">If Android says Restricted setting (because Parlance was installed from a file), tap OK, come back here and tap Open App info. Tap ⋮ at the top right, then Allow restricted settings, and confirm with your fingerprint or PIN. Then turn on Parlance Assist again.</string>
+    <string name="settings_assist_open_app_info">Open App info</string>
+    <string name="settings_assist_top_title">Appear on top</string>
+    <string name="settings_assist_top_allowed">Appear on top is allowed.</string>
+    <string name="settings_assist_top_not_allowed">Appear on top isn\'t allowed yet. The bubble needs it to float over your other apps. On its own, the bubble can\'t see anything.</string>
+    <string name="settings_assist_top_steps">Tap Allow Appear on top, turn on the switch for Parlance, then come back.</string>
+    <string name="settings_assist_open_top">Allow Appear on top</string>
     <string name="settings_privacy_title">Privacy</string>
     <string name="settings_privacy_sending">A conversation leaves this phone only when you tap Get reply ideas, and then only to Google\'s Gemini, over an encrypted connection. Names you list, handles, email addresses, phone numbers and links are swapped for placeholders first. Parlance doesn\'t store or log your conversations, and it asks Google not to keep them in your AI Studio logs.</string>
     <string name="settings_privacy_paid_tier">Your key is on Gemini\'s paid tier, so Google doesn\'t use your messages to improve its products. Google keeps them for a limited time only to check for misuse, as its Gemini API terms describe.</string>

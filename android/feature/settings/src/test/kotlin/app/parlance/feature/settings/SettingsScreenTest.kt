@@ -6,6 +6,7 @@ import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
@@ -57,9 +58,10 @@ class SettingsScreenTest {
     private val cap = DailyRequestCap(capStorage)
     private val tester = FakeKeyTester()
     private val keyboards = FakeKeyboardSetup()
+    private val assist = FakeAssistSetup()
 
     private fun showScreen(): SettingsViewModel {
-        val viewModel = SettingsViewModel(keyStore, cap, tester, keyboards)
+        val viewModel = SettingsViewModel(keyStore, cap, tester, keyboards, assist)
         composeRule.setContent {
             ParlanceTheme {
                 SettingsScreen(onBack = {}, viewModel = viewModel)
@@ -290,6 +292,71 @@ class SettingsScreenTest {
     }
 
     @Test
+    fun theBubbleSectionSaysWhatIsMissingAndOpensThePhonesScreens() {
+        showScreen()
+
+        node(SettingsScreenTags.BUBBLE_SWITCH).performScrollTo().assert(isOn(true))
+        node(SettingsScreenTags.BUBBLE_STATUS)
+            .assertTextEquals("The bubble is on, but it can't show until you allow Appear on top (below).")
+        node(SettingsScreenTags.SCREEN_READING_STATUS).performScrollTo().assertTextContains("Screen reading is off.", substring = true)
+        node(SettingsScreenTags.APPEAR_ON_TOP_STATUS).performScrollTo().assertTextContains("isn't allowed yet", substring = true)
+        composeRule.onNodeWithText("Restricted setting", substring = true).performScrollTo().assertIsDisplayed()
+
+        val opened = shadowOf(RuntimeEnvironment.getApplication())
+        tap(SettingsScreenTags.OPEN_SCREEN_READING)
+        assertEquals(Settings.ACTION_ACCESSIBILITY_SETTINGS, opened.nextStartedActivity.action)
+        tap(SettingsScreenTags.OPEN_APP_INFO)
+        assertEquals(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, opened.nextStartedActivity.action)
+        tap(SettingsScreenTags.OPEN_APPEAR_ON_TOP)
+        assertEquals(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, opened.nextStartedActivity.action)
+    }
+
+    @Test
+    fun comingBackAfterAllowingBothShowsTheBubble() {
+        showScreen()
+        node(SettingsScreenTags.OPEN_APPEAR_ON_TOP).performScrollTo().assertExists()
+
+        // The owner turns on screen reading and allows Appear on top, then comes back.
+        composeRule.activityRule.scenario.moveToState(Lifecycle.State.STARTED)
+        assist.screenReadingOn = true
+        assist.canAppearOnTop = true
+        composeRule.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+
+        assertTrue("The wanted bubble appears once it's allowed", assist.showing)
+        node(SettingsScreenTags.SCREEN_READING_STATUS).performScrollTo().assertTextEquals("Screen reading is on.")
+        node(SettingsScreenTags.APPEAR_ON_TOP_STATUS).performScrollTo().assertTextEquals("Appear on top is allowed.")
+        node(SettingsScreenTags.BUBBLE_STATUS).performScrollTo().assertTextContains("The bubble is on.", substring = true)
+        for (tag in listOf(SettingsScreenTags.OPEN_SCREEN_READING, SettingsScreenTags.OPEN_APP_INFO, SettingsScreenTags.OPEN_APPEAR_ON_TOP)) {
+            node(tag).assertDoesNotExist()
+        }
+    }
+
+    @Test
+    fun theSwitchTurnsTheBubbleOffAndOn() {
+        assist.screenReadingOn = true
+        assist.canAppearOnTop = true
+        showScreen()
+
+        tap(SettingsScreenTags.BUBBLE_SWITCH)
+
+        assertFalse(assist.wantsBubble)
+        assertFalse(assist.showing)
+        node(SettingsScreenTags.BUBBLE_SWITCH).assert(isOn(false))
+        node(SettingsScreenTags.BUBBLE_STATUS).assertTextEquals("The bubble is off.")
+
+        tap(SettingsScreenTags.BUBBLE_SWITCH)
+
+        assertTrue(assist.wantsBubble)
+        assertTrue(assist.showing)
+        node(SettingsScreenTags.BUBBLE_SWITCH).assert(isOn(true))
+    }
+
+    private fun isOn(on: Boolean) = SemanticsMatcher.expectValue(
+        SemanticsProperties.ToggleableState,
+        if (on) ToggleableState.On else ToggleableState.Off,
+    )
+
+    @Test
     @Config(qualifiers = COVER)
     fun theCoverScreenShowsOneColumn() {
         withSavedKey()
@@ -303,6 +370,9 @@ class SettingsScreenTest {
             SettingsScreenTags.USAGE,
             SettingsScreenTags.SAVE_LIMIT,
             SettingsScreenTags.mainKeyboard(TEST_GBOARD.id),
+            SettingsScreenTags.BUBBLE_SWITCH,
+            SettingsScreenTags.OPEN_SCREEN_READING,
+            SettingsScreenTags.OPEN_APPEAR_ON_TOP,
             SettingsScreenTags.PRIVACY,
         )
         for (tag in tags) {
@@ -330,6 +400,9 @@ class SettingsScreenTest {
         node(SettingsScreenTags.SAVE_LIMIT).performScrollTo().assertIsDisplayed()
         val keyboard = node(SettingsScreenTags.KEYBOARD).performScrollTo().assertIsDisplayed().getBoundsInRoot()
         assertTrue("Parlance Keyboard's section should be in the second pane: $keyboard", keyboard.left >= usage.left)
+        val bubble = node(SettingsScreenTags.ASSIST).performScrollTo().assertIsDisplayed().getBoundsInRoot()
+        assertTrue("The bubble's section should be in the second pane: $bubble", bubble.left >= usage.left)
+        node(SettingsScreenTags.OPEN_APPEAR_ON_TOP).performScrollTo().assertIsDisplayed()
     }
 
     @Test

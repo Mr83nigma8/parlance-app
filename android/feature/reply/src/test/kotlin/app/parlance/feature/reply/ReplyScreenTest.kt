@@ -24,6 +24,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import app.parlance.core.common.ConversationHandoff
 import app.parlance.core.common.ReplyHandoff
 import app.parlance.core.designsystem.theme.ParlanceTheme
 import app.parlance.core.gateway.CapRecord
@@ -75,7 +76,7 @@ class ReplyScreenTest {
     private var settingsOpened = 0
 
     private fun showScreen(replies: ReplyRepository = repository, lifecycle: HandMovedLifecycle? = null): ReplyViewModel {
-        val viewModel = ReplyViewModel(replies, handoff, inbox, keyboards)
+        val viewModel = ReplyViewModel(replies, handoff, inbox, ConversationHandoff(), keyboards)
         composeRule.setContent {
             context = LocalContext.current
             CompositionLocalProvider(LocalLifecycleOwner provides (lifecycle ?: LocalLifecycleOwner.current)) {

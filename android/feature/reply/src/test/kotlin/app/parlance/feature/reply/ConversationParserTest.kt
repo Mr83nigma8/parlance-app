@@ -1,5 +1,7 @@
 package app.parlance.feature.reply
 
+import app.parlance.core.common.CapturedMessage
+import app.parlance.core.common.CapturedSender
 import app.parlance.core.gateway.Speaker.ME
 import app.parlance.core.gateway.Speaker.THEM
 import org.junit.Assert.assertEquals
@@ -83,5 +85,30 @@ class ConversationParserTest {
     @Test
     fun messagesKeepTheirTextOutOfToString() {
         assertFalse("secret" in PastedMessage(ME, "my secret").toString())
+    }
+
+    @Test
+    fun aChatReadFromTheScreenGetsALabelOnEveryMessage() {
+        val read = listOf(
+            CapturedMessage("You matched on Monday", CapturedSender.NOT_SURE),
+            CapturedMessage("Free on Friday?", CapturedSender.THEM),
+            CapturedMessage("me: maybe!", CapturedSender.ME),
+            CapturedMessage("What did you\n  have in mind?", CapturedSender.NOT_SURE),
+            CapturedMessage("  ", CapturedSender.THEM),
+        )
+
+        val text = ConversationParser.fromCapture(read)
+
+        assertEquals("Them: You matched on Monday\nThem: Free on Friday?\nMe: me: maybe!\nMe: What did you have in mind?", text)
+        assertEquals(
+            listOf(
+                PastedMessage(THEM, "You matched on Monday"),
+                PastedMessage(THEM, "Free on Friday?"),
+                PastedMessage(ME, "me: maybe!"),
+                PastedMessage(ME, "What did you have in mind?"),
+            ),
+            ConversationParser.parse(text),
+        )
+        assertEquals("", ConversationParser.fromCapture(emptyList()))
     }
 }

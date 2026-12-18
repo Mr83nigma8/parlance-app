@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -23,6 +24,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -45,6 +47,9 @@ import app.parlance.core.designsystem.adaptive.PaneLayout
 import app.parlance.core.designsystem.adaptive.currentPaneLayout
 import app.parlance.core.gateway.DailyRequestCap
 import app.parlance.core.gateway.KeyTestResult
+import app.parlance.feature.assist.openAppInfo
+import app.parlance.feature.assist.openAppearOnTopSettings
+import app.parlance.feature.assist.openScreenReadingSettings
 import app.parlance.feature.keyboard.openKeyboardList
 
 /** Test tags for the Settings screen's controls, used by UI tests here and in the app. */
@@ -58,7 +63,7 @@ object SettingsScreenTags {
     /** The first pane on wide windows, such as the inner screen: the API key. */
     const val KEY_PANE = "settings_key_pane"
 
-    /** The second pane on wide windows: the daily limit, Parlance Keyboard and privacy. */
+    /** The second pane on wide windows: the daily limit, Parlance Keyboard, the bubble and privacy. */
     const val USAGE_PANE = "settings_usage_pane"
 
     const val KEY_STATUS = "settings_key_status"
@@ -86,6 +91,16 @@ object SettingsScreenTags {
 
     /** The row that chooses the keyboard [id] as the main keyboard. */
     fun mainKeyboard(id: String): String = "settings_main_keyboard_$id"
+
+    /** Parlance Assist's section: the bubble, screen reading and "Appear on top". */
+    const val ASSIST = "settings_assist"
+    const val BUBBLE_SWITCH = "settings_bubble_switch"
+    const val BUBBLE_STATUS = "settings_bubble_status"
+    const val SCREEN_READING_STATUS = "settings_screen_reading_status"
+    const val OPEN_SCREEN_READING = "settings_open_screen_reading"
+    const val OPEN_APP_INFO = "settings_open_app_info"
+    const val APPEAR_ON_TOP_STATUS = "settings_appear_on_top_status"
+    const val OPEN_APPEAR_ON_TOP = "settings_open_appear_on_top"
 }
 
 /** The gear button that opens Settings, for other screens' top bars. */
@@ -102,11 +117,12 @@ fun OpenSettingsButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
 /**
  * Settings: paste the Gemini API key once (stored encrypted on the phone), test it, replace or
  * remove it; set the daily request limit; turn on Parlance Keyboard and choose the main keyboard it
- * switches back to; and read how Parlance's AI handles privacy.
+ * switches back to; turn Parlance's bubble on or off and see whether screen reading and "Appear on
+ * top" are allowed, with the steps to allow them; and read how Parlance's AI handles privacy.
  *
  * Narrow windows, such as the Galaxy Z Fold8's cover screen, show one column. Wide windows, such
- * as the inner screen, show the key in one pane and the limit, Parlance Keyboard and privacy in the
- * other. Folding or unfolding switches the layout and keeps everything on the screen.
+ * as the inner screen, show the key in one pane and the limit, Parlance Keyboard, the bubble and
+ * privacy in the other. Folding or unfolding switches the layout and keeps everything on the screen.
  */
 @Composable
 fun SettingsScreen(
@@ -115,9 +131,10 @@ fun SettingsScreen(
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
     val context = LocalContext.current
-    // Back from the phone's keyboard list: read the keyboards again.
+    // Back from the phone's keyboard list or its accessibility or "Appear on top" settings: check again.
     LifecycleResumeEffect(viewModel) {
         viewModel.onRefreshKeyboards()
+        viewModel.onRefreshAssist()
         onPauseOrDispose {}
     }
     SettingsContent(
@@ -137,6 +154,10 @@ fun SettingsScreen(
             onSaveLimit = viewModel::onSaveLimit,
             onOpenKeyboardList = { openKeyboardList(context) },
             onChooseMainKeyboard = viewModel::onChooseMainKeyboard,
+            onBubbleOnChange = viewModel::onBubbleOnChange,
+            onOpenScreenReading = { openScreenReadingSettings(context) },
+            onOpenAppInfo = { openAppInfo(context) },
+            onOpenAppearOnTop = { openAppearOnTopSettings(context) },
         ),
         paneLayout = currentPaneLayout(),
         modifier = modifier,
@@ -159,6 +180,10 @@ private class SettingsActions(
     val onSaveLimit: () -> Unit,
     val onOpenKeyboardList: () -> Unit,
     val onChooseMainKeyboard: (String) -> Unit,
+    val onBubbleOnChange: (Boolean) -> Unit,
+    val onOpenScreenReading: () -> Unit,
+    val onOpenAppInfo: () -> Unit,
+    val onOpenAppearOnTop: () -> Unit,
 )
 
 @Composable
@@ -184,6 +209,7 @@ private fun SettingsContent(
                 Column(verticalArrangement = Arrangement.spacedBy(24.dp)) {
                     LimitSection(state, actions)
                     KeyboardSection(state.keyboard, actions)
+                    AssistSection(state.assist, actions)
                     PrivacySection()
                 }
             },
@@ -434,6 +460,73 @@ private fun KeyboardSection(keyboard: KeyboardSettings, actions: SettingsActions
                         modifier = Modifier.padding(start = 12.dp),
                     )
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AssistSection(assist: AssistSettings, actions: SettingsActions) {
+    Column(
+        modifier = Modifier.testTag(SettingsScreenTags.ASSIST),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text(stringResource(R.string.settings_assist_title), style = MaterialTheme.typography.titleMedium)
+        Text(stringResource(R.string.settings_assist_explainer), style = MaterialTheme.typography.bodyMedium)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .toggleable(value = assist.bubbleOn, role = Role.Switch, onValueChange = actions.onBubbleOnChange)
+                .padding(vertical = 4.dp)
+                .testTag(SettingsScreenTags.BUBBLE_SWITCH),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = stringResource(R.string.settings_assist_bubble_switch),
+                style = MaterialTheme.typography.bodyLarge,
+                modifier = Modifier.weight(1f),
+            )
+            Switch(checked = assist.bubbleOn, onCheckedChange = null)
+        }
+        Text(
+            text = stringResource(
+                when {
+                    !assist.bubbleOn -> R.string.settings_assist_bubble_off
+                    !assist.canAppearOnTop -> R.string.settings_assist_bubble_needs_top
+                    else -> R.string.settings_assist_bubble_on
+                },
+            ),
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.testTag(SettingsScreenTags.BUBBLE_STATUS),
+        )
+
+        Text(stringResource(R.string.settings_assist_reading_title), style = MaterialTheme.typography.titleSmall)
+        Text(
+            text = stringResource(if (assist.screenReadingOn) R.string.settings_assist_reading_on else R.string.settings_assist_reading_off),
+            style = MaterialTheme.typography.bodyLarge,
+            modifier = Modifier.testTag(SettingsScreenTags.SCREEN_READING_STATUS),
+        )
+        if (!assist.screenReadingOn) {
+            Text(stringResource(R.string.settings_assist_reading_steps), style = MaterialTheme.typography.bodyMedium)
+            OutlinedButton(onClick = actions.onOpenScreenReading, modifier = Modifier.testTag(SettingsScreenTags.OPEN_SCREEN_READING)) {
+                Text(stringResource(R.string.settings_assist_open_reading))
+            }
+            Text(stringResource(R.string.settings_assist_restricted_steps), style = MaterialTheme.typography.bodyMedium)
+            OutlinedButton(onClick = actions.onOpenAppInfo, modifier = Modifier.testTag(SettingsScreenTags.OPEN_APP_INFO)) {
+                Text(stringResource(R.string.settings_assist_open_app_info))
+            }
+        }
+
+        Text(stringResource(R.string.settings_assist_top_title), style = MaterialTheme.typography.titleSmall)
+        Text(
+            text = stringResource(if (assist.canAppearOnTop) R.string.settings_assist_top_allowed else R.string.settings_assist_top_not_allowed),
+            style = MaterialTheme.typography.bodyLarge,
+            modifier = Modifier.testTag(SettingsScreenTags.APPEAR_ON_TOP_STATUS),
+        )
+        if (!assist.canAppearOnTop) {
+            Text(stringResource(R.string.settings_assist_top_steps), style = MaterialTheme.typography.bodyMedium)
+            OutlinedButton(onClick = actions.onOpenAppearOnTop, modifier = Modifier.testTag(SettingsScreenTags.OPEN_APPEAR_ON_TOP)) {
+                Text(stringResource(R.string.settings_assist_open_top))
             }
         }
     }

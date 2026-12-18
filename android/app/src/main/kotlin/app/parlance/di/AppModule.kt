@@ -1,7 +1,10 @@
 package app.parlance.di
 
+import app.parlance.MainActivity
 import app.parlance.core.common.BuildEdition
+import app.parlance.core.common.ConversationHandoff
 import app.parlance.core.common.ReplyHandoff
+import app.parlance.feature.assist.ReplyScreenLauncher
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -21,4 +24,14 @@ object AppModule {
     @Provides
     @Singleton
     fun provideReplyHandoff(): ReplyHandoff = ReplyHandoff()
+
+    /** The chat read from the screen when the bubble was tapped, for the reply screen: in memory only. */
+    @Provides
+    @Singleton
+    fun provideConversationHandoff(): ConversationHandoff = ConversationHandoff()
+
+    /** The bubble opens the reply screen in a fresh window of its own; Back returns to the chat. */
+    @Provides
+    fun provideReplyScreenLauncher(): ReplyScreenLauncher =
+        ReplyScreenLauncher { context -> context.startActivity(MainActivity.replyToCaptureIntent(context)) }
 }

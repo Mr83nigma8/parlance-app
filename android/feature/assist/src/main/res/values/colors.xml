@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The app's placeholder palette (Parlance Keyboard's accent), until branding (§4). -->
+    <color name="assist_bubble">#FFB9452F</color>
+    <color name="assist_dismiss_target">#FF1B1F3B</color>
+</resources>
