@@ -20,6 +20,7 @@ import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -29,6 +30,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.test.platform.app.InstrumentationRegistry
 import app.parlance.core.common.ReplyHandoff
 import app.parlance.core.designsystem.theme.ParlanceTheme
@@ -169,8 +172,7 @@ class ReplyScreenLayoutTest {
         composeRule.onNodeWithText("Playful").performScrollTo().performClick()
         composeRule.onNodeWithTag(ReplyScreenTags.GET_IDEAS).performScrollTo().performClick()
         composeRule.onNodeWithTag(ReplyScreenTags.why(0)).performScrollTo().performClick()
-        // Focus the field without tapping it: a tap also shows the text cursor's handle, a popup that
-        // keeps Robolectric's performScrollTo from ever settling once the column has to scroll.
+        // Focus the field without tapping it: a tap also opens the text cursor's handle, a popup.
         composeRule.onNodeWithTag(ReplyScreenTags.CONVERSATION)
             .performSemanticsAction(SemanticsActions.RequestFocus)
             .assertIsFocused()
@@ -179,25 +181,42 @@ class ReplyScreenLayoutTest {
         RuntimeEnvironment.setQualifiers(INNER) // Unfold.
 
         assertTwoPanesSideBySide()
-        assertEverythingIsStillThere()
+        assertEverythingIsStillThere(ReplyScreenTags.SUGGESTIONS_PANE)
 
         RuntimeEnvironment.setQualifiers(COVER) // Fold again.
 
         assertOneColumn()
-        assertEverythingIsStillThere()
+        assertEverythingIsStillThere(ReplyScreenTags.ONE_PANE)
         assertEquals("Folding mustn't ask for new suggestions", 1, repository.requests.size)
     }
 
-    private fun assertEverythingIsStillThere() {
+    /**
+     * What folding and unfolding must keep, with the suggestions in [pane]. These checks don't use
+     * performScrollTo: after a configuration change, Robolectric's performScrollTo can keep
+     * retrying forever even though the screen has gone idle, so scrolling is checked with swipes.
+     */
+    private fun assertEverythingIsStillThere(pane: String) {
         composeRule.onNodeWithTag(ReplyScreenTags.CONVERSATION)
             .assert(hasText("Free on Friday?", substring = true))
             .assertIsFocused()
-        composeRule.onNodeWithText("Make plans").performScrollTo().assertIsSelected()
-        composeRule.onNodeWithText("Playful").performScrollTo().assertIsSelected()
-        composeRule.onNodeWithTag(ReplyScreenTags.suggestion(0)).performScrollTo()
-            .assert(hasAnyDescendant(hasText("Friday at 7 works for me!")))
-        // The explanation that was open stays open.
-        composeRule.onNodeWithText("Specific and warm.").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Make plans").assertIsSelected()
+        composeRule.onNodeWithText("Playful").assertIsSelected()
+        inPane(ReplyScreenTags.suggestion(0), pane).assert(hasAnyDescendant(hasText("Friday at 7 works for me!")))
+        // The explanation that was open stays open, and swiping the pane brings it into view.
+        swipeUntilDisplayed(pane, composeRule.onNodeWithText("Specific and warm."))
+    }
+
+    /** Swipes up on the scrolling [pane], as a person would, until [target] is on screen. */
+    private fun swipeUntilDisplayed(pane: String, target: SemanticsNodeInteraction) {
+        target.assertExists()
+        val scroller = composeRule.onNodeWithTag(pane)
+        val positions = mutableListOf<Float>()
+        repeat(5) {
+            if (target.isDisplayed()) return
+            positions += scroller.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value()
+            scroller.performTouchInput { swipeUp() }
+        }
+        assertTrue("Swiping $pane didn't bring the node into view; scroll positions $positions", target.isDisplayed())
     }
 
     /**

@@ -5,12 +5,16 @@ import android.content.pm.ActivityInfo
 import android.os.Bundle
 import android.view.WindowManager
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -18,11 +22,14 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.test.platform.app.InstrumentationRegistry
 import app.parlance.feature.reply.ReplyScreenTags
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -63,8 +70,7 @@ class FoldUnfoldTest {
         composeRule.onNodeWithText("Make plans").performScrollTo().performClick()
         composeRule.onNodeWithText("Playful").performScrollTo().performClick()
         composeRule.onNodeWithTag(ReplyScreenTags.GET_IDEAS).performScrollTo().performClick()
-        // Focus the field without tapping it. A tap also shows the text cursor's handle, a popup that
-        // keeps Robolectric's performScrollTo from ever settling once the column has to scroll.
+        // Focus the field without tapping it: a tap also opens the text cursor's handle, a popup.
         composeRule.onNodeWithTag(ReplyScreenTags.CONVERSATION)
             .performSemanticsAction(SemanticsActions.RequestFocus)
             .assertIsFocused()
@@ -79,6 +85,10 @@ class FoldUnfoldTest {
         composeRule.onNodeWithTag(ReplyScreenTags.INPUT_PANE).assertIsDisplayed()
         composeRule.onNodeWithTag(ReplyScreenTags.SUGGESTIONS_PANE).assertIsDisplayed()
         assertTheReplyScreenIsAsItWas()
+        // The answer now sits at the top of the suggestions pane, beside the conversation.
+        composeRule.onNode(
+            hasTestTag(ReplyScreenTags.PROBLEM) and hasAnyAncestor(hasTestTag(ReplyScreenTags.SUGGESTIONS_PANE)),
+        ).assertIsDisplayed()
 
         RuntimeEnvironment.setQualifiers(COVER) // Fold again.
 
@@ -86,16 +96,37 @@ class FoldUnfoldTest {
         composeRule.onNodeWithTag(ReplyScreenTags.ONE_PANE).assertIsDisplayed()
         composeRule.onNodeWithTag(ReplyScreenTags.INPUT_PANE).assertDoesNotExist()
         assertTheReplyScreenIsAsItWas()
+        // The single column still scrolls: swiping brings the answer back into view.
+        swipeTheColumnUntilDisplayed(ReplyScreenTags.PROBLEM)
     }
 
+    /**
+     * What folding and unfolding must keep. These checks don't scroll: after a configuration
+     * change, Robolectric's performScrollTo keeps retrying forever, even though the app goes idle
+     * between its attempts, so the scrolling check below uses finger swipes instead.
+     */
     private fun assertTheReplyScreenIsAsItWas() {
         composeRule.onNodeWithTag(ReplyScreenTags.CONVERSATION)
             .assert(hasText("Them: Free on Friday?", substring = true))
             .assertIsFocused()
-        composeRule.onNodeWithText("Make plans").performScrollTo().assertIsSelected()
-        composeRule.onNodeWithText("Playful").performScrollTo().assertIsSelected()
-        composeRule.onNodeWithTag(ReplyScreenTags.PROBLEM).performScrollTo()
-            .assertTextEquals("AI isn't connected in this test build yet.")
+        composeRule.onNodeWithText("Make plans").assertIsSelected()
+        composeRule.onNodeWithText("Playful").assertIsSelected()
+        composeRule.onNodeWithTag(ReplyScreenTags.PROBLEM).assertTextEquals("AI isn't connected in this test build yet.")
+    }
+
+    /** Swipes up on the single column, as a person would, until the node tagged [tag] is on screen. */
+    private fun swipeTheColumnUntilDisplayed(tag: String) {
+        val column = composeRule.onNodeWithTag(ReplyScreenTags.ONE_PANE)
+        val positions = mutableListOf<Float>()
+        repeat(5) {
+            if (composeRule.onNodeWithTag(tag).isDisplayed()) return
+            positions += column.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value()
+            column.performTouchInput { swipeUp() }
+        }
+        assertTrue(
+            "Swiping didn't bring $tag into view; the column's scroll positions were $positions",
+            composeRule.onNodeWithTag(tag).isDisplayed(),
+        )
     }
 
     @Test
