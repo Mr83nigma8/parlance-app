@@ -13,7 +13,7 @@ Parlance (working name Wingman X) is the owner's personal Android companion for 
 | Pre-implementation review | Done: [review doc](https://claude.ai/artifact/Q7MgVYJ5GwBA8Hehr2coQC) |
 | Owner approval to start building | Given 2026-11-29 |
 | Plan | Personal app, built feature by feature, starting with the core reply loop |
-| Google Cloud and Firebase project | Created: `parlance-app`; not needed for the AI, which runs on the owner's Gemini key |
+| Google Cloud project | `parlance-app`: billing set up and the Google AI Pro credit claimed (2026-12-17); it holds the Gemini key. Firebase features aren't used |
 | Android app | In progress: welcome and reply screens, built and tested in CI |
 | Backend and AI gateway | Built and tested in CI, but not used: the app calls Gemini directly. Kept for later server features |
 | Target phone | Samsung Galaxy Z Fold8: every screen adapts to the cover and inner screens |
