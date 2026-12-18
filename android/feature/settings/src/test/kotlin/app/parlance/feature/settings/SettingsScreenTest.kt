@@ -254,22 +254,30 @@ class SettingsScreenTest {
     }
 
     @Test
-    fun savedStateNeverHoldsTheKey() {
+    fun savedStateNeverHoldsTheTypedKey() {
         showScreen()
         node(SettingsScreenTags.KEY_INPUT).performScrollTo().performTextInput(TEST_KEY_TEXT)
 
-        val typing = Bundle()
-        composeRule.runOnUiThread {
-            InstrumentationRegistry.getInstrumentation().callActivityOnSaveInstanceState(composeRule.activity, typing)
-        }
-        assertFalse("Saved state holds the typed key", typing.mentions(TEST_KEY_TEXT))
+        assertFalse("Saved state holds the typed key", savedState().mentions(TEST_KEY_TEXT))
+    }
 
+    @Test
+    fun savedStateNeverHoldsTheSavedKey() {
+        showScreen()
+        node(SettingsScreenTags.KEY_INPUT).performScrollTo().performTextInput(TEST_KEY_TEXT)
         tap(SettingsScreenTags.SAVE_KEY)
+        node(SettingsScreenTags.KEY_STATUS).assertTextEquals("Saved key ending in 1234")
+
+        assertFalse("Saved state holds the saved key", savedState().mentions(TEST_KEY_TEXT))
+    }
+
+    /** The activity's saved state, as Android would write it. The last step of a test: nothing works after it. */
+    private fun savedState(): Bundle {
         val saved = Bundle()
         composeRule.runOnUiThread {
             InstrumentationRegistry.getInstrumentation().callActivityOnSaveInstanceState(composeRule.activity, saved)
         }
-        assertFalse("Saved state holds the saved key", saved.mentions(TEST_KEY_TEXT))
+        return saved
     }
 
     private companion object {
