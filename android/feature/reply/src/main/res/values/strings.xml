@@ -37,6 +37,7 @@
 
     <string name="reply_get_ideas">Get reply ideas</string>
     <string name="reply_loading">Getting reply ideas…</string>
+    <string name="reply_suggestions_hint">Your reply ideas show up here after you tap Get reply ideas.</string>
 
     <string name="reply_copy">Copy</string>
     <string name="reply_copied">Copied</string>

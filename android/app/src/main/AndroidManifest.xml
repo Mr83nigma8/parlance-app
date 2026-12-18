@@ -13,9 +13,17 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.Parlance">
 
+        <!-- Folding or unfolding the Galaxy Z Fold8 moves the app between its cover and inner
+             screens, which changes the window's size, shape and density. The activity handles
+             those changes itself instead of restarting: Compose lays the screen out again for the
+             new size and keeps everything on it, including focus and the on-screen keyboard
+             (docs/DECISIONS.md, 2026-12-17). adjustResize reports the keyboard's height, so
+             screens keep their text fields above it. -->
         <activity
             android:name=".MainActivity"
-            android:exported="true">
+            android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|density"
+            android:exported="true"
+            android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />

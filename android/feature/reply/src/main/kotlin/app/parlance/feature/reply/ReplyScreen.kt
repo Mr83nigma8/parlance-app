@@ -7,14 +7,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
@@ -42,6 +41,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import app.parlance.core.designsystem.adaptive.AdaptivePanes
+import app.parlance.core.designsystem.adaptive.PaneLayout
+import app.parlance.core.designsystem.adaptive.currentPaneLayout
 import app.parlance.core.gateway.ReplyGoal
 import app.parlance.core.gateway.ReplyOutcome
 import app.parlance.core.gateway.ReplySuggestion
@@ -55,6 +57,18 @@ object ReplyScreenTags {
     const val CLEAR = "reply_clear"
     const val GET_IDEAS = "reply_get_ideas"
     const val PROBLEM = "reply_problem"
+
+    /** The single scrolling column on narrow windows, such as the Galaxy Z Fold8's cover screen. */
+    const val ONE_PANE = "reply_one_pane"
+
+    /** The first pane on wide windows, such as the inner screen: the conversation, goal and tone. */
+    const val INPUT_PANE = "reply_input_pane"
+
+    /** The second pane on wide windows: the suggestions. */
+    const val SUGGESTIONS_PANE = "reply_suggestions_pane"
+
+    /** What the suggestions pane says before the first request. */
+    const val SUGGESTIONS_HINT = "reply_suggestions_hint"
 
     fun message(index: Int): String = "reply_message_$index"
 
@@ -70,6 +84,10 @@ object ReplyScreenTags {
 /**
  * The reply screen: paste or share a conversation, say who sent each message, pick a goal and a
  * tone, then copy one of the suggested replies. Parlance never sends anything itself.
+ *
+ * Narrow windows, such as the Galaxy Z Fold8's cover screen, show one column. Wide windows, such
+ * as the inner screen, show the conversation, goal and tone in one pane and the suggestions in
+ * another. Folding or unfolding switches the layout and keeps everything on the screen.
  */
 @Composable
 fun ReplyScreen(
@@ -94,6 +112,7 @@ fun ReplyScreen(
             viewModel.onCopied(index)
         },
         onUseWithKeyboard = viewModel::onUseWithKeyboard,
+        paneLayout = currentPaneLayout(),
         modifier = modifier,
     )
 }
@@ -111,38 +130,52 @@ private fun ReplyContent(
     onGetReplies: () -> Unit,
     onCopy: (index: Int, text: String) -> Unit,
     onUseWithKeyboard: (Int) -> Unit,
+    paneLayout: PaneLayout,
     modifier: Modifier = Modifier,
 ) {
+    // Safe drawing includes the on-screen keyboard, so the panes end above it and the focused
+    // conversation field scrolls into view above the keyboard, on the cover and inner screens.
     Column(modifier = modifier.fillMaxSize().safeDrawingPadding()) {
         TopBar(canClear = state.canClear, onBack = onBack, onClear = onClear)
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            ConversationInput(text = state.conversationText, onChange = onConversationChange, onPaste = onPaste)
-            if (state.messages.isNotEmpty()) {
-                MessageList(state.messages, state.leftOutMessages, onSwitchSpeaker)
-            }
-            ChoiceGroup(R.string.reply_goal_title, ReplyGoal.entries, state.goal, { it.labelRes() }, onGoalChange)
-            ChoiceGroup(R.string.reply_tone_title, ReplyTone.entries, state.tone, { it.labelRes() }, onToneChange)
-            Text(
-                text = stringResource(R.string.reply_choices_are_placeholders),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Button(
-                onClick = onGetReplies,
-                enabled = state.canAsk,
-                modifier = Modifier.fillMaxWidth().testTag(ReplyScreenTags.GET_IDEAS),
-            ) {
-                Text(stringResource(R.string.reply_get_ideas))
-            }
-            Results(state, onCopy, onUseWithKeyboard)
-        }
+        AdaptivePanes(
+            paneLayout = paneLayout,
+            modifier = Modifier.fillMaxWidth().weight(1f),
+            onePaneModifier = Modifier.testTag(ReplyScreenTags.ONE_PANE),
+            firstPaneModifier = Modifier.testTag(ReplyScreenTags.INPUT_PANE),
+            secondPaneModifier = Modifier.testTag(ReplyScreenTags.SUGGESTIONS_PANE),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+            spacing = 16.dp,
+            first = {
+                Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    ConversationInput(text = state.conversationText, onChange = onConversationChange, onPaste = onPaste)
+                    if (state.messages.isNotEmpty()) {
+                        MessageList(state.messages, state.leftOutMessages, onSwitchSpeaker)
+                    }
+                    ChoiceGroup(R.string.reply_goal_title, ReplyGoal.entries, state.goal, { it.labelRes() }, onGoalChange)
+                    ChoiceGroup(R.string.reply_tone_title, ReplyTone.entries, state.tone, { it.labelRes() }, onToneChange)
+                    Text(
+                        text = stringResource(R.string.reply_choices_are_placeholders),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Button(
+                        onClick = onGetReplies,
+                        enabled = state.canAsk,
+                        modifier = Modifier.fillMaxWidth().testTag(ReplyScreenTags.GET_IDEAS),
+                    ) {
+                        Text(stringResource(R.string.reply_get_ideas))
+                    }
+                }
+            },
+            second = {
+                Results(
+                    state = state,
+                    showEmptyHint = paneLayout == PaneLayout.TWO_PANE,
+                    onCopy = onCopy,
+                    onUseWithKeyboard = onUseWithKeyboard,
+                )
+            },
+        )
     }
 }
 
@@ -261,7 +294,12 @@ private fun <T> ChoiceGroup(
 }
 
 @Composable
-private fun Results(state: ReplyUiState, onCopy: (Int, String) -> Unit, onUseWithKeyboard: (Int) -> Unit) {
+private fun Results(
+    state: ReplyUiState,
+    showEmptyHint: Boolean,
+    onCopy: (Int, String) -> Unit,
+    onUseWithKeyboard: (Int) -> Unit,
+) {
     val outcome = state.outcome
     when {
         state.isLoading -> Row(
@@ -285,6 +323,14 @@ private fun Results(state: ReplyUiState, onCopy: (Int, String) -> Unit, onUseWit
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.error,
             modifier = Modifier.testTag(ReplyScreenTags.PROBLEM),
+        )
+
+        // In two panes, the suggestions pane says what it's for until the first request.
+        showEmptyHint -> Text(
+            text = stringResource(R.string.reply_suggestions_hint),
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.testTag(ReplyScreenTags.SUGGESTIONS_HINT),
         )
     }
 }

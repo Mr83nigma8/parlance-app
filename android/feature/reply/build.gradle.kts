@@ -22,6 +22,8 @@ dependencies {
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.compose.ui.test.junit4)
     testImplementation(libs.kotlinx.coroutines.test)
+    // Saves the test activity's state, to check that no conversation is in it.
+    testImplementation(libs.androidx.test.core)
     // Registers the empty activity that Compose UI tests host their content in.
     debugImplementation(libs.androidx.compose.ui.test.manifest)
 }
