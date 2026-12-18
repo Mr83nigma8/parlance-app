@@ -49,6 +49,16 @@
     <string name="settings_limit_invalid">Enter a number from %1$d to %2$d.</string>
     <string name="settings_limit_saved">Saved.</string>
 
+    <!-- Parlance Keyboard (issue #27). -->
+    <string name="settings_keyboard_title">Parlance Keyboard</string>
+    <string name="settings_keyboard_on">Parlance Keyboard is on.</string>
+    <string name="settings_keyboard_off">Parlance Keyboard is off. Turn it on in your phone\'s keyboard list: Settings, General management, then Keyboard list and default.</string>
+    <string name="settings_keyboard_open_list">Open keyboard list</string>
+    <string name="settings_main_keyboard_title">Main keyboard</string>
+    <string name="settings_main_keyboard_explainer">After Parlance Keyboard inserts a reply, your phone switches straight back to the keyboard you choose here. Only your choice is stored, never anything you type.</string>
+    <string name="settings_main_keyboard_turned_off">The keyboard you chose is turned off. Choose another one.</string>
+    <string name="settings_main_keyboard_none">No other keyboard is turned on. Turn one on in your phone\'s keyboard list.</string>
+
     <!-- Privacy. -->
     <string name="settings_privacy_title">Privacy</string>
     <string name="settings_privacy_sending">A conversation leaves this phone only when you tap Get reply ideas, and then only to Google\'s Gemini, over an encrypted connection. Names you list, handles, email addresses, phone numbers and links are swapped for placeholders first. Parlance doesn\'t store or log your conversations, and it asks Google not to keep them in your AI Studio logs.</string>

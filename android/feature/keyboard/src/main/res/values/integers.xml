@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Lines of the chosen reply the panel shows before it scrolls, on short screens such as the
+         cover screen turned sideways. values-h600dp has the number for taller screens. -->
+    <integer name="keyboard_reply_max_lines">3</integer>
+</resources>

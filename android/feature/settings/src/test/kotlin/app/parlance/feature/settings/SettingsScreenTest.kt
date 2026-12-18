@@ -3,6 +3,7 @@ package app.parlance.feature.settings
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.os.Bundle
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -10,6 +11,8 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.getBoundsInRoot
@@ -20,6 +23,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
+import androidx.lifecycle.Lifecycle
 import androidx.test.platform.app.InstrumentationRegistry
 import app.parlance.core.designsystem.theme.ParlanceTheme
 import app.parlance.core.gateway.DailyRequestCap
@@ -33,6 +37,8 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 /**
@@ -50,9 +56,10 @@ class SettingsScreenTest {
     private val capStorage = InMemoryCapStorage()
     private val cap = DailyRequestCap(capStorage)
     private val tester = FakeKeyTester()
+    private val keyboards = FakeKeyboardSetup()
 
     private fun showScreen(): SettingsViewModel {
-        val viewModel = SettingsViewModel(keyStore, cap, tester)
+        val viewModel = SettingsViewModel(keyStore, cap, tester, keyboards)
         composeRule.setContent {
             ParlanceTheme {
                 SettingsScreen(onBack = {}, viewModel = viewModel)
@@ -220,6 +227,69 @@ class SettingsScreenTest {
     }
 
     @Test
+    fun theMainKeyboardIsChosenFromTheTurnedOnKeyboards() {
+        showScreen()
+        node(SettingsScreenTags.KEYBOARD_STATUS).performScrollTo().assertTextEquals("Parlance Keyboard is on.")
+        node(SettingsScreenTags.OPEN_KEYBOARD_LIST).assertDoesNotExist()
+        node(SettingsScreenTags.mainKeyboard(TEST_SAMSUNG_KEYBOARD.id)).performScrollTo().assertIsNotSelected()
+
+        tap(SettingsScreenTags.mainKeyboard(TEST_GBOARD.id))
+
+        assertEquals(TEST_GBOARD.id, keyboards.main)
+        node(SettingsScreenTags.mainKeyboard(TEST_GBOARD.id)).assertIsSelected()
+        node(SettingsScreenTags.mainKeyboard(TEST_SAMSUNG_KEYBOARD.id)).assertIsNotSelected()
+        composeRule.onNodeWithText("Gboard").assertIsDisplayed()
+    }
+
+    @Test
+    fun whenParlanceKeyboardIsOffSettingsOpensThePhonesKeyboardList() {
+        keyboards.parlanceOn = false
+        showScreen()
+        node(SettingsScreenTags.KEYBOARD_STATUS).performScrollTo()
+            .assertTextContains("Parlance Keyboard is off.", substring = true)
+
+        tap(SettingsScreenTags.OPEN_KEYBOARD_LIST)
+
+        val opened = shadowOf(RuntimeEnvironment.getApplication()).nextStartedActivity
+        assertEquals(Settings.ACTION_INPUT_METHOD_SETTINGS, opened.action)
+    }
+
+    @Test
+    fun aMainKeyboardThatWasTurnedOffAsksForANewChoice() {
+        keyboards.choices = listOf(TEST_SAMSUNG_KEYBOARD)
+        keyboards.main = TEST_GBOARD.id
+        showScreen()
+
+        node(SettingsScreenTags.MAIN_KEYBOARD_MESSAGE).performScrollTo()
+            .assertTextEquals("The keyboard you chose is turned off. Choose another one.")
+        node(SettingsScreenTags.mainKeyboard(TEST_SAMSUNG_KEYBOARD.id)).assertIsNotSelected()
+    }
+
+    @Test
+    fun withNoOtherKeyboardTurnedOnSettingsSaysSo() {
+        keyboards.choices = emptyList()
+        showScreen()
+
+        node(SettingsScreenTags.MAIN_KEYBOARD_MESSAGE).performScrollTo()
+            .assertTextEquals("No other keyboard is turned on. Turn one on in your phone's keyboard list.")
+    }
+
+    @Test
+    fun theKeyboardsAreReadAgainWhenTheOwnerComesBack() {
+        keyboards.parlanceOn = false
+        showScreen()
+        node(SettingsScreenTags.OPEN_KEYBOARD_LIST).performScrollTo().assertExists()
+
+        // The owner goes to the phone's keyboard list, turns Parlance Keyboard on, and comes back.
+        composeRule.activityRule.scenario.moveToState(Lifecycle.State.STARTED)
+        keyboards.parlanceOn = true
+        composeRule.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+
+        node(SettingsScreenTags.KEYBOARD_STATUS).performScrollTo().assertTextEquals("Parlance Keyboard is on.")
+        node(SettingsScreenTags.OPEN_KEYBOARD_LIST).assertDoesNotExist()
+    }
+
+    @Test
     @Config(qualifiers = COVER)
     fun theCoverScreenShowsOneColumn() {
         withSavedKey()
@@ -228,7 +298,14 @@ class SettingsScreenTest {
         node(SettingsScreenTags.ONE_PANE).assertIsDisplayed()
         node(SettingsScreenTags.KEY_PANE).assertDoesNotExist()
         node(SettingsScreenTags.USAGE_PANE).assertDoesNotExist()
-        for (tag in listOf(SettingsScreenTags.TEST_KEY, SettingsScreenTags.USAGE, SettingsScreenTags.SAVE_LIMIT, SettingsScreenTags.PRIVACY)) {
+        val tags = listOf(
+            SettingsScreenTags.TEST_KEY,
+            SettingsScreenTags.USAGE,
+            SettingsScreenTags.SAVE_LIMIT,
+            SettingsScreenTags.mainKeyboard(TEST_GBOARD.id),
+            SettingsScreenTags.PRIVACY,
+        )
+        for (tag in tags) {
             node(tag).performScrollTo().assertIsDisplayed()
         }
     }
@@ -251,6 +328,8 @@ class SettingsScreenTest {
         assertTrue("The panes should be side by side: $key, $usage", key.right <= usage.left)
         node(SettingsScreenTags.TEST_KEY).performScrollTo().assertIsDisplayed()
         node(SettingsScreenTags.SAVE_LIMIT).performScrollTo().assertIsDisplayed()
+        val keyboard = node(SettingsScreenTags.KEYBOARD).performScrollTo().assertIsDisplayed().getBoundsInRoot()
+        assertTrue("Parlance Keyboard's section should be in the second pane: $keyboard", keyboard.left >= usage.left)
     }
 
     @Test

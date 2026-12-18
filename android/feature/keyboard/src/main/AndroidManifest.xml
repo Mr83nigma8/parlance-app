@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Parlance Keyboard asks for no permissions. It never goes online: it only inserts the reply
+     the owner chose, which the reply screen keeps in memory (docs/DECISIONS.md, 2026-12-18). -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Android 11 and later hide other apps' keyboards from an app's keyboard list unless it
+         asks. This lets Settings list the phone's keyboards, so the owner can choose the one
+         Parlance Keyboard switches back to. It shows only which keyboards are installed. -->
+    <queries>
+        <intent>
+            <action android:name="android.view.InputMethod" />
+        </intent>
+    </queries>
+
+    <application>
+        <!-- Only Android itself can bind a keyboard (BIND_INPUT_METHOD). method.xml declares no
+             configChanges on purpose: when the phone is folded or unfolded with the keyboard
+             open, Android rebuilds the panel for the new screen. -->
+        <service
+            android:name="app.parlance.feature.keyboard.ParlanceKeyboardService"
+            android:exported="true"
+            android:label="@string/keyboard_name"
+            android:permission="android.permission.BIND_INPUT_METHOD">
+            <intent-filter>
+                <action android:name="android.view.InputMethod" />
+            </intent-filter>
+            <meta-data
+                android:name="android.view.im"
+                android:resource="@xml/method" />
+        </service>
+    </application>
+
+</manifest>

@@ -1,5 +1,5 @@
-// Settings: the owner's Gemini API key (stored encrypted on the phone), the daily request limit, and
-// how Parlance's AI handles privacy (issue #26).
+// Settings: the owner's Gemini API key (stored encrypted on the phone), the daily request limit, how
+// Parlance's AI handles privacy (issue #26), and Parlance Keyboard's main keyboard (issue #27).
 plugins {
     id("parlance.android.library")
     id("parlance.android.compose")
@@ -15,7 +15,10 @@ dependencies {
     implementation(project(":core:designsystem"))
     implementation(project(":core:gateway"))
     implementation(project(":core:security"))
+    // Parlance Keyboard: the main keyboard it switches back to.
+    implementation(project(":feature:keyboard"))
     implementation(libs.androidx.navigation3.runtime)
+    implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.lifecycle.viewmodel.core)
     implementation(libs.androidx.hilt.lifecycle.viewmodel.compose)
     implementation(libs.kotlinx.coroutines.android)

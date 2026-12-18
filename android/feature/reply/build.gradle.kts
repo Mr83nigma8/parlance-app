@@ -13,7 +13,10 @@ dependencies {
     implementation(project(":core:common"))
     implementation(project(":core:designsystem"))
     implementation(project(":core:gateway"))
+    // Parlance Keyboard: whether it's turned on, and the phone's keyboard list.
+    implementation(project(":feature:keyboard"))
     implementation(libs.androidx.navigation3.runtime)
+    implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.lifecycle.viewmodel.core)
     implementation(libs.androidx.hilt.lifecycle.viewmodel.compose)
     implementation(libs.kotlinx.coroutines.android)

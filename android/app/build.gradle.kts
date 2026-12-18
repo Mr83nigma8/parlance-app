@@ -58,6 +58,8 @@ dependencies {
     implementation(project(":core:gateway"))
     // X Vault: Hilt picks up its module. No screen uses it yet.
     implementation(project(":core:vault"))
+    // Parlance Keyboard: its service joins the app's manifest and reads the app's reply handoff.
+    implementation(project(":feature:keyboard"))
     implementation(project(":feature:reply"))
     implementation(project(":feature:settings"))
     implementation(project(":feature:welcome"))

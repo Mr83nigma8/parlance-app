@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- No android:configChanges: Android rebuilds the panel when the phone is folded or unfolded,
+     so it always fits the screen it's on. No settingsActivity: the owner sets Parlance Keyboard
+     up in Parlance's own Settings. -->
+<input-method xmlns:android="http://schemas.android.com/apk/res/android"
+    android:supportsSwitchingToNextInputMethod="true">
+    <subtype
+        android:imeSubtypeMode="keyboard"
+        android:label="@string/keyboard_subtype"
+        android:languageTag="en-US" />
+</input-method>

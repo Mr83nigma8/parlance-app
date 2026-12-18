@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The panel's column never gets wider than this (the app's MaxContentWidth), so on the inner
+         screen its text and buttons don't stretch from edge to edge. -->
+    <dimen name="keyboard_panel_max_width">600dp</dimen>
+</resources>

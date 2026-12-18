@@ -45,11 +45,16 @@
     <string name="reply_copy">Copy</string>
     <string name="reply_copied">Copied</string>
     <string name="reply_clip_label">Reply idea</string>
-    <string name="reply_use_with_keyboard">Use with Parlance Keyboard (coming soon)</string>
-    <string name="reply_saved_for_keyboard">Saved for Parlance Keyboard. The keyboard comes in a later test build, so copy the reply for now.</string>
+    <string name="reply_use_with_keyboard">Use with Parlance Keyboard</string>
+    <string name="reply_keyboard_ready">Ready for Parlance Keyboard</string>
+    <string name="reply_keyboard_how">In the chat, tap the message box and switch to Parlance Keyboard (your keyboard\'s switch key, or the keyboard button at the bottom of the screen). Tap Insert reply: the reply goes into the box, nothing is sent, and your keyboard comes straight back. The reply waits 10 minutes.</string>
+    <string name="reply_keyboard_choose_main">Tip: choose your main keyboard in Settings, so your phone always switches straight back to it.</string>
+    <string name="reply_keyboard_off_title">Turn on Parlance Keyboard first (just once)</string>
+    <string name="reply_keyboard_off_steps">1. Tap Open keyboard list. Or open your phone\'s Settings, tap General management, then Keyboard list and default.\n2. Turn on Parlance Keyboard. Android warns that a keyboard can collect what you type; it shows that warning for every keyboard. Parlance Keyboard only inserts the reply you chose.\n3. Come back here. Your reply waits 10 minutes.</string>
+    <string name="reply_open_keyboard_list">Open keyboard list</string>
     <string name="reply_why_show">Why this works</string>
     <string name="reply_why_hide">Hide the explanation</string>
-    <string name="reply_never_sends">Copy a reply and paste it into your chat. Parlance never sends anything for you.</string>
+    <string name="reply_never_sends">Copy a reply and paste it into your chat, or insert it with Parlance Keyboard. Parlance never sends anything for you.</string>
 
     <!-- Problems, in plain words. -->
     <string name="reply_problem_no_key">Add your Gemini API key in Settings to get reply ideas.</string>

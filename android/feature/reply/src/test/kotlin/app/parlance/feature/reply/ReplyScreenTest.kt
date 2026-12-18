@@ -3,6 +3,8 @@ package app.parlance.feature.reply
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.provider.Settings
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
@@ -18,6 +20,10 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import app.parlance.core.common.ReplyHandoff
 import app.parlance.core.designsystem.theme.ParlanceTheme
 import app.parlance.core.gateway.CapRecord
@@ -39,9 +45,14 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
-/** The reply screen on the JVM with Robolectric, on Android 17 (SDK 37). Suggestions come from a test fake. */
+/**
+ * The reply screen on the JVM with Robolectric, on Android 17 (SDK 37). Suggestions and the phone's
+ * keyboards come from test fakes.
+ */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [37])
 class ReplyScreenTest {
@@ -58,20 +69,32 @@ class ReplyScreenTest {
     private val repository = FakeReplyRepository(suggestions)
     private val handoff = ReplyHandoff()
     private val inbox = SharedConversationInbox()
+    private val keyboards = FakeKeyboardSetup()
     private lateinit var context: Context
 
     private var settingsOpened = 0
 
-    private fun showScreen(replies: ReplyRepository = repository): ReplyViewModel {
-        val viewModel = ReplyViewModel(replies, handoff, inbox)
+    private fun showScreen(replies: ReplyRepository = repository, lifecycle: HandMovedLifecycle? = null): ReplyViewModel {
+        val viewModel = ReplyViewModel(replies, handoff, inbox, keyboards)
         composeRule.setContent {
             context = LocalContext.current
-            ParlanceTheme {
-                ReplyScreen(onBack = {}, onOpenSettings = { settingsOpened++ }, viewModel = viewModel)
+            CompositionLocalProvider(LocalLifecycleOwner provides (lifecycle ?: LocalLifecycleOwner.current)) {
+                ParlanceTheme {
+                    ReplyScreen(onBack = {}, onOpenSettings = { settingsOpened++ }, viewModel = viewModel)
+                }
             }
         }
         return viewModel
     }
+
+    /** Pastes a chat, gets ideas, and taps Use with Parlance Keyboard under suggestion [index]. */
+    private fun handToKeyboard(index: Int) {
+        typeConversation("Them: Free on Friday?")
+        getReplyIdeas()
+        composeRule.onNodeWithTag(ReplyScreenTags.useWithKeyboard(index)).performScrollTo().performClick()
+    }
+
+    private fun guide() = composeRule.onNodeWithTag(ReplyScreenTags.KEYBOARD_GUIDE).performScrollTo()
 
     private fun typeConversation(text: String) {
         composeRule.onNodeWithTag(ReplyScreenTags.CONVERSATION).performTextInput(text)
@@ -234,19 +257,89 @@ class ReplyScreenTest {
     }
 
     @Test
-    fun useWithParlanceKeyboardIsMarkedComingSoonAndKeepsTheReply() {
+    fun useWithParlanceKeyboardCanBeTappedUnderEverySuggestion() {
         showScreen()
         typeConversation("Them: Free on Friday?")
         getReplyIdeas()
 
-        composeRule.onNodeWithTag(ReplyScreenTags.useWithKeyboard(1)).performScrollTo()
-            .assertTextEquals("Use with Parlance Keyboard (coming soon)")
-            .performClick()
+        listOf(0, 1).forEach { index ->
+            composeRule.onNodeWithTag(ReplyScreenTags.useWithKeyboard(index)).performScrollTo()
+                .assertTextEquals("Use with Parlance Keyboard")
+                .assertIsEnabled()
+        }
+        composeRule.onNodeWithTag(ReplyScreenTags.KEYBOARD_GUIDE).assertDoesNotExist()
+    }
 
-        composeRule.onNodeWithText(
-            "Saved for Parlance Keyboard. The keyboard comes in a later test build, so copy the reply for now.",
-        ).performScrollTo().assertIsDisplayed()
-        assertEquals("Tacos on Friday sounds great.", handoff.take())
+    @Test
+    fun whenTheKeyboardIsReadyTheReplyWaitsWithHowToInsertIt() {
+        showScreen()
+
+        handToKeyboard(1)
+
+        composeRule.onNodeWithTag(ReplyScreenTags.useWithKeyboard(1)).assertTextEquals("Ready for Parlance Keyboard")
+        composeRule.onNodeWithTag(ReplyScreenTags.useWithKeyboard(0)).assertTextEquals("Use with Parlance Keyboard")
+        guide().assert(hasAnyDescendant(hasText("Tap Insert reply", substring = true)))
+        composeRule.onNodeWithTag(ReplyScreenTags.OPEN_KEYBOARD_LIST).assertDoesNotExist()
+        composeRule.onNodeWithTag(ReplyScreenTags.CHOOSE_MAIN_KEYBOARD).assertDoesNotExist()
+        assertEquals("Tacos on Friday sounds great.", handoff.peek())
+    }
+
+    @Test
+    fun choosingAnotherSuggestionHandsThatOneOverInstead() {
+        showScreen()
+        handToKeyboard(1)
+
+        composeRule.onNodeWithTag(ReplyScreenTags.useWithKeyboard(0)).performScrollTo().performClick()
+
+        composeRule.onNodeWithTag(ReplyScreenTags.useWithKeyboard(0)).assertTextEquals("Ready for Parlance Keyboard")
+        composeRule.onNodeWithTag(ReplyScreenTags.useWithKeyboard(1)).assertTextEquals("Use with Parlance Keyboard")
+        assertEquals("Friday at 7 works for me!", handoff.peek())
+    }
+
+    @Test
+    fun whenTheKeyboardIsOffTheStepsToTurnItOnAppear() {
+        keyboards.parlanceOn = false
+        showScreen()
+
+        handToKeyboard(0)
+
+        guide().assert(hasAnyDescendant(hasText("Turn on Parlance Keyboard first (just once)")))
+            .assert(hasAnyDescendant(hasText("tap General management, then Keyboard list and default", substring = true)))
+        composeRule.onNodeWithTag(ReplyScreenTags.OPEN_KEYBOARD_LIST).performScrollTo().performClick()
+
+        val opened = shadowOf(RuntimeEnvironment.getApplication()).nextStartedActivity
+        assertEquals(Settings.ACTION_INPUT_METHOD_SETTINGS, opened.action)
+        assertEquals("The reply waits while the keyboard is turned on", "Friday at 7 works for me!", handoff.peek())
+    }
+
+    @Test
+    fun withoutAMainKeyboardItSuggestsChoosingOneInSettings() {
+        keyboards.main = null
+        showScreen()
+
+        handToKeyboard(0)
+
+        guide().assert(hasAnyDescendant(hasText("Tap Insert reply", substring = true)))
+            .assert(hasAnyDescendant(hasText("choose your main keyboard in Settings", substring = true)))
+        composeRule.onNodeWithTag(ReplyScreenTags.CHOOSE_MAIN_KEYBOARD).performScrollTo().performClick()
+        assertEquals(1, settingsOpened)
+    }
+
+    @Test
+    fun turningTheKeyboardOnIsNoticedWhenTheOwnerComesBack() {
+        keyboards.parlanceOn = false
+        val lifecycle = HandMovedLifecycle()
+        showScreen(lifecycle = lifecycle)
+        handToKeyboard(0)
+        composeRule.onNodeWithTag(ReplyScreenTags.OPEN_KEYBOARD_LIST).assertExists()
+
+        // The owner goes to the phone's keyboard list, turns Parlance Keyboard on, and comes back.
+        composeRule.runOnIdle { lifecycle.registry.currentState = Lifecycle.State.STARTED }
+        keyboards.parlanceOn = true
+        composeRule.runOnIdle { lifecycle.registry.currentState = Lifecycle.State.RESUMED }
+
+        composeRule.onNodeWithTag(ReplyScreenTags.OPEN_KEYBOARD_LIST).assertDoesNotExist()
+        guide().assert(hasAnyDescendant(hasText("Tap Insert reply", substring = true)))
     }
 
     @Test
@@ -287,4 +380,11 @@ class ReplyScreenTest {
         composeRule.onNodeWithTag(ReplyScreenTags.message(0)).assertTextContains("Free on Friday?")
         assertEquals("Them: Free on Friday?", viewModel.state.conversationText)
     }
+}
+
+/** TEST FAKE: a screen lifecycle the test moves by hand, in place of the activity's. It starts resumed. */
+class HandMovedLifecycle : LifecycleOwner {
+    val registry = LifecycleRegistry(this).apply { currentState = Lifecycle.State.RESUMED }
+
+    override val lifecycle: Lifecycle get() = registry
 }

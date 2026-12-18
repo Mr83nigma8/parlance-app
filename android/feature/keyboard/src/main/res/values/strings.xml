@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The keyboard's name in the phone's keyboard list and on its panel. -->
+    <string name="keyboard_name">Parlance Keyboard</string>
+    <string name="keyboard_subtype">English (US)</string>
+
+    <!-- Panel: one line about what's possible in this box. Refusals fit one line on the cover screen. -->
+    <string name="keyboard_ready">Your chosen reply. Nothing is sent until you send it.</string>
+    <string name="keyboard_not_taken">This box didn\'t take the reply. Tap the message box and try again.</string>
+    <string name="keyboard_inserted">Reply inserted. Switching back to your keyboard…</string>
+    <string name="keyboard_no_reply">No reply waiting. In Parlance, tap Use with Parlance Keyboard under a reply.</string>
+    <string name="keyboard_refused_no_text_box">Not available here: there\'s no text box.</string>
+    <string name="keyboard_refused_password">Not available in password boxes.</string>
+    <string name="keyboard_refused_code">Not available in one-time code boxes.</string>
+    <string name="keyboard_refused_number">Not available in number-only boxes.</string>
+    <string name="keyboard_refused_private">Not available in incognito or private boxes.</string>
+
+    <!-- Panel buttons. -->
+    <string name="keyboard_insert">Insert reply</string>
+    <string name="keyboard_back">Back to my keyboard</string>
+</resources>

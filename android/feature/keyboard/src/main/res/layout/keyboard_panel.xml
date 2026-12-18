@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Parlance Keyboard's panel: full width with the keyboard's background, and one column of at
+     most 600dp (PanelColumn), centered, so it reads well on the cover and inner screens. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/keyboard_panel"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@color/keyboard_background">
+
+    <app.parlance.feature.keyboard.PanelColumn
+        android:id="@+id/keyboard_column"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center_horizontal"
+        android:orientation="vertical"
+        android:paddingHorizontal="12dp"
+        android:paddingTop="8dp"
+        android:paddingBottom="8dp">
+
+        <TextView
+            android:id="@+id/keyboard_title"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/keyboard_name"
+            android:textColor="@color/keyboard_secondary_text"
+            android:textSize="13sp" />
+
+        <TextView
+            android:id="@+id/keyboard_message"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingTop="4dp"
+            android:textColor="@color/keyboard_text"
+            android:textSize="15sp" />
+
+        <!-- The chosen reply. Long replies scroll inside the box instead of making the keyboard
+             taller: at most 5 lines show, or 3 on short screens such as the cover screen sideways. -->
+        <TextView
+            android:id="@+id/keyboard_reply"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:background="@color/keyboard_reply_background"
+            android:maxLines="@integer/keyboard_reply_max_lines"
+            android:padding="8dp"
+            android:scrollbars="vertical"
+            android:textColor="@color/keyboard_text"
+            android:textSize="16sp"
+            android:visibility="gone" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/keyboard_insert"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="8dp"
+                android:layout_weight="1"
+                android:backgroundTint="@color/keyboard_accent"
+                android:text="@string/keyboard_insert"
+                android:textColor="@color/keyboard_on_accent" />
+
+            <Button
+                android:id="@+id/keyboard_back"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="@string/keyboard_back" />
+        </LinearLayout>
+    </app.parlance.feature.keyboard.PanelColumn>
+</FrameLayout>

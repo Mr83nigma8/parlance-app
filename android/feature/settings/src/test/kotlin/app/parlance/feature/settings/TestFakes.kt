@@ -9,6 +9,8 @@ import app.parlance.core.gateway.GeminiApiKey
 import app.parlance.core.gateway.GeminiKeyTester
 import app.parlance.core.gateway.KeyTestResult
 import app.parlance.core.gateway.StoredKey
+import app.parlance.feature.keyboard.KeyboardChoice
+import app.parlance.feature.keyboard.KeyboardSetup
 
 /** TEST ONLY: an obviously fake key. No real key is ever used in tests. */
 const val TEST_KEY_TEXT = "TEST-ONLY-not-a-real-key-1234"
@@ -48,6 +50,27 @@ class InMemoryCapStorage(var record: CapRecord? = null) : CapStorage {
 
     override fun write(record: CapRecord) {
         this.record = record
+    }
+}
+
+/** TEST ONLY: made-up keyboards, as the phone's keyboard list would name them. */
+val TEST_SAMSUNG_KEYBOARD = KeyboardChoice("com.example.samsung/.TestKeyboard", "Samsung Keyboard")
+val TEST_GBOARD = KeyboardChoice("com.example.gboard/.TestKeyboard", "Gboard")
+
+/** TEST FAKE: the phone's keyboards and the main keyboard, kept in memory instead of asking Android. */
+class FakeKeyboardSetup(
+    var parlanceOn: Boolean = true,
+    var choices: List<KeyboardChoice> = listOf(TEST_SAMSUNG_KEYBOARD, TEST_GBOARD),
+    var main: String? = null,
+) : KeyboardSetup {
+    override fun isParlanceKeyboardOn(): Boolean = parlanceOn
+
+    override fun switchBackChoices(): List<KeyboardChoice> = choices
+
+    override fun mainKeyboardId(): String? = main
+
+    override fun chooseMainKeyboard(id: String) {
+        main = id
     }
 }
 

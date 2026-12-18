@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -20,6 +22,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -30,16 +33,19 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import app.parlance.core.designsystem.adaptive.AdaptivePanes
 import app.parlance.core.designsystem.adaptive.PaneLayout
 import app.parlance.core.designsystem.adaptive.currentPaneLayout
 import app.parlance.core.gateway.DailyRequestCap
 import app.parlance.core.gateway.KeyTestResult
+import app.parlance.feature.keyboard.openKeyboardList
 
 /** Test tags for the Settings screen's controls, used by UI tests here and in the app. */
 object SettingsScreenTags {
@@ -52,7 +58,7 @@ object SettingsScreenTags {
     /** The first pane on wide windows, such as the inner screen: the API key. */
     const val KEY_PANE = "settings_key_pane"
 
-    /** The second pane on wide windows: the daily limit and privacy. */
+    /** The second pane on wide windows: the daily limit, Parlance Keyboard and privacy. */
     const val USAGE_PANE = "settings_usage_pane"
 
     const val KEY_STATUS = "settings_key_status"
@@ -71,6 +77,15 @@ object SettingsScreenTags {
     const val SAVE_LIMIT = "settings_save_limit"
     const val LIMIT_MESSAGE = "settings_limit_message"
     const val PRIVACY = "settings_privacy"
+
+    /** Parlance Keyboard's section: whether it's on, and the main keyboard. */
+    const val KEYBOARD = "settings_keyboard"
+    const val KEYBOARD_STATUS = "settings_keyboard_status"
+    const val OPEN_KEYBOARD_LIST = "settings_open_keyboard_list"
+    const val MAIN_KEYBOARD_MESSAGE = "settings_main_keyboard_message"
+
+    /** The row that chooses the keyboard [id] as the main keyboard. */
+    fun mainKeyboard(id: String): String = "settings_main_keyboard_$id"
 }
 
 /** The gear button that opens Settings, for other screens' top bars. */
@@ -86,11 +101,12 @@ fun OpenSettingsButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
 
 /**
  * Settings: paste the Gemini API key once (stored encrypted on the phone), test it, replace or
- * remove it; set the daily request limit; and read how Parlance's AI handles privacy.
+ * remove it; set the daily request limit; turn on Parlance Keyboard and choose the main keyboard it
+ * switches back to; and read how Parlance's AI handles privacy.
  *
  * Narrow windows, such as the Galaxy Z Fold8's cover screen, show one column. Wide windows, such
- * as the inner screen, show the key in one pane and the limit and privacy in the other. Folding or
- * unfolding switches the layout and keeps everything on the screen.
+ * as the inner screen, show the key in one pane and the limit, Parlance Keyboard and privacy in the
+ * other. Folding or unfolding switches the layout and keeps everything on the screen.
  */
 @Composable
 fun SettingsScreen(
@@ -99,6 +115,11 @@ fun SettingsScreen(
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
     val context = LocalContext.current
+    // Back from the phone's keyboard list: read the keyboards again.
+    LifecycleResumeEffect(viewModel) {
+        viewModel.onRefreshKeyboards()
+        onPauseOrDispose {}
+    }
     SettingsContent(
         state = viewModel.state,
         actions = SettingsActions(
@@ -114,6 +135,8 @@ fun SettingsScreen(
             onTestKey = viewModel::onTestKey,
             onLimitInputChange = viewModel::onLimitInputChange,
             onSaveLimit = viewModel::onSaveLimit,
+            onOpenKeyboardList = { openKeyboardList(context) },
+            onChooseMainKeyboard = viewModel::onChooseMainKeyboard,
         ),
         paneLayout = currentPaneLayout(),
         modifier = modifier,
@@ -134,6 +157,8 @@ private class SettingsActions(
     val onTestKey: () -> Unit,
     val onLimitInputChange: (String) -> Unit,
     val onSaveLimit: () -> Unit,
+    val onOpenKeyboardList: () -> Unit,
+    val onChooseMainKeyboard: (String) -> Unit,
 )
 
 @Composable
@@ -158,6 +183,7 @@ private fun SettingsContent(
             second = {
                 Column(verticalArrangement = Arrangement.spacedBy(24.dp)) {
                     LimitSection(state, actions)
+                    KeyboardSection(state.keyboard, actions)
                     PrivacySection()
                 }
             },
@@ -351,6 +377,64 @@ private fun LimitSection(state: SettingsUiState, actions: SettingsActions) {
                 color = if (state.limitInvalid) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
                 modifier = Modifier.testTag(SettingsScreenTags.LIMIT_MESSAGE),
             )
+        }
+    }
+}
+
+@Composable
+private fun KeyboardSection(keyboard: KeyboardSettings, actions: SettingsActions) {
+    Column(
+        modifier = Modifier.testTag(SettingsScreenTags.KEYBOARD),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text(stringResource(R.string.settings_keyboard_title), style = MaterialTheme.typography.titleMedium)
+        Text(
+            text = stringResource(if (keyboard.parlanceKeyboardOn) R.string.settings_keyboard_on else R.string.settings_keyboard_off),
+            style = MaterialTheme.typography.bodyLarge,
+            modifier = Modifier.testTag(SettingsScreenTags.KEYBOARD_STATUS),
+        )
+        if (!keyboard.parlanceKeyboardOn) {
+            OutlinedButton(
+                onClick = actions.onOpenKeyboardList,
+                modifier = Modifier.testTag(SettingsScreenTags.OPEN_KEYBOARD_LIST),
+            ) {
+                Text(stringResource(R.string.settings_keyboard_open_list))
+            }
+        }
+        Text(stringResource(R.string.settings_main_keyboard_title), style = MaterialTheme.typography.titleSmall)
+        Text(stringResource(R.string.settings_main_keyboard_explainer), style = MaterialTheme.typography.bodyMedium)
+        val problem = when {
+            keyboard.choices.isEmpty() -> R.string.settings_main_keyboard_none
+            keyboard.mainKeyboardTurnedOff -> R.string.settings_main_keyboard_turned_off
+            else -> null
+        }
+        if (problem != null) {
+            Text(
+                text = stringResource(problem),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.testTag(SettingsScreenTags.MAIN_KEYBOARD_MESSAGE),
+            )
+        }
+        Column(modifier = Modifier.selectableGroup()) {
+            keyboard.choices.forEach { choice ->
+                val selected = choice.id == keyboard.mainKeyboardId
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .selectable(selected = selected, role = Role.RadioButton, onClick = { actions.onChooseMainKeyboard(choice.id) })
+                        .padding(vertical = 8.dp)
+                        .testTag(SettingsScreenTags.mainKeyboard(choice.id)),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    RadioButton(selected = selected, onClick = null)
+                    Text(
+                        text = choice.label,
+                        style = MaterialTheme.typography.bodyLarge,
+                        modifier = Modifier.padding(start = 12.dp),
+                    )
+                }
+            }
         }
     }
 }
