@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
@@ -38,6 +39,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -55,8 +57,15 @@ object ReplyScreenTags {
     const val CONVERSATION = "reply_conversation"
     const val PASTE = "reply_paste"
     const val CLEAR = "reply_clear"
+    const val NAMES = "reply_names"
     const val GET_IDEAS = "reply_get_ideas"
     const val PROBLEM = "reply_problem"
+
+    /** The gear in the top bar. */
+    const val SETTINGS = "reply_settings"
+
+    /** Shown under problems that Settings can fix, such as a missing key. */
+    const val OPEN_SETTINGS = "reply_open_settings"
 
     /** The single scrolling column on narrow windows, such as the Galaxy Z Fold8's cover screen. */
     const val ONE_PANE = "reply_one_pane"
@@ -83,7 +92,8 @@ object ReplyScreenTags {
 
 /**
  * The reply screen: paste or share a conversation, say who sent each message, pick a goal and a
- * tone, then copy one of the suggested replies. Parlance never sends anything itself.
+ * tone, then copy one of the suggested replies. Parlance never sends anything itself. Suggestions
+ * come from Gemini with the owner's key, which is set in Settings.
  *
  * Narrow windows, such as the Galaxy Z Fold8's cover screen, show one column. Wide windows, such
  * as the inner screen, show the conversation, goal and tone in one pane and the suggestions in
@@ -92,6 +102,7 @@ object ReplyScreenTags {
 @Composable
 fun ReplyScreen(
     onBack: () -> Unit,
+    onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: ReplyViewModel = hiltViewModel(),
 ) {
@@ -100,8 +111,10 @@ fun ReplyScreen(
     ReplyContent(
         state = viewModel.state,
         onBack = onBack,
+        onOpenSettings = onOpenSettings,
         onClear = viewModel::onClear,
         onConversationChange = viewModel::onConversationChange,
+        onNamesChange = viewModel::onNamesChange,
         onPaste = { readClipboardText(context)?.let(viewModel::onPaste) },
         onSwitchSpeaker = viewModel::onSwitchSpeaker,
         onGoalChange = viewModel::onGoalChange,
@@ -121,8 +134,10 @@ fun ReplyScreen(
 private fun ReplyContent(
     state: ReplyUiState,
     onBack: () -> Unit,
+    onOpenSettings: () -> Unit,
     onClear: () -> Unit,
     onConversationChange: (String) -> Unit,
+    onNamesChange: (String) -> Unit,
     onPaste: () -> Unit,
     onSwitchSpeaker: (Int) -> Unit,
     onGoalChange: (ReplyGoal) -> Unit,
@@ -136,7 +151,7 @@ private fun ReplyContent(
     // Safe drawing includes the on-screen keyboard, so the panes end above it and the focused
     // conversation field scrolls into view above the keyboard, on the cover and inner screens.
     Column(modifier = modifier.fillMaxSize().safeDrawingPadding()) {
-        TopBar(canClear = state.canClear, onBack = onBack, onClear = onClear)
+        TopBar(canClear = state.canClear, onBack = onBack, onOpenSettings = onOpenSettings, onClear = onClear)
         AdaptivePanes(
             paneLayout = paneLayout,
             modifier = Modifier.fillMaxWidth().weight(1f),
@@ -148,6 +163,7 @@ private fun ReplyContent(
             first = {
                 Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     ConversationInput(text = state.conversationText, onChange = onConversationChange, onPaste = onPaste)
+                    NamesInput(text = state.namesText, onChange = onNamesChange)
                     if (state.messages.isNotEmpty()) {
                         MessageList(state.messages, state.leftOutMessages, onSwitchSpeaker)
                     }
@@ -171,6 +187,7 @@ private fun ReplyContent(
                 Results(
                     state = state,
                     showEmptyHint = paneLayout == PaneLayout.TWO_PANE,
+                    onOpenSettings = onOpenSettings,
                     onCopy = onCopy,
                     onUseWithKeyboard = onUseWithKeyboard,
                 )
@@ -180,7 +197,7 @@ private fun ReplyContent(
 }
 
 @Composable
-private fun TopBar(canClear: Boolean, onBack: () -> Unit, onClear: () -> Unit) {
+private fun TopBar(canClear: Boolean, onBack: () -> Unit, onOpenSettings: () -> Unit, onClear: () -> Unit) {
     Row(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -198,6 +215,12 @@ private fun TopBar(canClear: Boolean, onBack: () -> Unit, onClear: () -> Unit) {
         )
         TextButton(onClick = onClear, enabled = canClear, modifier = Modifier.testTag(ReplyScreenTags.CLEAR)) {
             Text(stringResource(R.string.reply_clear))
+        }
+        IconButton(onClick = onOpenSettings, modifier = Modifier.testTag(ReplyScreenTags.SETTINGS)) {
+            Icon(
+                painter = painterResource(R.drawable.reply_ic_settings),
+                contentDescription = stringResource(R.string.reply_settings),
+            )
         }
     }
 }
@@ -219,6 +242,20 @@ private fun ConversationInput(text: String, onChange: (String) -> Unit, onPaste:
             Text(stringResource(R.string.reply_paste))
         }
     }
+}
+
+/** Names to hide from Gemini. Optional; kept in memory only, like the conversation. */
+@Composable
+private fun NamesInput(text: String, onChange: (String) -> Unit) {
+    OutlinedTextField(
+        value = text,
+        onValueChange = onChange,
+        label = { Text(stringResource(R.string.reply_names_label)) },
+        supportingText = { Text(stringResource(R.string.reply_names_hint)) },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, autoCorrectEnabled = false),
+        modifier = Modifier.fillMaxWidth().testTag(ReplyScreenTags.NAMES),
+    )
 }
 
 @Composable
@@ -297,6 +334,7 @@ private fun <T> ChoiceGroup(
 private fun Results(
     state: ReplyUiState,
     showEmptyHint: Boolean,
+    onOpenSettings: () -> Unit,
     onCopy: (Int, String) -> Unit,
     onUseWithKeyboard: (Int) -> Unit,
 ) {
@@ -318,12 +356,19 @@ private fun Results(
             onUseWithKeyboard = onUseWithKeyboard,
         )
 
-        outcome != null -> Text(
-            text = problemText(outcome),
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.error,
-            modifier = Modifier.testTag(ReplyScreenTags.PROBLEM),
-        )
+        outcome != null -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                text = problemText(outcome),
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.testTag(ReplyScreenTags.PROBLEM),
+            )
+            if (outcome.settingsCanFix()) {
+                OutlinedButton(onClick = onOpenSettings, modifier = Modifier.testTag(ReplyScreenTags.OPEN_SETTINGS)) {
+                    Text(stringResource(R.string.reply_open_settings))
+                }
+            }
+        }
 
         // In two panes, the suggestions pane says what it's for until the first request.
         showEmptyHint -> Text(
@@ -338,18 +383,24 @@ private fun Results(
 /** What went wrong, in plain words. */
 @Composable
 private fun problemText(outcome: ReplyOutcome): String = when (outcome) {
-    ReplyOutcome.NotConnected -> stringResource(R.string.reply_problem_not_connected)
+    ReplyOutcome.NoKey -> stringResource(R.string.reply_problem_no_key)
+    ReplyOutcome.KeyUnreadable -> stringResource(R.string.reply_problem_key_unreadable)
+    ReplyOutcome.KeyRejected -> stringResource(R.string.reply_problem_key_rejected)
+    is ReplyOutcome.DailyLimitReached ->
+        pluralStringResource(R.plurals.reply_problem_daily_limit, outcome.limit, outcome.limit)
+    ReplyOutcome.QuotaExhausted -> stringResource(R.string.reply_problem_quota)
     ReplyOutcome.NoConnection -> stringResource(R.string.reply_problem_no_connection)
-    ReplyOutcome.SignedOut -> stringResource(R.string.reply_problem_signed_out)
-    ReplyOutcome.Rejected -> stringResource(R.string.reply_problem_rejected)
+    ReplyOutcome.NeedsUpdate -> stringResource(R.string.reply_problem_needs_update)
+    ReplyOutcome.Blocked -> stringResource(R.string.reply_problem_blocked)
     ReplyOutcome.Unavailable -> stringResource(R.string.reply_problem_unavailable)
-    is ReplyOutcome.LimitReached -> when (val wait = RetryWait.fromSeconds(outcome.retryAfterSeconds)) {
-        is RetryWait.Minutes -> pluralStringResource(R.plurals.reply_problem_limit_minutes, wait.count, wait.count)
-        is RetryWait.Hours -> pluralStringResource(R.plurals.reply_problem_limit_hours, wait.count, wait.count)
-        RetryWait.Unknown -> stringResource(R.string.reply_problem_limit_later)
-    }
     // Suggestions aren't a problem; Results shows them instead.
     is ReplyOutcome.Suggestions -> ""
+}
+
+/** Problems the owner fixes in Settings: the key, or the daily limit. */
+private fun ReplyOutcome.settingsCanFix(): Boolean = when (this) {
+    ReplyOutcome.NoKey, ReplyOutcome.KeyUnreadable, ReplyOutcome.KeyRejected, is ReplyOutcome.DailyLimitReached -> true
+    else -> false
 }
 
 @Composable
@@ -417,7 +468,7 @@ private fun SuggestionCard(
     }
 }
 
-/** PLACEHOLDER names for the gateway's provisional goals; the owner decides the final wording. */
+/** PLACEHOLDER names for the provisional goals; the owner decides the final wording. */
 @StringRes
 private fun ReplyGoal.labelRes(): Int = when (this) {
     ReplyGoal.KEEP_IT_GOING -> R.string.reply_goal_keep_it_going
@@ -429,7 +480,7 @@ private fun ReplyGoal.labelRes(): Int = when (this) {
     ReplyGoal.END_KINDLY -> R.string.reply_goal_end_kindly
 }
 
-/** PLACEHOLDER names for the gateway's provisional tones; the owner decides the final wording. */
+/** PLACEHOLDER names for the provisional tones; the owner decides the final wording. */
 @StringRes
 private fun ReplyTone.labelRes(): Int = when (this) {
     ReplyTone.PLAYFUL -> R.string.reply_tone_playful

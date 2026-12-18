@@ -4,7 +4,7 @@ package app.parlance.core.gateway
 interface ReplyRepository {
     /**
      * Asks for suggestions. Problems come back as [ReplyOutcome] values rather than exceptions
-     * (cancellation aside), and nothing about the conversation is ever logged.
+     * (cancellation aside), and nothing about the conversation is ever logged or stored.
      */
     suspend fun suggestReplies(request: PreparedReplyRequest): ReplyOutcome
 }

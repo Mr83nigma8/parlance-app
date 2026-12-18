@@ -16,25 +16,42 @@ class ReplyRequestBuilderTest {
         ReplyRequestBuilder.build(messages, ReplyGoal.KEEP_IT_GOING, ReplyTone.WARM)
 
     @Test
-    fun buildsTheBodyTheGatewayExpects() {
+    fun keepsTheMessagesGoalToneAndCount() {
         val request = ReplyRequestBuilder.build(
             listOf(them("Free on Friday?"), me("Maybe! Why?")),
             ReplyGoal.MAKE_PLANS,
             ReplyTone.PLAYFUL,
         )!!
 
-        assertEquals(
-            """{"conversation":{"messages":[{"from":"them","text":"Free on Friday?"},""" +
-                """{"from":"me","text":"Maybe! Why?"}]},"goal":"make_plans","tone":"playful","count":5}""",
-            request.body,
-        )
         assertEquals(listOf(them("Free on Friday?"), me("Maybe! Why?")), request.messages)
+        assertEquals(ReplyGoal.MAKE_PLANS, request.goal)
+        assertEquals(ReplyTone.PLAYFUL, request.tone)
         assertEquals(5, request.count)
         assertEquals(0, request.leftOutMessages)
+        assertEquals(emptyList<String>(), request.names)
     }
 
     @Test
-    fun trimsLikeTheGatewayAndDropsBlankMessages() {
+    fun quotesTheConversationAsTheGatewayDid() {
+        val request = build(listOf(them("Free on Friday?"), me("Maybe! Why?")))!!
+
+        assertEquals(
+            """[{"from":"them","text":"Free on Friday?"},{"from":"me","text":"Maybe! Why?"}]""",
+            encodeConversation(request.messages.map { MessageDto(it.speaker.wireName, it.text) }),
+        )
+    }
+
+    @Test
+    fun cleansTheNamesToHide() {
+        val names = listOf(" Jordan Lee ", "", "Sam", "Sam", "x".repeat(61)) + (1..12).map { "Name$it" }
+        val request = ReplyRequestBuilder.build(listOf(me("hi")), ReplyGoal.FLIRT, ReplyTone.CALM, names = names)!!
+
+        assertEquals(ReplyLimits.MAX_NAMES, request.names.size)
+        assertEquals(listOf("Jordan Lee", "Sam", "Name1"), request.names.take(3))
+    }
+
+    @Test
+    fun trimsLikeTheGatewayDidAndDropsBlankMessages() {
         val request = build(listOf(them("  hi \n"), me("﻿"), them(" \t ")))!!
 
         assertEquals(listOf(them("hi")), request.messages)
@@ -55,7 +72,7 @@ class ReplyRequestBuilderTest {
 
         assertTrue(request.messages.size > 1)
         assertTrue(request.messages.all { it.speaker == Speaker.THEM })
-        assertTrue(request.messages.all { it.text.length <= GatewayLimits.MAX_MESSAGE_LENGTH })
+        assertTrue(request.messages.all { it.text.length <= ReplyLimits.MAX_MESSAGE_LENGTH })
         assertEquals(words, request.messages.joinToString(" ") { it.text })
     }
 
@@ -73,7 +90,7 @@ class ReplyRequestBuilderTest {
     fun keepsTheLatest40Messages() {
         val request = build((1..45).map { them("message $it") })!!
 
-        assertEquals(GatewayLimits.MAX_MESSAGES, request.messages.size)
+        assertEquals(ReplyLimits.MAX_MESSAGES, request.messages.size)
         assertEquals("message 6", request.messages.first().text)
         assertEquals("message 45", request.messages.last().text)
         assertEquals(5, request.leftOutMessages)
@@ -82,26 +99,27 @@ class ReplyRequestBuilderTest {
     @Test
     fun aPartlySentMessageCountsAsLeftOut() {
         // 45 parts of 1,000 characters, with no spaces to break at.
-        val request = build(listOf(me("x".repeat(45 * GatewayLimits.MAX_MESSAGE_LENGTH))))!!
+        val request = build(listOf(me("x".repeat(45 * ReplyLimits.MAX_MESSAGE_LENGTH))))!!
 
-        assertEquals(GatewayLimits.MAX_MESSAGES, request.messages.size)
-        assertTrue(request.messages.all { it.text.length == GatewayLimits.MAX_MESSAGE_LENGTH })
+        assertEquals(ReplyLimits.MAX_MESSAGES, request.messages.size)
+        assertTrue(request.messages.all { it.text.length == ReplyLimits.MAX_MESSAGE_LENGTH })
         assertEquals(1, request.leftOutMessages)
     }
 
     @Test
-    fun staysWithinTheGatewaysSizeLimit() {
+    fun staysWithinTheSizeLimit() {
         // 40 messages of 1,000 characters that take 3 bytes each in UTF-8: about 120 KB in all.
-        val request = build((1..40).map { them("字".repeat(GatewayLimits.MAX_MESSAGE_LENGTH)) })!!
+        val request = build((1..40).map { them("字".repeat(ReplyLimits.MAX_MESSAGE_LENGTH)) })!!
 
-        assertTrue(request.body.encodeToByteArray().size <= GatewayLimits.MAX_BODY_BYTES)
+        val quoted = encodeConversation(request.messages.map { MessageDto(it.speaker.wireName, it.text) })
+        assertTrue(quoted.encodeToByteArray().size <= ReplyLimits.MAX_CONVERSATION_BYTES)
         // Each message takes 3,025 bytes as JSON, so 21 of them fit and the 19 oldest are left out.
         assertEquals(21, request.messages.size)
         assertEquals(19, request.leftOutMessages)
     }
 
     @Test(expected = IllegalArgumentException::class)
-    fun refusesACountTheGatewayWouldReject() {
+    fun refusesACountOutsideTheLimit() {
         ReplyRequestBuilder.build(listOf(me("hi")), ReplyGoal.FLIRT, ReplyTone.CALM, count = 6)
     }
 
@@ -110,6 +128,8 @@ class ReplyRequestBuilderTest {
         val request = build(listOf(me("my secret plan")))!!
 
         assertFalse("secret" in request.toString())
+        val named = ReplyRequestBuilder.build(listOf(me("hi")), ReplyGoal.FLIRT, ReplyTone.CALM, names = listOf("Jordan"))!!
+        assertFalse("Jordan" in named.toString())
         assertFalse("secret" in request.messages.single().toString())
         assertFalse("secret" in ReplySuggestion("my secret plan", "a secret reason").toString())
     }

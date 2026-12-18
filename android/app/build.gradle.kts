@@ -4,14 +4,6 @@ plugins {
     id("parlance.hilt")
 }
 
-// The AI gateway's address for this build, from the Gradle property parlanceGatewayUrl
-// (for example -PparlanceGatewayUrl=https://…). Empty, the default, means this build isn't
-// connected to AI, and the reply screen says so.
-val gatewayUrl: String = providers.gradleProperty("parlanceGatewayUrl").getOrElse("").trim()
-require(gatewayUrl.isEmpty() || Regex("https://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[A-Za-z0-9._~/-]*)?").matches(gatewayUrl)) {
-    "parlanceGatewayUrl must be an https:// address without spaces, quotes or a query."
-}
-
 android {
     namespace = "app.parlance"
 
@@ -20,7 +12,6 @@ android {
         applicationId = "app.parlance"
         versionCode = 1
         versionName = "0.1.0"
-        buildConfigField("String", "GATEWAY_URL", "\"$gatewayUrl\"")
         ndk {
             // The Galaxy Z Fold8 is arm64, so the APK leaves out native code for other CPUs
             // (SQLCipher and Compose graphics libraries: the test APK went from 44 MB to 39 MB).
@@ -68,6 +59,7 @@ dependencies {
     // X Vault: Hilt picks up its module. No screen uses it yet.
     implementation(project(":core:vault"))
     implementation(project(":feature:reply"))
+    implementation(project(":feature:settings"))
     implementation(project(":feature:welcome"))
 
     implementation(libs.androidx.core.ktx)

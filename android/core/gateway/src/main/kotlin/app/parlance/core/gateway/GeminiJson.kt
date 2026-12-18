@@ -1,0 +1,97 @@
+package app.parlance.core.gateway
+
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+
+/**
+ * JSON for talking to Gemini. Unknown fields in its answers are ignored, because Google adds
+ * fields over time, and empty optional fields are left out of requests.
+ */
+internal val GeminiJson: Json = Json {
+    ignoreUnknownKeys = true
+    explicitNulls = false
+}
+
+/**
+ * JSON for the suggestions Gemini writes. Strict: anything outside the response schema, such as an
+ * extra field or text around the JSON, makes the whole answer unusable.
+ */
+internal val SuggestionsJson: Json = Json { ignoreUnknownKeys = false }
+
+/** One message as it's quoted to Gemini, the way the gateway quoted it. */
+@Serializable
+internal class MessageDto(val from: String, val text: String)
+
+// The body of models.generateContent (https://ai.google.dev/api/generate-content).
+
+@Serializable
+internal class GenerateContentRequestDto(
+    val contents: List<ContentDto>,
+    val generationConfig: GenerationConfigDto,
+    /**
+     * False on every request: Google must not keep it in the project's AI Studio logs, which new
+     * paid-tier projects do by default since October 2026. No default value, so it's always sent.
+     */
+    val store: Boolean,
+    val systemInstruction: ContentDto? = null,
+)
+
+@Serializable
+internal class ContentDto(val parts: List<TextPartDto>, val role: String? = null)
+
+@Serializable
+internal class TextPartDto(val text: String)
+
+@Serializable
+internal class GenerationConfigDto(
+    val maxOutputTokens: Int,
+    val thinkingConfig: ThinkingConfigDto,
+    val responseFormat: ResponseFormatDto,
+)
+
+@Serializable
+internal class ThinkingConfigDto(val thinkingLevel: String)
+
+/** Structured output: the answer is JSON that matches [TextFormatDto.schema] (a JSON Schema). */
+@Serializable
+internal class ResponseFormatDto(val text: TextFormatDto)
+
+@Serializable
+internal class TextFormatDto(val mimeType: String, val schema: JsonObject)
+
+// Gemini's answer. Only what Parlance reads is declared.
+
+@Serializable
+internal class GenerateContentResponseDto(
+    val candidates: List<CandidateDto> = emptyList(),
+    val promptFeedback: PromptFeedbackDto? = null,
+)
+
+@Serializable
+internal class CandidateDto(val content: CandidateContentDto? = null, val finishReason: String? = null)
+
+@Serializable
+internal class CandidateContentDto(val parts: List<ResponsePartDto> = emptyList())
+
+/** A part of the answer. Parts marked [thought] are the model's reasoning, not its answer. */
+@Serializable
+internal class ResponsePartDto(val text: String? = null, val thought: Boolean = false)
+
+@Serializable
+internal class PromptFeedbackDto(val blockReason: String? = null)
+
+/** An error answer (google.rpc.Status). Its message is never read: only codes decide what happens. */
+@Serializable
+internal class ErrorResponseDto(val error: ErrorStatusDto? = null)
+
+@Serializable
+internal class ErrorStatusDto(val status: String? = null, val details: List<JsonObject> = emptyList())
+
+// What the model writes, as the response schema asks.
+
+@Serializable
+internal class ModelSuggestionsDto(val suggestions: List<ModelSuggestionDto>)
+
+@Serializable
+internal class ModelSuggestionDto(val text: String, val why: String? = null)

@@ -1,10 +1,12 @@
 package app.parlance.core.vault
 
 import android.content.Context
+import app.parlance.core.security.AesGcmKeyWrapper
+import app.parlance.core.security.AndroidKeystoreKey
 import app.parlance.core.vault.db.VaultDatabase
 import app.parlance.core.vault.db.buildVaultDatabase
-import app.parlance.core.vault.key.AesGcmKeyWrapper
-import app.parlance.core.vault.key.AndroidKeystoreKey
+import app.parlance.core.vault.key.DATABASE_KEY_PURPOSE
+import app.parlance.core.vault.key.DATABASE_KEY_WRAPPER_ALIAS
 import app.parlance.core.vault.key.DatabaseKeyProvider
 import app.parlance.core.vault.key.SqlCipherKeys
 import app.parlance.core.vault.key.WrappedKeyFile
@@ -31,10 +33,11 @@ internal const val KEY_FILE_NAME = "parlance-vault-key.bin"
  */
 internal fun encryptedConnectionVault(context: Context): ConnectionVault {
     val appContext = context.applicationContext
-    val keystoreKey = AndroidKeystoreKey(appContext)
+    val keystoreKey = AndroidKeystoreKey(appContext, DATABASE_KEY_WRAPPER_ALIAS)
     val keys = WrappedKeyFile(
         file = File(appContext.noBackupFilesDir, KEY_FILE_NAME),
         wrapper = AesGcmKeyWrapper(
+            purpose = DATABASE_KEY_PURPOSE,
             keyForWrapping = keystoreKey::existingOrNew,
             keyForUnwrapping = keystoreKey::existing,
         ),

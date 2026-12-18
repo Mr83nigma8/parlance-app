@@ -12,6 +12,8 @@ android {
 
 dependencies {
     api(project(":core:model"))
+    // The Keystore key wrapping, shared with the Gemini key in Settings.
+    implementation(project(":core:security"))
 
     implementation(libs.androidx.room3.runtime)
     add("ksp", libs.androidx.room3.compiler)
