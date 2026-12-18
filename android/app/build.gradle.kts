@@ -10,7 +10,10 @@ android {
     defaultConfig {
         // One app with every feature (issue #39). Test builds add .debug (see buildTypes).
         applicationId = "app.parlance"
-        versionCode = 1
+        // Every CI build must install over the last one, so versionCode is the Android
+        // workflow's GitHub Actions run number, which only goes up (issue #41). Renaming
+        // android.yml would start the count again at 1. Builds outside CI use 1.
+        versionCode = providers.environmentVariable("GITHUB_RUN_NUMBER").map { it.toInt() }.getOrElse(1)
         versionName = "0.1.0"
         ndk {
             // The Galaxy Z Fold8 is arm64, so the APK leaves out native code for other CPUs
@@ -21,9 +24,10 @@ android {
     }
 
     signingConfigs {
-        // Test builds only (package names ending in .debug). The key is checked
-        // in on purpose so every new test build installs over the last one. It
-        // can't publish to Google Play: release builds use the Play upload key.
+        // The checked-in test key signs both build types, the owner's app included
+        // (owner decision, 2026-12-18; issue #41), so every new build installs over
+        // the last one with no secrets to manage. Anyone who can read this repository
+        // could sign an update too; the owner accepted that.
         getByName("debug") {
             storeFile = file("test-signing.p12")
             storeType = "pkcs12"
@@ -34,16 +38,24 @@ android {
     }
 
     buildTypes {
+        // Only for tests in CI. Its own package, so it never replaces the owner's app.
         debug {
             applicationIdSuffix = ".debug"
         }
+        // The owner's app: Parlance.apk on the parlance-latest release (issue #41).
         release {
-            isMinifyEnabled = true
-            isShrinkResources = true
+            // Not debuggable, so run-as and debuggers can't reach the app's files or keys.
+            // CI checks the APK for this.
+            isDebuggable = false
+            // R8 stays off for now: a missing keep rule would only show up as a crash on
+            // the phone. The rule files are ready for when it's turned on.
+            isMinifyEnabled = false
+            isShrinkResources = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
             )
+            signingConfig = signingConfigs.getByName("debug")
         }
     }
 

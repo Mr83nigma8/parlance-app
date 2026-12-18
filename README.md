@@ -27,7 +27,7 @@ The requirement-by-requirement checklist is in [docs/REQUIREMENTS.md](docs/REQUI
 - **Private data stays on the phone.** Connections, writing-style profiles and notes are stored encrypted, with keys held in the Android Keystore. Other people's messages are analyzed in the moment and never stored word for word.
 - **AI** is Gemini on the paid tier, called straight from the app with the owner's own key (stored encrypted on the phone) and paid for by the monthly Google Cloud credit in his Google AI Pro plan. Names are masked before anything is sent, a daily cap limits spending, and no message text is logged.
 - **No server for now.** A Cloud Run gateway in TypeScript exists in `backend/` but isn't deployed; it's kept for later server features such as X Shield's check-in timers.
-- **Installs** come from the fixed download link (the `test-latest` release), signed with the same key every time so each build installs over the last.
+- **Installs** come from the fixed download link (the `parlance-latest` release): a release build that isn't debuggable, signed with the same checked-in key every time so each build installs over the last.
 
 ## Planned layout
 
@@ -40,10 +40,10 @@ docs/       Decisions, requirements checklist, privacy and security notes
 
 ## Builds
 
-GitHub Actions builds every push in the cloud, so nothing has to compile on a Chromebook. Every push runs a secret scan, and changes to the Android app also build, test and lint it. Parlance is one app with every feature (issue #39). The newest test build of `main` is always at the [test-latest release](https://github.com/Mr83nigma8/parlance-app/releases/tag/test-latest), as one APK, `Parlance-test.apk`, that you can install directly.
+GitHub Actions builds every push in the cloud, so nothing has to compile on a Chromebook. Every push runs a secret scan, and changes to the Android app also build, test and lint it. Parlance is one app with every feature (issue #39). Each Android build also makes the release APK and checks that it isn't debuggable, has the right package and name, and is signed with the checked-in key (issue #41). The newest build of `main` is always at the [parlance-latest release](https://github.com/Mr83nigma8/parlance-app/releases/tag/parlance-latest), as one APK, `Parlance.apk`, that you can install directly. Debug builds are only for tests in CI.
 
 ## Secrets
 
-Nothing secret is ever committed. GitHub Actions signs in to Google Cloud through Workload Identity Federation, so no service-account keys exist. Server API keys live in Google Secret Manager. The only key file in the repository is the test signing key, so every test build installs over the last.
+Nothing secret is ever committed. GitHub Actions signs in to Google Cloud through Workload Identity Federation, so no service-account keys exist. Server API keys live in Google Secret Manager. The only key file in the repository is the checked-in test signing key. By the owner's choice it signs every build, the owner's app included, so each build installs over the last; anyone who can read the repository could sign an update too (docs/DECISIONS.md, 2026-12-18).
 
 Google Cloud setup: see [infra/README.md](infra/README.md).
