@@ -1,5 +1,7 @@
-// Client for Parlance's AI gateway (backend/): builds requests within the gateway's limits
-// and calls it over HTTPS. Pure Kotlin, so its tests run on the plain JVM.
+// Parlance's AI client: asks Google's Gemini API for reply suggestions, straight from the phone with
+// the owner's own key (docs/DECISIONS.md, 2026-12-17). Names and contact details are masked, the
+// chat is quoted as data, answers are checked, and a daily cap counts requests. Pure Kotlin, so its
+// tests run on the plain JVM.
 plugins {
     id("parlance.jvm.library")
     alias(libs.plugins.kotlin.serialization)
@@ -11,14 +13,4 @@ dependencies {
     implementation(libs.kotlinx.coroutines.core)
 
     testImplementation(libs.okhttp.mockwebserver)
-}
-
-tasks.named<Test>("test") {
-    // GatewayContractTest compares this module with the gateway's own source,
-    // so a change there re-runs the tests.
-    inputs.files(
-        rootProject.file("../backend/src/routes/schemas.ts"),
-        rootProject.file("../backend/src/app.ts"),
-        rootProject.file("../backend/src/auth/verifier.ts"),
-    ).withPropertyName("gatewaySource").withPathSensitivity(PathSensitivity.RELATIVE)
 }

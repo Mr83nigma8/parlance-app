@@ -20,16 +20,20 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import app.parlance.core.common.ReplyHandoff
 import app.parlance.core.designsystem.theme.ParlanceTheme
-import app.parlance.core.gateway.FirebaseNotConfigured
-import app.parlance.core.gateway.GatewayConfig
+import app.parlance.core.gateway.CapRecord
+import app.parlance.core.gateway.CapStorage
+import app.parlance.core.gateway.DailyRequestCap
+import app.parlance.core.gateway.GeminiKeySource
 import app.parlance.core.gateway.ReplyGoal
 import app.parlance.core.gateway.ReplyOutcome
 import app.parlance.core.gateway.ReplyRepository
 import app.parlance.core.gateway.ReplySuggestion
 import app.parlance.core.gateway.ReplyTone
 import app.parlance.core.gateway.Speaker
-import app.parlance.core.gateway.httpReplyRepository
+import app.parlance.core.gateway.StoredKey
+import app.parlance.core.gateway.geminiService
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
@@ -56,12 +60,14 @@ class ReplyScreenTest {
     private val inbox = SharedConversationInbox()
     private lateinit var context: Context
 
+    private var settingsOpened = 0
+
     private fun showScreen(replies: ReplyRepository = repository): ReplyViewModel {
         val viewModel = ReplyViewModel(replies, handoff, inbox)
         composeRule.setContent {
             context = LocalContext.current
             ParlanceTheme {
-                ReplyScreen(onBack = {}, viewModel = viewModel)
+                ReplyScreen(onBack = {}, onOpenSettings = { settingsOpened++ }, viewModel = viewModel)
             }
         }
         return viewModel
@@ -110,43 +116,57 @@ class ReplyScreenTest {
     }
 
     @Test
-    fun withoutAGatewayAddressItSaysAiIsNotConnected() {
-        // The app's real wiring for this test build: no gateway address and no Firebase yet.
-        showScreen(httpReplyRepository(GatewayConfig(""), FirebaseNotConfigured, FirebaseNotConfigured))
+    fun withoutAKeyItSaysToAddOneInSettingsAndSendsNothing() {
+        // The app's real Gemini client, with no key saved yet. Nothing can leave the phone.
+        val noKey = object : GeminiKeySource {
+            override suspend fun storedKey(): StoredKey = StoredKey.Missing
+        }
+        val counts = object : CapStorage {
+            var record: CapRecord? = null
+
+            override fun read(): CapRecord? = record
+
+            override fun write(record: CapRecord) {
+                this.record = record
+            }
+        }
+        showScreen(geminiService(noKey, DailyRequestCap(counts)))
 
         typeConversation("Them: Free on Friday?")
         getReplyIdeas()
 
         composeRule.onNodeWithTag(ReplyScreenTags.PROBLEM).performScrollTo()
-            .assertTextEquals("AI isn't connected in this test build yet.")
+            .assertTextEquals("Add your Gemini API key in Settings to get reply ideas.")
         composeRule.onNodeWithTag(ReplyScreenTags.suggestion(0)).assertDoesNotExist()
+        assertNull("Nothing was counted, because nothing was sent", counts.record)
+        composeRule.onNodeWithTag(ReplyScreenTags.OPEN_SETTINGS).performScrollTo().performClick()
+        assertEquals(1, settingsOpened)
     }
 
     @Test
-    fun aNotConnectedAnswerShowsNoSuggestions() {
-        repository.outcome = ReplyOutcome.NotConnected
+    fun theGearOpensSettings() {
         showScreen()
-
-        typeConversation("Them: Free on Friday?")
-        getReplyIdeas()
-
-        composeRule.onNodeWithText("AI isn't connected in this test build yet.").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithTag(ReplyScreenTags.suggestion(0)).assertDoesNotExist()
-        composeRule.onNodeWithTag(ReplyScreenTags.copy(0)).assertDoesNotExist()
+        composeRule.onNodeWithTag(ReplyScreenTags.SETTINGS).performClick()
+        assertEquals(1, settingsOpened)
     }
 
     @Test
     fun explainsProblemsInPlainWords() {
         showScreen()
         typeConversation("Them: Free on Friday?")
-        val limit = "You've reached today's limit for reply ideas."
         val cases = listOf(
-            ReplyOutcome.NoConnection to "Couldn't reach Parlance. Check your internet connection and try again.",
-            ReplyOutcome.SignedOut to "You're signed out. Sign in again to get reply ideas.",
-            ReplyOutcome.LimitReached(5_400) to "$limit Try again in about 2 hours.",
-            ReplyOutcome.LimitReached(90) to "$limit Try again in 2 minutes.",
-            ReplyOutcome.LimitReached(null) to "$limit Try again later.",
-            ReplyOutcome.Rejected to "This conversation couldn't be sent. Try a shorter one.",
+            ReplyOutcome.NoKey to "Add your Gemini API key in Settings to get reply ideas.",
+            ReplyOutcome.KeyUnreadable to "Parlance can't read your saved Gemini key. Open Settings and paste your key again.",
+            ReplyOutcome.KeyRejected to "Gemini didn't accept your API key. Open Settings to test it, or paste it again.",
+            ReplyOutcome.DailyLimitReached(1) to
+                "You've used today's limit of 1 request. The count starts again at midnight, or you can raise the limit in Settings.",
+            ReplyOutcome.DailyLimitReached(50) to
+                "You've used today's limit of 50 requests. The count starts again at midnight, or you can raise the limit in Settings.",
+            ReplyOutcome.QuotaExhausted to
+                "Gemini says your key is out of quota or credit, or billing isn't set up for it. Check aistudio.google.com/billing, or try again later.",
+            ReplyOutcome.NoConnection to "Couldn't reach Gemini. Check your internet connection and try again.",
+            ReplyOutcome.NeedsUpdate to "Gemini refused Parlance's request, so Parlance needs an update. Tell Claude what happened.",
+            ReplyOutcome.Blocked to "Gemini's safety filters wouldn't suggest replies for this conversation.",
             ReplyOutcome.Unavailable to "Reply ideas aren't available right now. Try again in a moment.",
         )
 
@@ -154,7 +174,28 @@ class ReplyScreenTest {
             repository.outcome = outcome
             getReplyIdeas()
             composeRule.onNodeWithTag(ReplyScreenTags.PROBLEM).performScrollTo().assertTextEquals(message)
+            val fixedInSettings = outcome == ReplyOutcome.NoKey || outcome == ReplyOutcome.KeyUnreadable ||
+                outcome == ReplyOutcome.KeyRejected || outcome is ReplyOutcome.DailyLimitReached
+            if (fixedInSettings) {
+                composeRule.onNodeWithTag(ReplyScreenTags.OPEN_SETTINGS).assertExists()
+            } else {
+                composeRule.onNodeWithTag(ReplyScreenTags.OPEN_SETTINGS).assertDoesNotExist()
+            }
         }
+    }
+
+    @Test
+    fun namesToHideGoWithTheRequest() {
+        val viewModel = showScreen()
+        typeConversation("Them: Hi, it's Jordan!")
+        composeRule.onNodeWithTag(ReplyScreenTags.NAMES).performScrollTo().performTextInput("Jordan Lee, Sam")
+        getReplyIdeas()
+
+        assertEquals(listOf("Jordan Lee", "Sam"), repository.requests.single().names)
+        assertFalse("Jordan" in viewModel.state.toString())
+
+        composeRule.onNodeWithTag(ReplyScreenTags.CLEAR).performClick()
+        assertEquals("", viewModel.state.namesText)
     }
 
     @Test

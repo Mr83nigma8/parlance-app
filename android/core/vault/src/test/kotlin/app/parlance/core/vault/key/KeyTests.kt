@@ -1,9 +1,10 @@
 package app.parlance.core.vault.key
 
+import app.parlance.core.security.AesGcmKeyWrapper
+import app.parlance.core.security.KeyWrapper
 import app.parlance.core.vault.VaultKeyUnavailableException
 import java.io.File
 import java.security.GeneralSecurityException
-import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import org.junit.Assert.assertArrayEquals
@@ -21,72 +22,12 @@ import org.junit.rules.TemporaryFolder
 private fun fakeKeystoreKey(): SecretKey = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
 
 private fun wrapperFor(key: SecretKey): AesGcmKeyWrapper =
-    AesGcmKeyWrapper(keyForWrapping = { key }, keyForUnwrapping = { key })
+    AesGcmKeyWrapper(DATABASE_KEY_PURPOSE, keyForWrapping = { key }, keyForUnwrapping = { key })
 
 private fun ByteArray.contains(part: ByteArray): Boolean =
     (0..size - part.size).any { start -> part.indices.all { this[start + it] == part[it] } }
 
 private fun failureOf(block: () -> Unit): Throwable? = runCatching(block).exceptionOrNull()
-
-class AesGcmKeyWrapperTest {
-    private val key = fakeKeystoreKey()
-    private val wrapper = wrapperFor(key)
-    private val databaseKey = ByteArray(SqlCipherKeys.KEY_BYTES) { (it * 7 + 3).toByte() }
-
-    @Test
-    fun unwrapsWhatItWrapped() {
-        assertArrayEquals(databaseKey, wrapper.unwrap(wrapper.wrap(databaseKey)))
-    }
-
-    @Test
-    fun theWrappedFormHidesTheKeyAndIsNeverTheSameTwice() {
-        val first = wrapper.wrap(databaseKey)
-        val second = wrapper.wrap(databaseKey)
-        assertFalse(first.contentEquals(second))
-        assertFalse(first.contains(databaseKey))
-        // Length of the IV, a 12-byte IV, the 32-byte key and a 16-byte tag.
-        assertEquals(1 + 12 + 32 + 16, first.size)
-    }
-
-    @Test
-    fun anyChangedByteIsDetected() {
-        val wrapped = wrapper.wrap(databaseKey)
-        for (index in wrapped.indices) {
-            val damaged = wrapped.copyOf()
-            damaged[index] = (damaged[index].toInt() xor 0x01).toByte()
-            assertTrue("byte $index", failureOf { wrapper.unwrap(damaged) } is GeneralSecurityException)
-        }
-    }
-
-    @Test
-    fun anotherKeyCantUnwrap() {
-        val other = wrapperFor(fakeKeystoreKey())
-        assertTrue(failureOf { other.unwrap(wrapper.wrap(databaseKey)) } is GeneralSecurityException)
-    }
-
-    @Test
-    fun aKeyWrappedForAnotherPurposeIsRefused() {
-        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-        cipher.init(Cipher.ENCRYPT_MODE, key)
-        cipher.updateAAD("another purpose".toByteArray(Charsets.US_ASCII))
-        val iv = cipher.iv
-        val foreign = byteArrayOf(iv.size.toByte()) + iv + cipher.doFinal(databaseKey)
-        assertTrue(failureOf { wrapper.unwrap(foreign) } is GeneralSecurityException)
-    }
-
-    @Test
-    fun aMissingKeystoreKeyLocksTheVault() {
-        val wrapped = wrapper.wrap(databaseKey)
-        val keyGone = AesGcmKeyWrapper(keyForWrapping = { key }, keyForUnwrapping = { null })
-        assertTrue(failureOf { keyGone.unwrap(wrapped) } is VaultKeyUnavailableException)
-    }
-
-    @Test
-    fun malformedInputIsRefused() {
-        listOf(ByteArray(0), byteArrayOf(12), byteArrayOf(12) + ByteArray(20), byteArrayOf(40) + ByteArray(60))
-            .forEach { input -> assertTrue(failureOf { wrapper.unwrap(input) } is GeneralSecurityException) }
-    }
-}
 
 class WrappedKeyFileTest {
     @get:Rule
@@ -129,6 +70,22 @@ class WrappedKeyFileTest {
         val replacementKey = wrapperFor(fakeKeystoreKey())
         assertTrue(failureOf { provider(replacementKey).databaseKey(databaseExists = true) } is VaultKeyUnavailableException)
         assertArrayEquals(before, keyFile.readBytes())
+    }
+
+    @Test
+    fun aMissingKeystoreKeyLeavesTheVaultLockedAndTheFileUntouched() {
+        provider().databaseKey(databaseExists = false)
+        val before = keyFile.readBytes()
+        val keyGone = AesGcmKeyWrapper(DATABASE_KEY_PURPOSE, keyForWrapping = { keystoreKey }, keyForUnwrapping = { null })
+        assertTrue(failureOf { provider(keyGone).databaseKey(databaseExists = true) } is VaultKeyUnavailableException)
+        assertArrayEquals(before, keyFile.readBytes())
+    }
+
+    @Test
+    fun theWrappingPurposeAndKeystoreAliasNeverChange() {
+        // Keys wrapped before the move to :core:security must still open.
+        assertEquals("parlance.vault.database-key.v1", DATABASE_KEY_PURPOSE)
+        assertEquals("parlance.vault.database-key-wrapper", DATABASE_KEY_WRAPPER_ALIAS)
     }
 
     @Test

@@ -1,4 +1,4 @@
-package app.parlance.core.vault.key
+package app.parlance.core.security
 
 import android.content.Context
 import android.content.pm.PackageManager
@@ -10,15 +10,15 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 
 /**
- * The key that wraps the vault's database key: AES-256-GCM, made inside the Android Keystore and
- * never exportable, so even Parlance can't read it out. StrongBox (a separate security chip) holds
- * it when the phone has one; otherwise the phone's trusted execution environment does. It isn't
- * tied to the screen lock yet (docs/DECISIONS.md).
+ * An AES-256-GCM key made inside the Android Keystore and never exportable, so even Parlance can't
+ * read it out. StrongBox (a separate security chip) holds it when the phone has one; otherwise the
+ * phone's trusted execution environment does. It isn't tied to the screen lock yet
+ * (docs/DECISIONS.md). Each use has its own [alias], so each secret has its own key.
  *
  * Awaiting physical-device verification: the Keystore can't run on the JVM, so tests use an
  * ordinary in-memory key in its place.
  */
-internal class AndroidKeystoreKey(private val context: Context, private val alias: String = ALIAS) {
+class AndroidKeystoreKey(private val context: Context, private val alias: String) {
 
     /** The key, or null if it doesn't exist (for example after the app's data was cleared). */
     fun existing(): SecretKey? = keyStore().getKey(alias, null) as? SecretKey
@@ -26,6 +26,13 @@ internal class AndroidKeystoreKey(private val context: Context, private val alia
     /** The key, made now if it doesn't exist yet. */
     @Synchronized
     fun existingOrNew(): SecretKey = existing() ?: create()
+
+    /** Deletes the key, so nothing it wrapped can ever be unwrapped again. Does nothing if it's gone. */
+    @Synchronized
+    fun delete() {
+        val keyStore = keyStore()
+        if (keyStore.containsAlias(alias)) keyStore.deleteEntry(alias)
+    }
 
     private fun keyStore(): KeyStore = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
 
@@ -56,7 +63,6 @@ internal class AndroidKeystoreKey(private val context: Context, private val alia
 
     private companion object {
         const val ANDROID_KEYSTORE = "AndroidKeyStore"
-        const val ALIAS = "parlance.vault.database-key-wrapper"
         const val KEY_BITS = 256
     }
 }

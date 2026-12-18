@@ -14,21 +14,21 @@ enum class Speaker(internal val wireName: String) {
 /**
  * What the person wants their reply to do.
  *
- * PLACEHOLDER list: it mirrors the AI gateway's provisional goals in backend/src/routes/schemas.ts
- * (GatewayContractTest checks that they match). The final goals and their names are the owner's call.
+ * PLACEHOLDER list and wording, from the AI gateway's provisional goals (backend/src/routes/schemas.ts
+ * and backend/src/privacy/prompt.ts). The final goals and their names are the owner's call.
  */
-enum class ReplyGoal(internal val wireName: String) {
-    KEEP_IT_GOING("keep_it_going"),
-    ASK_THEM_OUT("ask_them_out"),
-    MAKE_PLANS("make_plans"),
-    FLIRT("flirt"),
-    CLARIFY("clarify"),
-    SMOOTH_THINGS_OVER("smooth_things_over"),
-    END_KINDLY("end_kindly"),
+enum class ReplyGoal(internal val promptText: String) {
+    KEEP_IT_GOING("keep the conversation going naturally"),
+    ASK_THEM_OUT("ask them out on a date, clearly and without pressure"),
+    MAKE_PLANS("settle the details of plans they have already agreed to"),
+    FLIRT("add some light, respectful flirting"),
+    CLARIFY("clear up a possible misunderstanding"),
+    SMOOTH_THINGS_OVER("calm tension and repair the mood"),
+    END_KINDLY("end the conversation kindly and honestly"),
 }
 
-/** How the reply should sound. PLACEHOLDER list, mirroring the gateway's provisional tones (see [ReplyGoal]). */
-enum class ReplyTone(internal val wireName: String) {
+/** How the reply should sound. PLACEHOLDER list, from the gateway's provisional tones (see [ReplyGoal]). */
+enum class ReplyTone(internal val promptText: String) {
     PLAYFUL("playful"),
     WARM("warm"),
     CONFIDENT("confident"),
@@ -48,24 +48,61 @@ data class ReplySuggestion(val text: String, val why: String?) {
 
 /** What came back from asking for reply suggestions. */
 sealed interface ReplyOutcome {
-    /** Between one and [GatewayLimits.MAX_SUGGESTIONS] suggestions from the gateway. */
+    /** Between one and [ReplyLimits.MAX_SUGGESTIONS] usable suggestions from Gemini. */
     data class Suggestions(val suggestions: List<ReplySuggestion>) : ReplyOutcome
 
-    /** This build has no gateway address, or Firebase sign-in and App Check aren't set up yet. */
-    data object NotConnected : ReplyOutcome
+    /** No Gemini API key is saved in Settings yet. Nothing was sent. */
+    data object NoKey : ReplyOutcome
 
-    /** Nobody is signed in, or the gateway didn't accept the sign-in. */
-    data object SignedOut : ReplyOutcome
+    /** A key is saved but can't be read, for example after the phone's secure storage was reset. Nothing was sent. */
+    data object KeyUnreadable : ReplyOutcome
 
-    /** The phone couldn't reach the gateway. */
+    /** Gemini refused the key: it's mistyped, deleted, restricted, or Google blocked it. */
+    data object KeyRejected : ReplyOutcome
+
+    /** The phone's own daily limit of [limit] requests is used up. Nothing was sent. */
+    data class DailyLimitReached(val limit: Int) : ReplyOutcome
+
+    /** Gemini says the key is out of quota or credit, or billing isn't set up, even after retrying. */
+    data object QuotaExhausted : ReplyOutcome
+
+    /** The phone couldn't reach Gemini. */
     data object NoConnection : ReplyOutcome
 
-    /** Today's limit is used up. [retryAfterSeconds] says when it resets, if the gateway said. */
-    data class LimitReached(val retryAfterSeconds: Long?) : ReplyOutcome
+    /** Gemini refused Parlance's request itself, or the model is gone: Parlance needs an update. */
+    data object NeedsUpdate : ReplyOutcome
 
-    /** The gateway refused the request as malformed or too large. */
-    data object Rejected : ReplyOutcome
+    /** Gemini's safety filters declined this conversation. */
+    data object Blocked : ReplyOutcome
 
-    /** The gateway or its model failed, or its answer couldn't be read. */
+    /** Gemini failed, or its answer couldn't be read or held no usable suggestion. */
     data object Unavailable : ReplyOutcome
+}
+
+/** What came back from testing the saved key with one tiny request. */
+sealed interface KeyTestResult {
+    /** Gemini answered: the key works. */
+    data object Works : KeyTestResult
+
+    data object NoKey : KeyTestResult
+
+    data object KeyUnreadable : KeyTestResult
+
+    data object KeyRejected : KeyTestResult
+
+    data class DailyLimitReached(val limit: Int) : KeyTestResult
+
+    data object QuotaExhausted : KeyTestResult
+
+    data object NoConnection : KeyTestResult
+
+    data object NeedsUpdate : KeyTestResult
+
+    data object Unavailable : KeyTestResult
+}
+
+/** Checks the saved key with one tiny request to Gemini. */
+interface GeminiKeyTester {
+    /** Problems come back as [KeyTestResult] values rather than exceptions (cancellation aside). */
+    suspend fun testKey(): KeyTestResult
 }

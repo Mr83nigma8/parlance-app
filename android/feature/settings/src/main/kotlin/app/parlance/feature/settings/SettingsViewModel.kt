@@ -1,0 +1,198 @@
+package app.parlance.feature.settings
+
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import app.parlance.core.gateway.CapStatus
+import app.parlance.core.gateway.DailyRequestCap
+import app.parlance.core.gateway.GeminiApiKey
+import app.parlance.core.gateway.GeminiKeyTester
+import app.parlance.core.gateway.KeyTestResult
+import app.parlance.core.gateway.StoredKey
+import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
+import kotlinx.coroutines.launch
+
+/** What's known about the saved key. Only its last four characters are ever kept here. */
+sealed interface KeyStatus {
+    data object Loading : KeyStatus
+
+    data object Missing : KeyStatus
+
+    data object Unreadable : KeyStatus
+
+    data class Saved(val lastFour: String) : KeyStatus {
+        override fun toString(): String = "Saved"
+    }
+}
+
+/** What the Settings screen shows. [toString] never shows the key or what's typed. */
+data class SettingsUiState(
+    val key: KeyStatus,
+    val showKeyInput: Boolean,
+    val keyInput: String,
+    val keyInputInvalid: Boolean,
+    val saveFailed: Boolean,
+    val testing: Boolean,
+    val testResult: KeyTestResult?,
+    val confirmingRemove: Boolean,
+    val usage: CapStatus,
+    val limitInput: String,
+    val limitInvalid: Boolean,
+    val limitSaved: Boolean,
+) {
+    val canSaveKey: Boolean get() = keyInput.isNotBlank()
+
+    override fun toString(): String =
+        "SettingsUiState(key=$key, keyInput=${keyInput.length} characters, testing=$testing, result=$testResult, usage=$usage)"
+}
+
+/**
+ * Settings' state. The typed key lives only in memory, never in saved state, and is forgotten once
+ * it's saved or the screen closes. Only the key's last four characters are read back for display.
+ */
+@HiltViewModel
+class SettingsViewModel @Inject constructor(
+    private val keyStore: GeminiKeyStore,
+    private val cap: DailyRequestCap,
+    private val keyTester: GeminiKeyTester,
+) : ViewModel() {
+
+    private var key by mutableStateOf<KeyStatus>(KeyStatus.Loading)
+    private var replacing by mutableStateOf(false)
+    private var keyInput by mutableStateOf("")
+    private var keyInputInvalid by mutableStateOf(false)
+    private var saveFailed by mutableStateOf(false)
+    private var testing by mutableStateOf(false)
+    private var testResult by mutableStateOf<KeyTestResult?>(null)
+    private var confirmingRemove by mutableStateOf(false)
+    private var usage by mutableStateOf(cap.status())
+    private var limitInput by mutableStateOf(usage.limit.toString())
+    private var limitInvalid by mutableStateOf(false)
+    private var limitSaved by mutableStateOf(false)
+
+    /** Everything the screen shows, recomputed when any part of it changes. */
+    val state: SettingsUiState by derivedStateOf {
+        SettingsUiState(
+            key = key,
+            showKeyInput = key == KeyStatus.Missing || key == KeyStatus.Unreadable || replacing,
+            keyInput = keyInput,
+            keyInputInvalid = keyInputInvalid,
+            saveFailed = saveFailed,
+            testing = testing,
+            testResult = testResult,
+            confirmingRemove = confirmingRemove,
+            usage = usage,
+            limitInput = limitInput,
+            limitInvalid = limitInvalid,
+            limitSaved = limitSaved,
+        )
+    }
+
+    init {
+        viewModelScope.launch { key = readKey() }
+    }
+
+    fun onKeyInputChange(text: String) {
+        keyInput = text
+        keyInputInvalid = false
+        saveFailed = false
+    }
+
+    fun onSaveKey() {
+        val parsed = GeminiApiKey.fromPasted(keyInput)
+        if (parsed == null) {
+            keyInputInvalid = true
+            return
+        }
+        viewModelScope.launch {
+            if (keyStore.save(parsed)) {
+                keyInput = ""
+                replacing = false
+                testResult = null
+                key = KeyStatus.Saved(parsed.lastFour)
+            } else {
+                saveFailed = true
+            }
+        }
+    }
+
+    fun onReplaceKey() {
+        replacing = true
+        testResult = null
+    }
+
+    fun onCancelReplace() {
+        replacing = false
+        keyInput = ""
+        keyInputInvalid = false
+        saveFailed = false
+    }
+
+    fun onRemoveKey() {
+        confirmingRemove = true
+    }
+
+    fun onDismissRemove() {
+        confirmingRemove = false
+    }
+
+    fun onConfirmRemove() {
+        confirmingRemove = false
+        viewModelScope.launch {
+            keyStore.remove()
+            key = KeyStatus.Missing
+            replacing = false
+            keyInput = ""
+            testResult = null
+        }
+    }
+
+    fun onTestKey() {
+        if (testing) return
+        testing = true
+        testResult = null
+        viewModelScope.launch {
+            val result = keyTester.testKey()
+            testResult = result
+            testing = false
+            usage = cap.status()
+        }
+    }
+
+    fun onLimitInputChange(text: String) {
+        limitInput = text.filter { it in '0'..'9' }.take(MAX_LIMIT_DIGITS)
+        limitInvalid = false
+        limitSaved = false
+    }
+
+    fun onSaveLimit() {
+        val limit = limitInput.toIntOrNull()
+        if (limit == null || limit !in DailyRequestCap.MIN_LIMIT..DailyRequestCap.MAX_LIMIT) {
+            limitInvalid = true
+            return
+        }
+        cap.setLimit(limit)
+        usage = cap.status()
+        limitInput = usage.limit.toString()
+        limitSaved = true
+    }
+
+    override fun onCleared() {
+        // The screen closed: forget anything typed.
+        keyInput = ""
+    }
+
+    private suspend fun readKey(): KeyStatus = when (val stored = keyStore.storedKey()) {
+        is StoredKey.Present -> KeyStatus.Saved(stored.key.lastFour)
+        StoredKey.Missing -> KeyStatus.Missing
+        StoredKey.Unreadable -> KeyStatus.Unreadable
+    }
+
+    private companion object {
+        const val MAX_LIMIT_DIGITS = 4
+    }
+}

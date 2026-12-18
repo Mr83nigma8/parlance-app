@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_title">Settings</string>
+    <string name="settings_open">Settings</string>
+    <string name="settings_back">Back</string>
+
+    <!-- The Gemini API key. -->
+    <string name="settings_key_title">Gemini API key</string>
+    <string name="settings_key_explainer">Parlance asks Google\'s Gemini for reply ideas with your own key. In Google AI Studio, open the API keys page, copy the key named “Parlance Key” and paste it here. Never paste it into a chat.</string>
+    <string name="settings_key_label">API key</string>
+    <string name="settings_key_paste">Paste</string>
+    <string name="settings_key_save">Save key</string>
+    <string name="settings_key_cancel">Cancel</string>
+    <string name="settings_key_invalid">That doesn\'t look like an API key. Copy the whole key from AI Studio and try again.</string>
+    <string name="settings_key_save_failed">The key couldn\'t be saved. Try again.</string>
+    <string name="settings_key_missing">No key saved yet.</string>
+    <string name="settings_key_saved">Saved key ending in %1$s</string>
+    <string name="settings_key_stored_safely">It\'s stored encrypted on this phone only, and it\'s only ever sent to Gemini.</string>
+    <string name="settings_key_unreadable">Parlance can\'t read the saved key, for example after the phone\'s secure storage was reset. Paste your key again, or remove it.</string>
+    <string name="settings_key_replace">Replace</string>
+    <string name="settings_key_remove">Remove</string>
+    <string name="settings_key_test">Test the key</string>
+    <string name="settings_key_testing">Testing the key…</string>
+    <string name="settings_remove_title">Remove the key?</string>
+    <string name="settings_remove_text">Parlance can\'t get reply ideas until you paste a key again. The key itself keeps working in AI Studio until you delete it there.</string>
+    <string name="settings_remove_confirm">Remove</string>
+    <string name="settings_remove_cancel">Keep it</string>
+
+    <!-- What testing the key found, in plain words. -->
+    <string name="settings_test_works">The key works: Gemini answered.</string>
+    <string name="settings_test_no_key">Save a key first.</string>
+    <string name="settings_test_unreadable">Parlance can\'t read the saved key. Paste your key again.</string>
+    <string name="settings_test_rejected">Gemini didn\'t accept this key. Copy it again from the API keys page in AI Studio, or make a new key there.</string>
+    <plurals name="settings_test_limit">
+        <item quantity="one">Today\'s limit of %d request is used up, so nothing was sent. Raise the limit below, or try again tomorrow.</item>
+        <item quantity="other">Today\'s limit of %d requests is used up, so nothing was sent. Raise the limit below, or try again tomorrow.</item>
+    </plurals>
+    <string name="settings_test_quota">Gemini says this key is out of quota or credit, or billing isn\'t set up for it. Check aistudio.google.com/billing.</string>
+    <string name="settings_test_no_connection">Couldn\'t reach Gemini. Check your internet connection and try again.</string>
+    <string name="settings_test_needs_update">Gemini refused Parlance\'s request, so Parlance needs an update. Tell Claude what happened.</string>
+    <string name="settings_test_unavailable">Gemini isn\'t answering right now. Try again in a moment.</string>
+
+    <!-- The daily limit. -->
+    <string name="settings_limit_title">Daily limit</string>
+    <string name="settings_limit_used">Used today: %1$d of %2$d</string>
+    <string name="settings_limit_explainer">Parlance stops asking Gemini after this many requests a day, to keep costs in check. Testing the key counts too. The count starts again at midnight. Only the count is stored, never what you asked.</string>
+    <string name="settings_limit_label">Requests a day</string>
+    <string name="settings_limit_save">Save limit</string>
+    <string name="settings_limit_invalid">Enter a number from %1$d to %2$d.</string>
+    <string name="settings_limit_saved">Saved.</string>
+
+    <!-- Privacy. -->
+    <string name="settings_privacy_title">Privacy</string>
+    <string name="settings_privacy_sending">A conversation leaves this phone only when you tap Get reply ideas, and then only to Google\'s Gemini, over an encrypted connection. Names you list, handles, email addresses, phone numbers and links are swapped for placeholders first. Parlance doesn\'t store or log your conversations, and it asks Google not to keep them in your AI Studio logs.</string>
+    <string name="settings_privacy_paid_tier">Your key is on Gemini\'s paid tier, so Google doesn\'t use your messages to improve its products. Google keeps them for a limited time only to check for misuse, as its Gemini API terms describe.</string>
+    <string name="settings_privacy_billing">See what you\'ve spent at aistudio.google.com/billing.</string>
+</resources>

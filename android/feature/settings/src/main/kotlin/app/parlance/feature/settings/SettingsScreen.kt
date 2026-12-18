@@ -1,0 +1,394 @@
+package app.parlance.feature.settings
+
+import android.content.ClipboardManager
+import android.content.Context
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import app.parlance.core.designsystem.adaptive.AdaptivePanes
+import app.parlance.core.designsystem.adaptive.PaneLayout
+import app.parlance.core.designsystem.adaptive.currentPaneLayout
+import app.parlance.core.gateway.DailyRequestCap
+import app.parlance.core.gateway.KeyTestResult
+
+/** Test tags for the Settings screen's controls, used by UI tests here and in the app. */
+object SettingsScreenTags {
+    /** The button that opens Settings from other screens. */
+    const val OPEN = "settings_open"
+
+    /** The single scrolling column on narrow windows, such as the Galaxy Z Fold8's cover screen. */
+    const val ONE_PANE = "settings_one_pane"
+
+    /** The first pane on wide windows, such as the inner screen: the API key. */
+    const val KEY_PANE = "settings_key_pane"
+
+    /** The second pane on wide windows: the daily limit and privacy. */
+    const val USAGE_PANE = "settings_usage_pane"
+
+    const val KEY_STATUS = "settings_key_status"
+    const val KEY_INPUT = "settings_key_input"
+    const val PASTE_KEY = "settings_paste_key"
+    const val SAVE_KEY = "settings_save_key"
+    const val CANCEL_REPLACE = "settings_cancel_replace"
+    const val KEY_PROBLEM = "settings_key_problem"
+    const val REPLACE_KEY = "settings_replace_key"
+    const val REMOVE_KEY = "settings_remove_key"
+    const val CONFIRM_REMOVE = "settings_confirm_remove"
+    const val TEST_KEY = "settings_test_key"
+    const val TEST_RESULT = "settings_test_result"
+    const val USAGE = "settings_usage"
+    const val LIMIT_INPUT = "settings_limit_input"
+    const val SAVE_LIMIT = "settings_save_limit"
+    const val LIMIT_MESSAGE = "settings_limit_message"
+    const val PRIVACY = "settings_privacy"
+}
+
+/** The gear button that opens Settings, for other screens' top bars. */
+@Composable
+fun OpenSettingsButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    IconButton(onClick = onClick, modifier = modifier.testTag(SettingsScreenTags.OPEN)) {
+        Icon(
+            painter = painterResource(R.drawable.settings_ic_settings),
+            contentDescription = stringResource(R.string.settings_open),
+        )
+    }
+}
+
+/**
+ * Settings: paste the Gemini API key once (stored encrypted on the phone), test it, replace or
+ * remove it; set the daily request limit; and read how Parlance's AI handles privacy.
+ *
+ * Narrow windows, such as the Galaxy Z Fold8's cover screen, show one column. Wide windows, such
+ * as the inner screen, show the key in one pane and the limit and privacy in the other. Folding or
+ * unfolding switches the layout and keeps everything on the screen.
+ */
+@Composable
+fun SettingsScreen(
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+    viewModel: SettingsViewModel = hiltViewModel(),
+) {
+    val context = LocalContext.current
+    SettingsContent(
+        state = viewModel.state,
+        actions = SettingsActions(
+            onBack = onBack,
+            onKeyInputChange = viewModel::onKeyInputChange,
+            onPasteKey = { readClipboardText(context)?.let(viewModel::onKeyInputChange) },
+            onSaveKey = viewModel::onSaveKey,
+            onCancelReplace = viewModel::onCancelReplace,
+            onReplaceKey = viewModel::onReplaceKey,
+            onRemoveKey = viewModel::onRemoveKey,
+            onConfirmRemove = viewModel::onConfirmRemove,
+            onDismissRemove = viewModel::onDismissRemove,
+            onTestKey = viewModel::onTestKey,
+            onLimitInputChange = viewModel::onLimitInputChange,
+            onSaveLimit = viewModel::onSaveLimit,
+        ),
+        paneLayout = currentPaneLayout(),
+        modifier = modifier,
+    )
+}
+
+/** What the screen's controls do. */
+private class SettingsActions(
+    val onBack: () -> Unit,
+    val onKeyInputChange: (String) -> Unit,
+    val onPasteKey: () -> Unit,
+    val onSaveKey: () -> Unit,
+    val onCancelReplace: () -> Unit,
+    val onReplaceKey: () -> Unit,
+    val onRemoveKey: () -> Unit,
+    val onConfirmRemove: () -> Unit,
+    val onDismissRemove: () -> Unit,
+    val onTestKey: () -> Unit,
+    val onLimitInputChange: (String) -> Unit,
+    val onSaveLimit: () -> Unit,
+)
+
+@Composable
+private fun SettingsContent(
+    state: SettingsUiState,
+    actions: SettingsActions,
+    paneLayout: PaneLayout,
+    modifier: Modifier = Modifier,
+) {
+    // Safe drawing includes the on-screen keyboard, so the panes end above it.
+    Column(modifier = modifier.fillMaxSize().safeDrawingPadding()) {
+        TopBar(onBack = actions.onBack)
+        AdaptivePanes(
+            paneLayout = paneLayout,
+            modifier = Modifier.fillMaxWidth().weight(1f),
+            onePaneModifier = Modifier.testTag(SettingsScreenTags.ONE_PANE),
+            firstPaneModifier = Modifier.testTag(SettingsScreenTags.KEY_PANE),
+            secondPaneModifier = Modifier.testTag(SettingsScreenTags.USAGE_PANE),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+            spacing = 24.dp,
+            first = { KeySection(state, actions) },
+            second = {
+                Column(verticalArrangement = Arrangement.spacedBy(24.dp)) {
+                    LimitSection(state, actions)
+                    PrivacySection()
+                }
+            },
+        )
+    }
+    if (state.confirmingRemove) {
+        AlertDialog(
+            onDismissRequest = actions.onDismissRemove,
+            title = { Text(stringResource(R.string.settings_remove_title)) },
+            text = { Text(stringResource(R.string.settings_remove_text)) },
+            confirmButton = {
+                TextButton(onClick = actions.onConfirmRemove, modifier = Modifier.testTag(SettingsScreenTags.CONFIRM_REMOVE)) {
+                    Text(stringResource(R.string.settings_remove_confirm))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = actions.onDismissRemove) {
+                    Text(stringResource(R.string.settings_remove_cancel))
+                }
+            },
+        )
+    }
+}
+
+@Composable
+private fun TopBar(onBack: () -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        IconButton(onClick = onBack) {
+            Icon(
+                painter = painterResource(R.drawable.settings_ic_back),
+                contentDescription = stringResource(R.string.settings_back),
+            )
+        }
+        Text(
+            text = stringResource(R.string.settings_title),
+            style = MaterialTheme.typography.titleLarge,
+            modifier = Modifier.weight(1f),
+        )
+    }
+}
+
+@Composable
+private fun KeySection(state: SettingsUiState, actions: SettingsActions) {
+    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(stringResource(R.string.settings_key_title), style = MaterialTheme.typography.titleMedium)
+        Text(stringResource(R.string.settings_key_explainer), style = MaterialTheme.typography.bodyMedium)
+        when (val key = state.key) {
+            KeyStatus.Loading -> CircularProgressIndicator(modifier = Modifier.size(24.dp))
+            KeyStatus.Missing -> StatusText(stringResource(R.string.settings_key_missing))
+            KeyStatus.Unreadable -> {
+                StatusText(stringResource(R.string.settings_key_unreadable), isProblem = true)
+                OutlinedButton(onClick = actions.onRemoveKey, modifier = Modifier.testTag(SettingsScreenTags.REMOVE_KEY)) {
+                    Text(stringResource(R.string.settings_key_remove))
+                }
+            }
+            is KeyStatus.Saved -> SavedKey(key, state, actions)
+        }
+        if (state.showKeyInput) KeyInput(state, actions)
+    }
+}
+
+@Composable
+private fun StatusText(text: String, isProblem: Boolean = false) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodyLarge,
+        color = if (isProblem) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+        modifier = Modifier.testTag(SettingsScreenTags.KEY_STATUS),
+    )
+}
+
+@Composable
+private fun SavedKey(key: KeyStatus.Saved, state: SettingsUiState, actions: SettingsActions) {
+    StatusText(stringResource(R.string.settings_key_saved, key.lastFour))
+    Text(
+        text = stringResource(R.string.settings_key_stored_safely),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    if (state.showKeyInput) return
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedButton(onClick = actions.onReplaceKey, modifier = Modifier.testTag(SettingsScreenTags.REPLACE_KEY)) {
+            Text(stringResource(R.string.settings_key_replace))
+        }
+        OutlinedButton(onClick = actions.onRemoveKey, modifier = Modifier.testTag(SettingsScreenTags.REMOVE_KEY)) {
+            Text(stringResource(R.string.settings_key_remove))
+        }
+    }
+    Button(
+        onClick = actions.onTestKey,
+        enabled = !state.testing,
+        modifier = Modifier.fillMaxWidth().testTag(SettingsScreenTags.TEST_KEY),
+    ) {
+        Text(stringResource(R.string.settings_key_test))
+    }
+    if (state.testing) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            CircularProgressIndicator(modifier = Modifier.size(24.dp))
+            Text(stringResource(R.string.settings_key_testing))
+        }
+    }
+    state.testResult?.let { result ->
+        Text(
+            text = testResultText(result),
+            style = MaterialTheme.typography.bodyLarge,
+            color = if (result == KeyTestResult.Works) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+            modifier = Modifier.testTag(SettingsScreenTags.TEST_RESULT),
+        )
+    }
+}
+
+@Composable
+private fun KeyInput(state: SettingsUiState, actions: SettingsActions) {
+    // A password field: the key is hidden on screen, and keyboards don't learn or suggest it.
+    OutlinedTextField(
+        value = state.keyInput,
+        onValueChange = actions.onKeyInputChange,
+        label = { Text(stringResource(R.string.settings_key_label)) },
+        singleLine = true,
+        visualTransformation = PasswordVisualTransformation(),
+        keyboardOptions = KeyboardOptions(
+            keyboardType = KeyboardType.Password,
+            autoCorrectEnabled = false,
+            imeAction = ImeAction.Done,
+        ),
+        isError = state.keyInputInvalid,
+        modifier = Modifier.fillMaxWidth().testTag(SettingsScreenTags.KEY_INPUT),
+    )
+    if (state.keyInputInvalid || state.saveFailed) {
+        Text(
+            text = stringResource(if (state.keyInputInvalid) R.string.settings_key_invalid else R.string.settings_key_save_failed),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.error,
+            modifier = Modifier.testTag(SettingsScreenTags.KEY_PROBLEM),
+        )
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedButton(onClick = actions.onPasteKey, modifier = Modifier.testTag(SettingsScreenTags.PASTE_KEY)) {
+            Text(stringResource(R.string.settings_key_paste))
+        }
+        Button(
+            onClick = actions.onSaveKey,
+            enabled = state.canSaveKey,
+            modifier = Modifier.testTag(SettingsScreenTags.SAVE_KEY),
+        ) {
+            Text(stringResource(R.string.settings_key_save))
+        }
+        if (state.key is KeyStatus.Saved) {
+            TextButton(onClick = actions.onCancelReplace, modifier = Modifier.testTag(SettingsScreenTags.CANCEL_REPLACE)) {
+                Text(stringResource(R.string.settings_key_cancel))
+            }
+        }
+    }
+}
+
+@Composable
+private fun LimitSection(state: SettingsUiState, actions: SettingsActions) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(stringResource(R.string.settings_limit_title), style = MaterialTheme.typography.titleMedium)
+        Text(
+            text = stringResource(R.string.settings_limit_used, state.usage.used, state.usage.limit),
+            style = MaterialTheme.typography.bodyLarge,
+            modifier = Modifier.testTag(SettingsScreenTags.USAGE),
+        )
+        Text(stringResource(R.string.settings_limit_explainer), style = MaterialTheme.typography.bodyMedium)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(
+                value = state.limitInput,
+                onValueChange = actions.onLimitInputChange,
+                label = { Text(stringResource(R.string.settings_limit_label)) },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+                isError = state.limitInvalid,
+                modifier = Modifier.weight(1f).testTag(SettingsScreenTags.LIMIT_INPUT),
+            )
+            Button(onClick = actions.onSaveLimit, modifier = Modifier.testTag(SettingsScreenTags.SAVE_LIMIT)) {
+                Text(stringResource(R.string.settings_limit_save))
+            }
+        }
+        if (state.limitInvalid || state.limitSaved) {
+            Text(
+                text = if (state.limitInvalid) {
+                    stringResource(R.string.settings_limit_invalid, DailyRequestCap.MIN_LIMIT, DailyRequestCap.MAX_LIMIT)
+                } else {
+                    stringResource(R.string.settings_limit_saved)
+                },
+                style = MaterialTheme.typography.bodyMedium,
+                color = if (state.limitInvalid) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+                modifier = Modifier.testTag(SettingsScreenTags.LIMIT_MESSAGE),
+            )
+        }
+    }
+}
+
+@Composable
+private fun PrivacySection() {
+    Column(
+        modifier = Modifier.testTag(SettingsScreenTags.PRIVACY),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text(stringResource(R.string.settings_privacy_title), style = MaterialTheme.typography.titleMedium)
+        Text(stringResource(R.string.settings_privacy_sending), style = MaterialTheme.typography.bodyMedium)
+        Text(stringResource(R.string.settings_privacy_paid_tier), style = MaterialTheme.typography.bodyMedium)
+        Text(
+            text = stringResource(R.string.settings_privacy_billing),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+/** What testing the key found, in plain words. */
+@Composable
+private fun testResultText(result: KeyTestResult): String = when (result) {
+    KeyTestResult.Works -> stringResource(R.string.settings_test_works)
+    KeyTestResult.NoKey -> stringResource(R.string.settings_test_no_key)
+    KeyTestResult.KeyUnreadable -> stringResource(R.string.settings_test_unreadable)
+    KeyTestResult.KeyRejected -> stringResource(R.string.settings_test_rejected)
+    is KeyTestResult.DailyLimitReached -> pluralStringResource(R.plurals.settings_test_limit, result.limit, result.limit)
+    KeyTestResult.QuotaExhausted -> stringResource(R.string.settings_test_quota)
+    KeyTestResult.NoConnection -> stringResource(R.string.settings_test_no_connection)
+    KeyTestResult.NeedsUpdate -> stringResource(R.string.settings_test_needs_update)
+    KeyTestResult.Unavailable -> stringResource(R.string.settings_test_unavailable)
+}
+
+/** The clipboard's text, or null when it holds none. */
+private fun readClipboardText(context: Context): String? {
+    val clip = context.getSystemService(ClipboardManager::class.java)?.primaryClip ?: return null
+    if (clip.itemCount == 0) return null
+    return clip.getItemAt(0).coerceToText(context)?.toString()?.takeIf { it.isNotBlank() }
+}

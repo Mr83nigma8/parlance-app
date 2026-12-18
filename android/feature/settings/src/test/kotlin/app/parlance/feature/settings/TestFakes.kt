@@ -1,0 +1,85 @@
+package app.parlance.feature.settings
+
+import android.os.Bundle
+import android.os.Parcel
+import android.util.SparseArray
+import app.parlance.core.gateway.CapRecord
+import app.parlance.core.gateway.CapStorage
+import app.parlance.core.gateway.GeminiApiKey
+import app.parlance.core.gateway.GeminiKeyTester
+import app.parlance.core.gateway.KeyTestResult
+import app.parlance.core.gateway.StoredKey
+
+/** TEST ONLY: an obviously fake key. No real key is ever used in tests. */
+const val TEST_KEY_TEXT = "TEST-ONLY-not-a-real-key-1234"
+
+/** TEST FAKE: keeps the key in memory instead of encrypting it under the Android Keystore. */
+class FakeGeminiKeyStore(var stored: StoredKey = StoredKey.Missing) : GeminiKeyStore {
+    var saveWorks = true
+    var removed = false
+
+    override suspend fun storedKey(): StoredKey = stored
+
+    override suspend fun save(key: GeminiApiKey): Boolean {
+        if (!saveWorks) return false
+        stored = StoredKey.Present(key)
+        return true
+    }
+
+    override suspend fun remove() {
+        stored = StoredKey.Missing
+        removed = true
+    }
+}
+
+/** TEST FAKE: answers every key test with [result], without calling Gemini. */
+class FakeKeyTester(var result: KeyTestResult = KeyTestResult.Works) : GeminiKeyTester {
+    var tests = 0
+
+    override suspend fun testKey(): KeyTestResult {
+        tests++
+        return result
+    }
+}
+
+/** TEST FAKE: keeps the daily cap's record in memory instead of a preferences file. */
+class InMemoryCapStorage(var record: CapRecord? = null) : CapStorage {
+    override fun read(): CapRecord? = record
+
+    override fun write(record: CapRecord) {
+        this.record = record
+    }
+}
+
+/**
+ * True when [text] appears anywhere in this saved state: in a key, in a value, or in anything
+ * nested in one, including parcelables as Android would write them to disk.
+ */
+internal fun Bundle.mentions(text: String): Boolean = valueMentions(this, text) || writtenFormMentions(text)
+
+@Suppress("DEPRECATION") // Bundle.get reads every kind of value, which is what this search needs.
+private fun valueMentions(value: Any?, text: String): Boolean = when (value) {
+    null -> false
+    is CharSequence -> value.contains(text)
+    is Bundle -> value.keySet().any { key -> key.contains(text) || valueMentions(value.get(key), text) }
+    is Map<*, *> -> value.entries.any { (key, item) -> valueMentions(key, text) || valueMentions(item, text) }
+    is Iterable<*> -> value.any { valueMentions(it, text) }
+    is Array<*> -> value.any { valueMentions(it, text) }
+    is CharArray -> String(value).contains(text)
+    is SparseArray<*> -> (0 until value.size()).any { valueMentions(value.valueAt(it), text) }
+    else -> value.toString().contains(text)
+}
+
+private fun Bundle.writtenFormMentions(text: String): Boolean {
+    val parcel = Parcel.obtain()
+    return try {
+        parcel.writeBundle(this)
+        val bytes = parcel.marshall()
+        bytes.containsSequence(text.toByteArray(Charsets.UTF_16LE)) || bytes.containsSequence(text.toByteArray(Charsets.UTF_8))
+    } finally {
+        parcel.recycle()
+    }
+}
+
+internal fun ByteArray.containsSequence(part: ByteArray): Boolean =
+    (0..size - part.size).any { start -> part.indices.all { this[start + it] == part[it] } }

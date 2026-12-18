@@ -73,7 +73,7 @@ class ReplyScreenLayoutTest {
         val viewModel = ReplyViewModel(repository, ReplyHandoff(), SharedConversationInbox())
         composeRule.setContent {
             ParlanceTheme {
-                ReplyScreen(onBack = {}, viewModel = viewModel)
+                ReplyScreen(onBack = {}, onOpenSettings = {}, viewModel = viewModel)
             }
         }
     }
@@ -281,8 +281,9 @@ class ReplyScreenLayoutTest {
     }
 
     @Test
-    fun savedStateNeverHoldsTheConversationOrSuggestions() {
+    fun savedStateNeverHoldsTheConversationNamesOrSuggestions() {
         showScreen()
+        composeRule.onNodeWithTag(ReplyScreenTags.NAMES).performScrollTo().performTextInput("Jordan Lee")
         askForReplyIdeas()
         composeRule.onNodeWithTag(ReplyScreenTags.why(0)).performScrollTo().performClick()
 
@@ -291,7 +292,8 @@ class ReplyScreenLayoutTest {
             InstrumentationRegistry.getInstrumentation().callActivityOnSaveInstanceState(composeRule.activity, saved)
         }
 
-        for (text in listOf("Free on Friday?", "What did you have in mind?", "Friday at 7 works for me!", "Specific and warm.")) {
+        val privateTexts = listOf("Free on Friday?", "What did you have in mind?", "Friday at 7 works for me!", "Specific and warm.", "Jordan Lee")
+        for (text in privateTexts) {
             assertFalse("Saved state holds \"$text\"", saved.mentions(text))
         }
     }

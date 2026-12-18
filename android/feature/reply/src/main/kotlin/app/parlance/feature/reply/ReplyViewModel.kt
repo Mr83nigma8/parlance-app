@@ -21,6 +21,7 @@ import kotlinx.coroutines.launch
 /** What the reply screen shows. [toString] leaves the conversation and suggestions out. */
 data class ReplyUiState(
     val conversationText: String,
+    val namesText: String,
     val messages: List<PastedMessage>,
     val leftOutMessages: Int,
     val goal: ReplyGoal,
@@ -31,7 +32,7 @@ data class ReplyUiState(
     val copiedIndex: Int?,
     val savedForKeyboardIndex: Int?,
 ) {
-    val canClear: Boolean get() = conversationText.isNotEmpty() || outcome != null || isLoading
+    val canClear: Boolean get() = conversationText.isNotEmpty() || namesText.isNotEmpty() || outcome != null || isLoading
 
     override fun toString(): String =
         "ReplyUiState(${messages.size} messages, goal=$goal, tone=$tone, loading=$isLoading, outcome=$outcome)"
@@ -50,6 +51,7 @@ class ReplyViewModel @Inject constructor(
 ) : ViewModel() {
 
     private var conversationText by mutableStateOf(sharedConversations.take().orEmpty())
+    private var namesText by mutableStateOf("")
     private var goal by mutableStateOf(DEFAULT_GOAL)
     private var tone by mutableStateOf(DEFAULT_TONE)
     private var isLoading by mutableStateOf(false)
@@ -61,13 +63,19 @@ class ReplyViewModel @Inject constructor(
     private val messages by derivedStateOf { ConversationParser.parse(conversationText) }
 
     private val request by derivedStateOf {
-        ReplyRequestBuilder.build(messages.map { ConversationMessage(it.speaker, it.text) }, goal, tone)
+        ReplyRequestBuilder.build(
+            messages = messages.map { ConversationMessage(it.speaker, it.text) },
+            goal = goal,
+            tone = tone,
+            names = namesText.split(','),
+        )
     }
 
     /** Everything the screen shows, recomputed when any part of it changes. */
     val state: ReplyUiState by derivedStateOf {
         ReplyUiState(
             conversationText = conversationText,
+            namesText = namesText,
             messages = messages,
             leftOutMessages = request?.leftOutMessages ?: 0,
             goal = goal,
@@ -82,6 +90,11 @@ class ReplyViewModel @Inject constructor(
 
     fun onConversationChange(text: String) {
         conversationText = text
+    }
+
+    /** Names to hide from Gemini, separated by commas. Kept in memory only, like the conversation. */
+    fun onNamesChange(text: String) {
+        namesText = text
     }
 
     /** Adds pasted text below what's already there. */
@@ -126,11 +139,12 @@ class ReplyViewModel @Inject constructor(
         savedForKeyboardIndex = index
     }
 
-    /** Forgets the conversation, the suggestions and any reply waiting for the keyboard. */
+    /** Forgets the conversation, the names, the suggestions and any reply waiting for the keyboard. */
     fun onClear() {
         requestJob?.cancel()
         requestJob = null
         conversationText = ""
+        namesText = ""
         isLoading = false
         outcome = null
         copiedIndex = null
@@ -142,6 +156,7 @@ class ReplyViewModel @Inject constructor(
         // The person left the screen: drop the conversation and its suggestions. A reply they
         // handed to the keyboard stays until it's used or expires, because that's why they chose it.
         conversationText = ""
+        namesText = ""
         outcome = null
     }
 

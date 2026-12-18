@@ -16,6 +16,7 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -70,6 +71,10 @@ class FoldUnfoldTest {
         composeRule.onNodeWithText("Make plans").performScrollTo().performClick()
         composeRule.onNodeWithText("Playful").performScrollTo().performClick()
         composeRule.onNodeWithTag(ReplyScreenTags.GET_IDEAS).performScrollTo().performClick()
+        // The key store answers from a background thread: wait for the screen to show the answer.
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithTag(ReplyScreenTags.PROBLEM).fetchSemanticsNodes().isNotEmpty()
+        }
         // Focus the field without tapping it: a tap also opens the text cursor's handle, a popup.
         composeRule.onNodeWithTag(ReplyScreenTags.CONVERSATION)
             .performSemanticsAction(SemanticsActions.RequestFocus)
@@ -111,7 +116,7 @@ class FoldUnfoldTest {
             .assertIsFocused()
         composeRule.onNodeWithText("Make plans").assertIsSelected()
         composeRule.onNodeWithText("Playful").assertIsSelected()
-        composeRule.onNodeWithTag(ReplyScreenTags.PROBLEM).assertTextEquals("AI isn't connected in this test build yet.")
+        composeRule.onNodeWithTag(ReplyScreenTags.PROBLEM).assertTextEquals("Add your Gemini API key in Settings to get reply ideas.")
     }
 
     /** Swipes up on the single column, as a person would, until the node tagged [tag] is on screen. */

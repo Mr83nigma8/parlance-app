@@ -1,5 +1,6 @@
 package app.parlance.core.vault.key
 
+import app.parlance.core.security.KeyWrapper
 import app.parlance.core.vault.VaultKeyUnavailableException
 import java.io.File
 import java.io.FileOutputStream
@@ -19,12 +20,14 @@ internal fun interface DatabaseKeyProvider {
     fun databaseKey(databaseExists: Boolean): ByteArray
 }
 
-/** Encrypts and decrypts the database key with a key that never leaves secure hardware. */
-internal interface KeyWrapper {
-    fun wrap(plain: ByteArray): ByteArray
+/**
+ * The database key's purpose, bound to its wrapped form. It must never change: keys wrapped
+ * before would no longer open.
+ */
+internal const val DATABASE_KEY_PURPOSE = "parlance.vault.database-key.v1"
 
-    fun unwrap(wrapped: ByteArray): ByteArray
-}
+/** The alias of the Android Keystore key that wraps the database key. It must never change either. */
+internal const val DATABASE_KEY_WRAPPER_ALIAS = "parlance.vault.database-key-wrapper"
 
 /**
  * Keeps the database key in [file], wrapped by [wrapper], and never in readable form. The file

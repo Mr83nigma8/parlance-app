@@ -1,0 +1,289 @@
+package app.parlance.feature.settings
+
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
+import androidx.test.platform.app.InstrumentationRegistry
+import app.parlance.core.designsystem.theme.ParlanceTheme
+import app.parlance.core.gateway.DailyRequestCap
+import app.parlance.core.gateway.GeminiApiKey
+import app.parlance.core.gateway.KeyTestResult
+import app.parlance.core.gateway.StoredKey
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+/**
+ * Settings on the JVM with Robolectric, on Android 17 (SDK 37), at the Galaxy Z Fold8's cover and
+ * inner screen sizes. The key store and the key test are test fakes; the daily cap is the real one.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [37])
+class SettingsScreenTest {
+
+    @get:Rule
+    val composeRule = createAndroidComposeRule<ComponentActivity>()
+
+    private val keyStore = FakeGeminiKeyStore()
+    private val capStorage = InMemoryCapStorage()
+    private val cap = DailyRequestCap(capStorage)
+    private val tester = FakeKeyTester()
+
+    private fun showScreen(): SettingsViewModel {
+        val viewModel = SettingsViewModel(keyStore, cap, tester)
+        composeRule.setContent {
+            ParlanceTheme {
+                SettingsScreen(onBack = {}, viewModel = viewModel)
+            }
+        }
+        return viewModel
+    }
+
+    private fun withSavedKey() {
+        keyStore.stored = StoredKey.Present(GeminiApiKey.fromPasted(TEST_KEY_TEXT)!!)
+    }
+
+    private fun node(tag: String) = composeRule.onNodeWithTag(tag)
+
+    private fun tap(tag: String) {
+        node(tag).performScrollTo().performClick()
+    }
+
+    @Test
+    fun withoutAKeyItAsksForOneAndSavesItEncrypted() {
+        val viewModel = showScreen()
+        node(SettingsScreenTags.KEY_STATUS).assertTextEquals("No key saved yet.")
+        node(SettingsScreenTags.SAVE_KEY).assertIsNotEnabled()
+
+        node(SettingsScreenTags.KEY_INPUT).performScrollTo().performTextInput(TEST_KEY_TEXT)
+        tap(SettingsScreenTags.SAVE_KEY)
+
+        node(SettingsScreenTags.KEY_STATUS).assertTextEquals("Saved key ending in 1234")
+        node(SettingsScreenTags.KEY_INPUT).assertDoesNotExist()
+        assertEquals("1234", (keyStore.stored as StoredKey.Present).key.lastFour)
+        assertEquals("The typed key is forgotten once saved", "", viewModel.state.keyInput)
+        assertFalse(TEST_KEY_TEXT in viewModel.state.toString())
+    }
+
+    @Test
+    fun theKeyIsTypedIntoAPasswordField() {
+        showScreen()
+        node(SettingsScreenTags.KEY_INPUT).assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Password))
+    }
+
+    @Test
+    fun textThatIsNotAKeyIsRefusedBeforeAnythingIsSaved() {
+        showScreen()
+
+        node(SettingsScreenTags.KEY_INPUT).performScrollTo().performTextInput("my key is below")
+        tap(SettingsScreenTags.SAVE_KEY)
+
+        node(SettingsScreenTags.KEY_PROBLEM)
+            .assertTextEquals("That doesn't look like an API key. Copy the whole key from AI Studio and try again.")
+        assertEquals(StoredKey.Missing, keyStore.stored)
+    }
+
+    @Test
+    fun pasteTakesTheKeyFromTheClipboard() {
+        showScreen()
+        composeRule.runOnUiThread {
+            composeRule.activity.getSystemService(ClipboardManager::class.java)
+                .setPrimaryClip(ClipData.newPlainText("key", "  $TEST_KEY_TEXT\n"))
+        }
+
+        tap(SettingsScreenTags.PASTE_KEY)
+        node(SettingsScreenTags.SAVE_KEY).assertIsEnabled()
+        tap(SettingsScreenTags.SAVE_KEY)
+
+        node(SettingsScreenTags.KEY_STATUS).assertTextEquals("Saved key ending in 1234")
+    }
+
+    @Test
+    fun aKeyThatCantBeSavedSaysSo() {
+        keyStore.saveWorks = false
+        showScreen()
+
+        node(SettingsScreenTags.KEY_INPUT).performScrollTo().performTextInput(TEST_KEY_TEXT)
+        tap(SettingsScreenTags.SAVE_KEY)
+
+        node(SettingsScreenTags.KEY_PROBLEM).assertTextEquals("The key couldn't be saved. Try again.")
+    }
+
+    @Test
+    fun testingTheKeyReportsWhatGeminiSaidInPlainWords() {
+        withSavedKey()
+        showScreen()
+        val cases = listOf(
+            KeyTestResult.Works to "The key works: Gemini answered.",
+            KeyTestResult.KeyRejected to "Gemini didn't accept this key. Copy it again from the API keys page in AI Studio, or make a new key there.",
+            KeyTestResult.QuotaExhausted to "Gemini says this key is out of quota or credit, or billing isn't set up for it. Check aistudio.google.com/billing.",
+            KeyTestResult.NoConnection to "Couldn't reach Gemini. Check your internet connection and try again.",
+            KeyTestResult.NeedsUpdate to "Gemini refused Parlance's request, so Parlance needs an update. Tell Claude what happened.",
+            KeyTestResult.Unavailable to "Gemini isn't answering right now. Try again in a moment.",
+            KeyTestResult.KeyUnreadable to "Parlance can't read the saved key. Paste your key again.",
+            KeyTestResult.NoKey to "Save a key first.",
+            KeyTestResult.DailyLimitReached(1) to "Today's limit of 1 request is used up, so nothing was sent. Raise the limit below, or try again tomorrow.",
+            KeyTestResult.DailyLimitReached(50) to "Today's limit of 50 requests is used up, so nothing was sent. Raise the limit below, or try again tomorrow.",
+        )
+        for ((result, text) in cases) {
+            tester.result = result
+            tap(SettingsScreenTags.TEST_KEY)
+            node(SettingsScreenTags.TEST_RESULT).performScrollTo().assertTextEquals(text)
+        }
+        assertEquals(cases.size, tester.tests)
+    }
+
+    @Test
+    fun replaceShowsTheFieldAgainAndCancelKeepsTheSavedKey() {
+        withSavedKey()
+        showScreen()
+        node(SettingsScreenTags.KEY_INPUT).assertDoesNotExist()
+
+        tap(SettingsScreenTags.REPLACE_KEY)
+        node(SettingsScreenTags.KEY_INPUT).performScrollTo().performTextInput("TEST-ONLY-unsaved-key-9999")
+        tap(SettingsScreenTags.CANCEL_REPLACE)
+
+        node(SettingsScreenTags.KEY_INPUT).assertDoesNotExist()
+        node(SettingsScreenTags.KEY_STATUS).assertTextEquals("Saved key ending in 1234")
+    }
+
+    @Test
+    fun removeAsksFirstThenForgetsTheKey() {
+        withSavedKey()
+        showScreen()
+
+        tap(SettingsScreenTags.REMOVE_KEY)
+        composeRule.onNodeWithText("Remove the key?").assertIsDisplayed()
+        node(SettingsScreenTags.CONFIRM_REMOVE).performClick()
+
+        node(SettingsScreenTags.KEY_STATUS).assertTextEquals("No key saved yet.")
+        assertTrue(keyStore.removed)
+    }
+
+    @Test
+    fun anUnreadableKeyCanBeReplacedOrRemoved() {
+        keyStore.stored = StoredKey.Unreadable
+        showScreen()
+
+        node(SettingsScreenTags.KEY_STATUS).assertTextContains("can't read the saved key", substring = true)
+        node(SettingsScreenTags.KEY_INPUT).assertExists()
+        node(SettingsScreenTags.REMOVE_KEY).assertExists()
+    }
+
+    @Test
+    fun theDailyLimitShowsTodaysUseAndCanBeChanged() {
+        cap.tryUse()
+        showScreen()
+        node(SettingsScreenTags.USAGE).assertTextEquals("Used today: 1 of 50")
+
+        node(SettingsScreenTags.LIMIT_INPUT).performScrollTo().performTextReplacement("20")
+        tap(SettingsScreenTags.SAVE_LIMIT)
+
+        node(SettingsScreenTags.USAGE).assertTextEquals("Used today: 1 of 20")
+        node(SettingsScreenTags.LIMIT_MESSAGE).assertTextEquals("Saved.")
+        assertEquals(20, cap.status().limit)
+
+        node(SettingsScreenTags.LIMIT_INPUT).performScrollTo().performTextReplacement("0")
+        tap(SettingsScreenTags.SAVE_LIMIT)
+        node(SettingsScreenTags.LIMIT_MESSAGE).assertTextEquals("Enter a number from 1 to 1000.")
+        assertEquals(20, cap.status().limit)
+    }
+
+    @Test
+    fun privacyIsExplained() {
+        showScreen()
+        node(SettingsScreenTags.PRIVACY).performScrollTo()
+        composeRule.onNodeWithText("Google doesn't use your messages to improve its products", substring = true).assertExists()
+        composeRule.onNodeWithText("only when you tap Get reply ideas", substring = true).assertExists()
+    }
+
+    @Test
+    @Config(qualifiers = COVER)
+    fun theCoverScreenShowsOneColumn() {
+        withSavedKey()
+        showScreen()
+
+        node(SettingsScreenTags.ONE_PANE).assertIsDisplayed()
+        node(SettingsScreenTags.KEY_PANE).assertDoesNotExist()
+        node(SettingsScreenTags.USAGE_PANE).assertDoesNotExist()
+        for (tag in listOf(SettingsScreenTags.TEST_KEY, SettingsScreenTags.USAGE, SettingsScreenTags.SAVE_LIMIT, SettingsScreenTags.PRIVACY)) {
+            node(tag).performScrollTo().assertIsDisplayed()
+        }
+    }
+
+    @Test
+    @Config(qualifiers = INNER)
+    fun theInnerScreenShowsTheKeyAndTheLimitSideBySide() = assertTwoPanes()
+
+    @Test
+    @Config(qualifiers = INNER_SIDEWAYS)
+    fun theInnerScreenTurnedSidewaysShowsTwoPanes() = assertTwoPanes()
+
+    private fun assertTwoPanes() {
+        withSavedKey()
+        showScreen()
+
+        node(SettingsScreenTags.ONE_PANE).assertDoesNotExist()
+        val key = node(SettingsScreenTags.KEY_PANE).assertIsDisplayed().getBoundsInRoot()
+        val usage = node(SettingsScreenTags.USAGE_PANE).assertIsDisplayed().getBoundsInRoot()
+        assertTrue("The panes should be side by side: $key, $usage", key.right <= usage.left)
+        node(SettingsScreenTags.TEST_KEY).performScrollTo().assertIsDisplayed()
+        node(SettingsScreenTags.SAVE_LIMIT).performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun savedStateNeverHoldsTheTypedKey() {
+        showScreen()
+        node(SettingsScreenTags.KEY_INPUT).performScrollTo().performTextInput(TEST_KEY_TEXT)
+
+        assertFalse("Saved state holds the typed key", savedState().mentions(TEST_KEY_TEXT))
+    }
+
+    @Test
+    fun savedStateNeverHoldsTheSavedKey() {
+        showScreen()
+        node(SettingsScreenTags.KEY_INPUT).performScrollTo().performTextInput(TEST_KEY_TEXT)
+        tap(SettingsScreenTags.SAVE_KEY)
+        node(SettingsScreenTags.KEY_STATUS).assertTextEquals("Saved key ending in 1234")
+
+        assertFalse("Saved state holds the saved key", savedState().mentions(TEST_KEY_TEXT))
+    }
+
+    /** The activity's saved state, as Android would write it. The last step of a test: nothing works after it. */
+    private fun savedState(): Bundle {
+        val saved = Bundle()
+        composeRule.runOnUiThread {
+            InstrumentationRegistry.getInstrumentation().callActivityOnSaveInstanceState(composeRule.activity, saved)
+        }
+        return saved
+    }
+
+    private companion object {
+        // The Galaxy Z Fold8's screens as window sizes in dp (issue #28).
+        const val COVER = "w475dp-h751dp"
+        const val INNER = "w739dp-h979dp"
+        const val INNER_SIDEWAYS = "w979dp-h739dp"
+    }
+}

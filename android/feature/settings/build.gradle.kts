@@ -1,0 +1,31 @@
+// Settings: the owner's Gemini API key (stored encrypted on the phone), the daily request limit, and
+// how Parlance's AI handles privacy (issue #26).
+plugins {
+    id("parlance.android.library")
+    id("parlance.android.compose")
+    id("parlance.hilt")
+    alias(libs.plugins.kotlin.serialization)
+}
+
+android {
+    namespace = "app.parlance.feature.settings"
+}
+
+dependencies {
+    implementation(project(":core:designsystem"))
+    implementation(project(":core:gateway"))
+    implementation(project(":core:security"))
+    implementation(libs.androidx.navigation3.runtime)
+    implementation(libs.androidx.lifecycle.viewmodel.core)
+    implementation(libs.androidx.hilt.lifecycle.viewmodel.compose)
+    implementation(libs.kotlinx.coroutines.android)
+    implementation(libs.kotlinx.serialization.core)
+
+    testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.compose.ui.test.junit4)
+    testImplementation(libs.kotlinx.coroutines.test)
+    // The app context for the key store's tests, and saving the test activity's state.
+    testImplementation(libs.androidx.test.core)
+    // Registers the empty activity that Compose UI tests host their content in.
+    debugImplementation(libs.androidx.compose.ui.test.manifest)
+}
