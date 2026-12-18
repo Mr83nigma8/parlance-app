@@ -82,7 +82,7 @@ class FakeKeyboardSetup(
 class FakeAssistSetup(
     var screenReadingOn: Boolean = false,
     var canAppearOnTop: Boolean = false,
-    var bubbleOn: Boolean = true,
+    var wantsBubble: Boolean = true,
 ) : AssistSetup {
     var showing = false
     var showRequests = 0
@@ -91,18 +91,18 @@ class FakeAssistSetup(
 
     override fun canAppearOnTop(): Boolean = canAppearOnTop
 
-    override fun isBubbleOn(): Boolean = bubbleOn
+    override fun isBubbleOn(): Boolean = wantsBubble
 
     override fun isBubbleShowing(): Boolean = showing
 
     override fun setBubbleOn(on: Boolean) {
-        bubbleOn = on
+        wantsBubble = on
         showing = on && canAppearOnTop
     }
 
     override fun showBubbleIfWanted() {
         showRequests++
-        if (bubbleOn && canAppearOnTop) showing = true
+        if (wantsBubble && canAppearOnTop) showing = true
     }
 }
 

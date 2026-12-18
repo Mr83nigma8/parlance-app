@@ -339,14 +339,14 @@ class SettingsScreenTest {
 
         tap(SettingsScreenTags.BUBBLE_SWITCH)
 
-        assertFalse(assist.bubbleOn)
+        assertFalse(assist.wantsBubble)
         assertFalse(assist.showing)
         node(SettingsScreenTags.BUBBLE_SWITCH).assert(isOn(false))
         node(SettingsScreenTags.BUBBLE_STATUS).assertTextEquals("The bubble is off.")
 
         tap(SettingsScreenTags.BUBBLE_SWITCH)
 
-        assertTrue(assist.bubbleOn)
+        assertTrue(assist.wantsBubble)
         assertTrue(assist.showing)
         node(SettingsScreenTags.BUBBLE_SWITCH).assert(isOn(true))
     }
