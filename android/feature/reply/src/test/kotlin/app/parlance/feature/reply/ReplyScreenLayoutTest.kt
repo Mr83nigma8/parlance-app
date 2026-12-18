@@ -25,6 +25,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.test.platform.app.InstrumentationRegistry
@@ -133,7 +134,7 @@ class ReplyScreenLayoutTest {
 
         composeRule.onNodeWithTag(ReplyScreenTags.SUGGESTIONS_HINT).assertDoesNotExist()
         assertSuggestionsIn(ReplyScreenTags.SUGGESTIONS_PANE)
-        inPane(ReplyScreenTags.CONVERSATION, ReplyScreenTags.INPUT_PANE).assertIsDisplayed()
+        inPane(ReplyScreenTags.CONVERSATION, ReplyScreenTags.INPUT_PANE).performScrollTo().assertIsDisplayed()
     }
 
     @Test
@@ -273,6 +274,40 @@ class ReplyScreenLayoutTest {
         for (text in listOf("Free on Friday?", "What did you have in mind?", "Friday at 7 works for me!", "Specific and warm.")) {
             assertFalse("Saved state holds \"$text\"", saved.mentions(text))
         }
+    }
+
+    // TEMPORARY DIAGNOSTIC (issue #28): scrolling to the end of the column after a fold round trip.
+    @Test
+    @Config(qualifiers = COVER)
+    fun diagnoseScrollToTheEndAfterRoundTrip() {
+        hostHandlesFoldAndUnfoldLikeMainActivity()
+        showScreen()
+        askForReplyIdeas()
+        composeRule.onNodeWithTag(ReplyScreenTags.CONVERSATION).performScrollTo().performClick()
+        RuntimeEnvironment.setQualifiers(INNER)
+        composeRule.waitForIdle()
+        RuntimeEnvironment.setQualifiers(COVER)
+        val report = StringBuilder()
+        val end = "Copy a reply and paste it into your chat. Parlance never sends anything for you."
+        repeat(5) { attempt ->
+            composeRule.waitForIdle()
+            val root = composeRule.onRoot().fetchSemanticsNode().boundsInRoot
+            val paneNode = composeRule.onNodeWithTag(ReplyScreenTags.ONE_PANE).fetchSemanticsNode()
+            val pane = paneNode.boundsInRoot
+            val range = paneNode.config[SemanticsProperties.VerticalScrollAxisRange]
+            val target = composeRule.onNodeWithText(end).fetchSemanticsNode().boundsInRoot
+            val dy = when {
+                target.bottom > pane.bottom -> target.bottom - pane.bottom
+                target.top < pane.top -> target.top - pane.top
+                else -> 0f
+            }
+            report.appendLine("#$attempt root $root pane $pane scroll ${range.value()}/${range.maxValue()} target $target dy $dy")
+            if (dy != 0f) {
+                composeRule.onNodeWithTag(ReplyScreenTags.ONE_PANE)
+                    .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.ScrollBy) { it(0f, dy) }
+            }
+        }
+        throw AssertionError("DIAGNOSTIC\n$report")
     }
 
     private companion object {

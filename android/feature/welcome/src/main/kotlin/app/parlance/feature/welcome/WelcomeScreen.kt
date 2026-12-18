@@ -69,8 +69,8 @@ private fun WelcomeContent(appName: String, edition: BuildEdition, versionName: 
         modifier = Modifier
             .widthIn(max = MaxContentWidth)
             .fillMaxWidth()
-            .padding(24.dp)
-            .testTag(WelcomeScreenTags.CONTENT),
+            .testTag(WelcomeScreenTags.CONTENT)
+            .padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {

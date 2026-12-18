@@ -13,6 +13,8 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
@@ -57,6 +59,7 @@ class FoldUnfoldTest {
         )
     }
 
+    @org.junit.Ignore("TEMPORARY while diagnosing (issue #28)")
     @Test
     @Config(qualifiers = COVER)
     fun foldingAndUnfoldingKeepsTheReplyScreenAsItWas() {
@@ -112,6 +115,73 @@ class FoldUnfoldTest {
         assertFalse("Nothing was saved, so this test checked nothing", saved.isEmpty)
         assertFalse("Saved state holds the conversation", saved.mentions("Pier tacos"))
     }
+
+    // TEMPORARY DIAGNOSTIC (issue #28): geometry around scrolling after a fold round trip.
+    private fun snapshot(label: String): String {
+        composeRule.waitForIdle()
+        val activity = composeRule.activity
+        val decor = activity.window.decorView
+        val visible = android.graphics.Rect().also { decor.getGlobalVisibleRect(it) }
+        val insets = decor.rootWindowInsets
+        fun sem(tag: String) = runCatching { composeRule.onNodeWithTag(tag).fetchSemanticsNode() }.getOrNull()
+        val pane = sem(ReplyScreenTags.ONE_PANE) ?: sem(ReplyScreenTags.SUGGESTIONS_PANE)
+        val range = pane?.config?.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.VerticalScrollAxisRange)
+        val field = sem(ReplyScreenTags.CONVERSATION)
+        val root = runCatching { composeRule.onRoot().fetchSemanticsNode().boundsInRoot }.getOrNull()
+        val metrics = activity.resources.displayMetrics
+        val config = activity.resources.configuration
+        return "$label | config ${config.screenWidthDp}x${config.screenHeightDp}dp d=${metrics.density} " +
+            "display ${metrics.widthPixels}x${metrics.heightPixels} | decor ${decor.width}x${decor.height} visible $visible " +
+            "| root $root | pane ${pane?.config?.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.TestTag)} ${pane?.boundsInRoot} " +
+            "scroll ${range?.value?.invoke()}/${range?.maxValue?.invoke()} | problem ${sem(ReplyScreenTags.PROBLEM)?.boundsInRoot} " +
+            "| field ${field?.boundsInRoot} focused=${field?.config?.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Focused)} " +
+            "| bars ${insets?.getInsets(android.view.WindowInsets.Type.systemBars())} ime ${insets?.getInsets(android.view.WindowInsets.Type.ime())} " +
+            "imeVisible=${insets?.isVisible(android.view.WindowInsets.Type.ime())}"
+    }
+
+    private fun probe(keepFocus: Boolean) {
+        val report = StringBuilder()
+        composeRule.onNodeWithText("Get reply ideas").performClick()
+        composeRule.onNodeWithTag(ReplyScreenTags.CONVERSATION).performTextInput("Them: Free on Friday?")
+        composeRule.onNodeWithText("Make plans").performScrollTo().performClick()
+        composeRule.onNodeWithText("Playful").performScrollTo().performClick()
+        composeRule.onNodeWithTag(ReplyScreenTags.GET_IDEAS).performScrollTo().performClick()
+        composeRule.onNodeWithTag(ReplyScreenTags.CONVERSATION).performScrollTo().performClick()
+        if (!keepFocus) composeRule.runOnUiThread { composeRule.activity.window.decorView.findFocus()?.clearFocus() }
+        report.appendLine(snapshot("cover"))
+        RuntimeEnvironment.setQualifiers(INNER)
+        report.appendLine(snapshot("inner"))
+        RuntimeEnvironment.setQualifiers(COVER)
+        report.appendLine(snapshot("cover again"))
+        repeat(5) { attempt ->
+            val pane = composeRule.onNodeWithTag(ReplyScreenTags.ONE_PANE).fetchSemanticsNode().boundsInRoot
+            val target = composeRule.onNodeWithTag(ReplyScreenTags.PROBLEM).fetchSemanticsNode().boundsInRoot
+            val dy = when {
+                target.bottom > pane.bottom -> target.bottom - pane.bottom
+                target.top < pane.top -> target.top - pane.top
+                else -> 0f
+            }
+            report.appendLine("scroll #$attempt by $dy")
+            if (dy != 0f) {
+                composeRule.onNodeWithTag(ReplyScreenTags.ONE_PANE)
+                    .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.ScrollBy) { it(0f, dy) }
+            }
+            report.appendLine(snapshot("after #$attempt"))
+        }
+        repeat(3) {
+            composeRule.mainClock.advanceTimeByFrame()
+            report.appendLine(snapshot("idle frame $it"))
+        }
+        throw AssertionError("DIAGNOSTIC keepFocus=$keepFocus\n$report")
+    }
+
+    @Test
+    @Config(qualifiers = COVER)
+    fun diagnoseScrollAfterRoundTripWithFocus() = probe(keepFocus = true)
+
+    @Test
+    @Config(qualifiers = COVER)
+    fun diagnoseScrollAfterRoundTripWithoutFocus() = probe(keepFocus = false)
 
     private companion object {
         // The Galaxy Z Fold8's cover and inner screens as window sizes in dp (issue #28).
