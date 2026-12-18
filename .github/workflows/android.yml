@@ -1,7 +1,8 @@
 name: Android
 
-# Builds, tests and lints the app when Android files change, checks the test
-# APK, and publishes main's test build to the test-latest release.
+# Builds, tests and lints the app when Android files change, and builds and
+# checks the release APK the owner installs. Each passing build of main
+# publishes it as Parlance.apk to the parlance-latest release.
 
 on:
   push:
@@ -48,57 +49,72 @@ jobs:
 
       - name: Build, test and lint
         working-directory: android
-        # Unit tests: every module (testDebugUnitTest; the pure Kotlin modules
-        # answer to that name too). Lint: the app and every Android library
-        # module (lintDebug).
+        # The release APK (issue #41). Unit tests: every module
+        # (testDebugUnitTest; the pure Kotlin modules answer to that name too).
+        # Lint: the app and every Android library module (lintDebug). Debug
+        # builds are only for these tests, so no debug APK is made.
         run: >-
           gradle --stacktrace
-          :app:assembleDebug
+          :app:assembleRelease
           testDebugUnitTest
           lintDebug
 
-      - name: Check the test APK
-        # One APK: package app.parlance.debug, named Parlance, native code for
-        # arm64-v8a only, and signed with the checked-in test key, so it
-        # installs over the last test build.
+      - name: Check the release APK
+        # The APK the owner installs: package app.parlance, named Parlance, not
+        # debuggable, versionCode from this run's number, native code for
+        # arm64-v8a only, and signed with the checked-in test key only, so it
+        # installs over the last build.
         env:
           TEST_CERT_SHA256: 7931477e4a090e809fefa378888d0e953d52787d79588da41c0e1cd8dd61a133
+          RUN_NUMBER: ${{ github.run_number }}
         run: |
           set -euo pipefail
           tools="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)"
           shopt -s nullglob
-          apks=(android/app/build/outputs/apk/debug/*.apk)
+          apks=(android/app/build/outputs/apk/release/*.apk)
           if [ "${#apks[@]}" -ne 1 ]; then
-            echo "::error::Expected one test APK, found ${#apks[@]}: ${apks[*]}"
+            echo "::error::Expected one release APK, found ${#apks[@]}: ${apks[*]}"
             exit 1
           fi
           apk="${apks[0]}"
           echo "== ${apk##*/} ($(du -h "$apk" | cut -f1))"
           badging="$("${tools}aapt2" dump badging "$apk")"
-          grep -E "^(package|minSdkVersion|targetSdkVersion|application-label|native-code):" <<<"$badging" || true
+          grep -E "^(package|minSdkVersion|targetSdkVersion|application-label|native-code):|^application-debuggable" <<<"$badging" || true
+          manifest="$("${tools}aapt2" dump xmltree --file AndroidManifest.xml "$apk")"
           libs="$(unzip -Z1 "$apk" | grep -E "^lib/.*[^/]$" || true)"
           echo "${libs:-No native libraries}"
-          certs="$("${tools}apksigner" verify --print-certs "$apk")"
-          grep -E "certificate (DN|SHA-256 digest):" <<<"$certs" || true
+          certs="$("${tools}apksigner" verify --verbose --print-certs "$apk")"
+          grep -E "^Verified using v[0-9.]+ |^Number of signers|certificate (DN|SHA-256 digest):" <<<"$certs" || true
           digests="$(grep -oE "certificate SHA-256 digest: [0-9a-f]+" <<<"$certs" | sort -u || true)"
           fail() { echo "::error::$1"; exit 1; }
-          grep -q "^package: name='app.parlance.debug' " <<<"$badging" \
-            || fail "The package name isn't app.parlance.debug."
+          grep -q "^package: name='app.parlance' " <<<"$badging" \
+            || fail "The package name isn't app.parlance."
           grep -qx "application-label:'Parlance'" <<<"$badging" \
             || fail "The app's name isn't Parlance."
+          grep -q "^package: .* versionCode='${RUN_NUMBER}' " <<<"$badging" \
+            || fail "The versionCode isn't this run's number (${RUN_NUMBER})."
+          if grep -q "^application-debuggable" <<<"$badging"; then
+            fail "aapt2 reports the APK as debuggable."
+          fi
+          if grep -E "^ *A: .*:debuggable\(" <<<"$manifest"; then
+            fail "The manifest sets android:debuggable (line above)."
+          fi
+          if grep -E "^ *A: .*:testOnly\(" <<<"$manifest"; then
+            fail "The manifest marks the APK as test-only (line above), so it wouldn't install from a download."
+          fi
           [ -n "$libs" ] || fail "The APK has no native libraries (SQLCipher's are missing)."
           if grep -v "^lib/arm64-v8a/" <<<"$libs"; then
             fail "The APK has native code for CPUs other than arm64-v8a (listed above)."
           fi
           [ "$digests" = "certificate SHA-256 digest: $TEST_CERT_SHA256" ] \
             || fail "The APK isn't signed with the checked-in test key only."
-          echo "The test APK passed every check."
+          echo "The release APK passed every check."
 
-      - name: Upload the test APK
+      - name: Upload the release APK
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: parlance-debug-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          name: parlance-apk
+          path: android/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 14
 
@@ -112,9 +128,9 @@ jobs:
             android/**/build/test-results
           retention-days: 7
 
-  publish-test-build:
-    name: Publish test build
-    # Only builds of main, after the build and tests have passed.
+  publish:
+    name: Publish Parlance
+    # Only builds of main, after the build, tests and APK checks have passed.
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: [android]
     runs-on: ubuntu-latest
@@ -125,19 +141,20 @@ jobs:
       - name: Download the APK
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: parlance-debug-apk
+          name: parlance-apk
           path: apk
 
-      - name: Replace the test-latest release
+      - name: Replace the parlance-latest release
+        # test-latest and Parlance-test.apk are no longer updated (issue #41).
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          cp "$(find apk -name app-debug.apk)" Parlance-test.apk
-          gh release delete test-latest --yes --cleanup-tag || true
-          gh release create test-latest Parlance-test.apk \
+          cp "$(find apk -name app-release.apk)" Parlance.apk
+          gh release delete parlance-latest --yes --cleanup-tag || true
+          gh release create parlance-latest Parlance.apk \
             --prerelease \
             --target "$GITHUB_SHA" \
-            --title "Test build ${GITHUB_RUN_NUMBER}" \
-            --notes "Newest test build of main (commit ${GITHUB_SHA::7}). Install Parlance-test.apk: it updates the Parlance test app on your phone. Signed with the test key, for testing only."
+            --title "Parlance build ${GITHUB_RUN_NUMBER}" \
+            --notes "Newest build of main (build ${GITHUB_RUN_NUMBER}, commit ${GITHUB_SHA::7}). Install Parlance.apk: it updates Parlance on your phone. The first time, uninstall the old Parlance test app before installing (docs/OWNER_SETUP.md)."
