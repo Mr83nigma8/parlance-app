@@ -66,7 +66,7 @@ class KeyboardReturn(
         cancel()
         val main = switcher.mainKeyboardId()
         if (main != null && switcher.switchTo(main)) {
-            checkLater(::tryPreviousKeyboard)
+            checkLater { tryPreviousKeyboard() }
             return ReturnStep.MAIN_KEYBOARD
         }
         return tryPreviousKeyboard()
@@ -80,7 +80,7 @@ class KeyboardReturn(
 
     private fun tryPreviousKeyboard(): ReturnStep {
         if (switcher.switchToPrevious()) {
-            checkLater(::showKeyboardList)
+            checkLater { showKeyboardList() }
             return ReturnStep.PREVIOUS_KEYBOARD
         }
         return showKeyboardList()
@@ -91,7 +91,7 @@ class KeyboardReturn(
         return ReturnStep.KEYBOARD_LIST
     }
 
-    private fun checkLater(nextStep: () -> ReturnStep) {
+    private fun checkLater(nextStep: () -> Unit) {
         cancelCheck = scheduler.schedule(checkDelayMillis) {
             cancelCheck = null
             if (switcher.isStillShowing()) nextStep()

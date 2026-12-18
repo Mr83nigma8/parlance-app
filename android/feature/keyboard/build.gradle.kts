@@ -10,6 +10,13 @@ android {
     namespace = "app.parlance.feature.keyboard"
 }
 
+// CI's log shows why a test failed, since its reports can't be downloaded from here.
+tasks.withType<Test>().configureEach {
+    testLogging {
+        exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+    }
+}
+
 dependencies {
     // ReplyHandoff: the chosen reply, in memory only.
     implementation(project(":core:common"))

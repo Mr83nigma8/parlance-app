@@ -113,7 +113,8 @@ class KeyboardPanelLayoutTest {
             val textWidth = view.width - view.totalPaddingLeft - view.totalPaddingRight
             for (line in 0 until layout.lineCount) {
                 assertEquals("$name: line $line is cut short", 0, layout.getEllipsisCount(line))
-                assertTrue("$name: line $line is too wide", layout.getLineWidth(line) <= textWidth + 1f)
+                // getLineMax leaves out the space a line breaks after, which may hang past the edge unseen.
+                assertTrue("$name: line $line is too wide", layout.getLineMax(line) <= textWidth + 1f)
             }
             val textHeight = view.height - view.extendedPaddingTop - view.extendedPaddingBottom
             if (view.id == R.id.keyboard_reply) {
