@@ -47,6 +47,37 @@ class ReplyHandoffTest {
     }
 
     @Test
+    fun peekShowsTheReplyWithoutTakingIt() {
+        handoff.offer("Friday works!")
+
+        assertEquals("Friday works!", handoff.peek())
+        assertEquals("Friday works!", handoff.peek())
+        assertTrue(handoff.hasPending())
+    }
+
+    @Test
+    fun peekForgetsAnExpiredReply() {
+        handoff.offer("Friday works!")
+        now = 1_001
+
+        assertNull(handoff.peek())
+        // Forgotten, not just hidden: turning the clock back doesn't bring it back.
+        now = 0
+        assertNull(handoff.peek())
+    }
+
+    @Test
+    fun clearAfterInsertingLeavesNothingWaiting() {
+        handoff.offer("Friday works!")
+        assertEquals("Friday works!", handoff.peek())
+
+        handoff.clear()
+
+        assertNull(handoff.peek())
+        assertFalse(handoff.hasPending())
+    }
+
+    @Test
     fun clearForgetsTheReply() {
         handoff.offer("Friday works!")
         handoff.clear()

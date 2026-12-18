@@ -3,9 +3,10 @@ package app.parlance.core.common
 /**
  * Holds the one reply the person chose with "Use with Parlance Keyboard", for the keyboard to insert.
  *
- * It lives in memory only, never on disk. The keyboard reads it once with [take], and a reply that
- * isn't picked up within [timeToLiveMillis] is dropped, so a private message doesn't linger. It's
- * thread-safe because the keyboard works on its own threads.
+ * It lives in memory only, never on disk. Parlance Keyboard shows it with [peek] and forgets it
+ * with [clear] once it's inserted (or reads it once with [take]). A reply that isn't used within
+ * [timeToLiveMillis] is dropped, so a private message doesn't linger. It's thread-safe, so it stays
+ * correct whichever thread the keyboard or the reply screen calls it from.
  */
 class ReplyHandoff(
     private val timeToLiveMillis: Long = DEFAULT_TIME_TO_LIVE_MILLIS,
@@ -28,6 +29,16 @@ class ReplyHandoff(
         val text = pending?.takeIf { isFresh() }
         clear()
         return text
+    }
+
+    /**
+     * The waiting reply, left in place, so the keyboard can show it before inserting it. Null if
+     * there's none or it has expired; an expired reply is forgotten here.
+     */
+    @Synchronized
+    fun peek(): String? {
+        if (pending != null && !isFresh()) clear()
+        return pending
     }
 
     /** True while a reply is waiting and hasn't expired. */

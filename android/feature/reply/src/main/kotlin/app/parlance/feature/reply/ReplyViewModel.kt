@@ -13,6 +13,9 @@ import app.parlance.core.gateway.ReplyOutcome
 import app.parlance.core.gateway.ReplyRepository
 import app.parlance.core.gateway.ReplyRequestBuilder
 import app.parlance.core.gateway.ReplyTone
+import app.parlance.feature.keyboard.KeyboardReadiness
+import app.parlance.feature.keyboard.KeyboardSetup
+import app.parlance.feature.keyboard.readiness
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.Job
@@ -31,6 +34,7 @@ data class ReplyUiState(
     val outcome: ReplyOutcome?,
     val copiedIndex: Int?,
     val savedForKeyboardIndex: Int?,
+    val keyboardReadiness: KeyboardReadiness,
 ) {
     val canClear: Boolean get() = conversationText.isNotEmpty() || namesText.isNotEmpty() || outcome != null || isLoading
 
@@ -48,6 +52,7 @@ class ReplyViewModel @Inject constructor(
     private val repository: ReplyRepository,
     private val keyboardHandoff: ReplyHandoff,
     sharedConversations: SharedConversationInbox,
+    private val keyboardSetup: KeyboardSetup,
 ) : ViewModel() {
 
     private var conversationText by mutableStateOf(sharedConversations.take().orEmpty())
@@ -58,6 +63,7 @@ class ReplyViewModel @Inject constructor(
     private var outcome by mutableStateOf<ReplyOutcome?>(null)
     private var copiedIndex by mutableStateOf<Int?>(null)
     private var savedForKeyboardIndex by mutableStateOf<Int?>(null)
+    private var keyboardReadiness by mutableStateOf(keyboardSetup.readiness())
     private var requestJob: Job? = null
 
     private val messages by derivedStateOf { ConversationParser.parse(conversationText) }
@@ -85,6 +91,7 @@ class ReplyViewModel @Inject constructor(
             outcome = outcome,
             copiedIndex = copiedIndex,
             savedForKeyboardIndex = savedForKeyboardIndex,
+            keyboardReadiness = keyboardReadiness,
         )
     }
 
@@ -132,11 +139,23 @@ class ReplyViewModel @Inject constructor(
         copiedIndex = index
     }
 
-    /** Keeps the chosen suggestion for Parlance Keyboard, in memory (see [ReplyHandoff]). */
+    /**
+     * Keeps the chosen suggestion for Parlance Keyboard, in memory for 10 minutes (see
+     * [ReplyHandoff]), and checks whether the keyboard is ready, so the screen says what to do next.
+     */
     fun onUseWithKeyboard(index: Int) {
         val suggestion = (outcome as? ReplyOutcome.Suggestions)?.suggestions?.getOrNull(index) ?: return
         keyboardHandoff.offer(suggestion.text)
         savedForKeyboardIndex = index
+        keyboardReadiness = keyboardSetup.readiness()
+    }
+
+    /**
+     * The screen is showing again, perhaps after the owner turned on Parlance Keyboard or chose a
+     * main keyboard in Settings: check again.
+     */
+    fun onScreenResumed() {
+        keyboardReadiness = keyboardSetup.readiness()
     }
 
     /** Forgets the conversation, the names, the suggestions and any reply waiting for the keyboard. */

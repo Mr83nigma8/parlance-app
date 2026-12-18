@@ -43,6 +43,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import app.parlance.core.designsystem.adaptive.AdaptivePanes
 import app.parlance.core.designsystem.adaptive.PaneLayout
 import app.parlance.core.designsystem.adaptive.currentPaneLayout
@@ -51,6 +52,8 @@ import app.parlance.core.gateway.ReplyOutcome
 import app.parlance.core.gateway.ReplySuggestion
 import app.parlance.core.gateway.ReplyTone
 import app.parlance.core.gateway.Speaker
+import app.parlance.feature.keyboard.KeyboardReadiness
+import app.parlance.feature.keyboard.openKeyboardList
 
 /** Test tags for the reply screen's controls, used by UI tests here and in the app. */
 object ReplyScreenTags {
@@ -87,13 +90,22 @@ object ReplyScreenTags {
 
     fun useWithKeyboard(index: Int): String = "reply_keyboard_$index"
 
+    /** What to do next, under the suggestion handed to Parlance Keyboard. */
+    const val KEYBOARD_GUIDE = "reply_keyboard_guide"
+
+    /** Opens the phone's keyboard list, when Parlance Keyboard isn't turned on yet. */
+    const val OPEN_KEYBOARD_LIST = "reply_open_keyboard_list"
+
+    /** Opens Settings to choose the main keyboard, when none is chosen yet. */
+    const val CHOOSE_MAIN_KEYBOARD = "reply_choose_main_keyboard"
+
     fun why(index: Int): String = "reply_why_$index"
 }
 
 /**
  * The reply screen: paste or share a conversation, say who sent each message, pick a goal and a
- * tone, then copy one of the suggested replies. Parlance never sends anything itself. Suggestions
- * come from Gemini with the owner's key, which is set in Settings.
+ * tone, then copy one of the suggested replies or insert it with Parlance Keyboard. Parlance never
+ * sends anything itself. Suggestions come from Gemini with the owner's key, which is set in Settings.
  *
  * Narrow windows, such as the Galaxy Z Fold8's cover screen, show one column. Wide windows, such
  * as the inner screen, show the conversation, goal and tone in one pane and the suggestions in
@@ -108,6 +120,11 @@ fun ReplyScreen(
 ) {
     val context = LocalContext.current
     val clipLabel = stringResource(R.string.reply_clip_label)
+    // Back from the phone's keyboard list or from Settings: check Parlance Keyboard again.
+    LifecycleResumeEffect(viewModel) {
+        viewModel.onScreenResumed()
+        onPauseOrDispose {}
+    }
     ReplyContent(
         state = viewModel.state,
         onBack = onBack,
@@ -125,6 +142,7 @@ fun ReplyScreen(
             viewModel.onCopied(index)
         },
         onUseWithKeyboard = viewModel::onUseWithKeyboard,
+        onOpenKeyboardList = { openKeyboardList(context) },
         paneLayout = currentPaneLayout(),
         modifier = modifier,
     )
@@ -145,6 +163,7 @@ private fun ReplyContent(
     onGetReplies: () -> Unit,
     onCopy: (index: Int, text: String) -> Unit,
     onUseWithKeyboard: (Int) -> Unit,
+    onOpenKeyboardList: () -> Unit,
     paneLayout: PaneLayout,
     modifier: Modifier = Modifier,
 ) {
@@ -190,6 +209,7 @@ private fun ReplyContent(
                     onOpenSettings = onOpenSettings,
                     onCopy = onCopy,
                     onUseWithKeyboard = onUseWithKeyboard,
+                    onOpenKeyboardList = onOpenKeyboardList,
                 )
             },
         )
@@ -337,6 +357,7 @@ private fun Results(
     onOpenSettings: () -> Unit,
     onCopy: (Int, String) -> Unit,
     onUseWithKeyboard: (Int) -> Unit,
+    onOpenKeyboardList: () -> Unit,
 ) {
     val outcome = state.outcome
     when {
@@ -352,8 +373,11 @@ private fun Results(
             suggestions = outcome.suggestions,
             copiedIndex = state.copiedIndex,
             savedForKeyboardIndex = state.savedForKeyboardIndex,
+            keyboardReadiness = state.keyboardReadiness,
             onCopy = onCopy,
             onUseWithKeyboard = onUseWithKeyboard,
+            onOpenKeyboardList = onOpenKeyboardList,
+            onOpenSettings = onOpenSettings,
         )
 
         outcome != null -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -408,8 +432,11 @@ private fun SuggestionList(
     suggestions: List<ReplySuggestion>,
     copiedIndex: Int?,
     savedForKeyboardIndex: Int?,
+    keyboardReadiness: KeyboardReadiness,
     onCopy: (Int, String) -> Unit,
     onUseWithKeyboard: (Int) -> Unit,
+    onOpenKeyboardList: () -> Unit,
+    onOpenSettings: () -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         suggestions.forEachIndexed { index, suggestion ->
@@ -418,8 +445,11 @@ private fun SuggestionList(
                 suggestion = suggestion,
                 copied = copiedIndex == index,
                 savedForKeyboard = savedForKeyboardIndex == index,
+                keyboardReadiness = keyboardReadiness,
                 onCopy = { onCopy(index, suggestion.text) },
                 onUseWithKeyboard = { onUseWithKeyboard(index) },
+                onOpenKeyboardList = onOpenKeyboardList,
+                onOpenSettings = onOpenSettings,
             )
         }
         Text(
@@ -436,8 +466,11 @@ private fun SuggestionCard(
     suggestion: ReplySuggestion,
     copied: Boolean,
     savedForKeyboard: Boolean,
+    keyboardReadiness: KeyboardReadiness,
     onCopy: () -> Unit,
     onUseWithKeyboard: () -> Unit,
+    onOpenKeyboardList: () -> Unit,
+    onOpenSettings: () -> Unit,
 ) {
     var showWhy by remember(suggestion) { mutableStateOf(false) }
     Card(modifier = Modifier.fillMaxWidth().testTag(ReplyScreenTags.suggestion(index))) {
@@ -459,10 +492,45 @@ private fun SuggestionCard(
                 onClick = onUseWithKeyboard,
                 modifier = Modifier.fillMaxWidth().testTag(ReplyScreenTags.useWithKeyboard(index)),
             ) {
-                Text(stringResource(R.string.reply_use_with_keyboard))
+                Text(stringResource(if (savedForKeyboard) R.string.reply_keyboard_ready else R.string.reply_use_with_keyboard))
             }
             if (savedForKeyboard) {
-                Text(stringResource(R.string.reply_saved_for_keyboard), style = MaterialTheme.typography.bodySmall)
+                KeyboardGuide(keyboardReadiness, onOpenKeyboardList, onOpenSettings)
+            }
+        }
+    }
+}
+
+/**
+ * What to do next with the reply handed to Parlance Keyboard: how to insert it, or first how to
+ * turn the keyboard on (steps checked against Samsung's One UI, issue #27), or a tip to choose the
+ * main keyboard it switches back to.
+ */
+@Composable
+private fun KeyboardGuide(readiness: KeyboardReadiness, onOpenKeyboardList: () -> Unit, onOpenSettings: () -> Unit) {
+    Column(
+        modifier = Modifier.fillMaxWidth().testTag(ReplyScreenTags.KEYBOARD_GUIDE),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        if (readiness == KeyboardReadiness.TURNED_OFF) {
+            Text(stringResource(R.string.reply_keyboard_off_title), style = MaterialTheme.typography.titleSmall)
+            Text(stringResource(R.string.reply_keyboard_off_steps), style = MaterialTheme.typography.bodyMedium)
+            Button(
+                onClick = onOpenKeyboardList,
+                modifier = Modifier.fillMaxWidth().testTag(ReplyScreenTags.OPEN_KEYBOARD_LIST),
+            ) {
+                Text(stringResource(R.string.reply_open_keyboard_list))
+            }
+        } else {
+            Text(stringResource(R.string.reply_keyboard_how), style = MaterialTheme.typography.bodyMedium)
+        }
+        if (readiness == KeyboardReadiness.NO_MAIN_KEYBOARD) {
+            Text(stringResource(R.string.reply_keyboard_choose_main), style = MaterialTheme.typography.bodyMedium)
+            OutlinedButton(
+                onClick = onOpenSettings,
+                modifier = Modifier.testTag(ReplyScreenTags.CHOOSE_MAIN_KEYBOARD),
+            ) {
+                Text(stringResource(R.string.reply_open_settings))
             }
         }
     }

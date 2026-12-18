@@ -9,6 +9,7 @@ import app.parlance.core.gateway.ReplyOutcome
 import app.parlance.core.gateway.ReplySuggestion
 import app.parlance.core.gateway.ReplyTone
 import app.parlance.core.gateway.Speaker
+import app.parlance.feature.keyboard.KeyboardReadiness
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -47,7 +48,9 @@ class ReplyViewModelTest {
         Dispatchers.resetMain()
     }
 
-    private fun viewModel() = ReplyViewModel(repository, handoff, inbox)
+    private val keyboards = FakeKeyboardSetup()
+
+    private fun viewModel() = ReplyViewModel(repository, handoff, inbox, keyboards)
 
     @Test
     fun startsWithTheSharedConversationAndTakesItOnce() {
@@ -101,6 +104,27 @@ class ReplyViewModelTest {
 
         assertEquals(0, viewModel.state.savedForKeyboardIndex)
         assertEquals("Friday at 7 works for me!", handoff.take())
+    }
+
+    @Test
+    fun theKeyboardIsCheckedWhenAReplyIsHandedOverAndWhenTheScreenComesBack() {
+        keyboards.parlanceOn = false
+        val viewModel = viewModel()
+        viewModel.onConversationChange("Them: Free on Friday?")
+        viewModel.onGetReplies()
+
+        viewModel.onUseWithKeyboard(0)
+        assertEquals(KeyboardReadiness.TURNED_OFF, viewModel.state.keyboardReadiness)
+
+        // The owner turned Parlance Keyboard on in the phone's settings, but chose no main keyboard.
+        keyboards.parlanceOn = true
+        keyboards.main = null
+        viewModel.onScreenResumed()
+        assertEquals(KeyboardReadiness.NO_MAIN_KEYBOARD, viewModel.state.keyboardReadiness)
+
+        keyboards.main = TEST_MAIN_KEYBOARD
+        viewModel.onScreenResumed()
+        assertEquals(KeyboardReadiness.READY, viewModel.state.keyboardReadiness)
     }
 
     @Test

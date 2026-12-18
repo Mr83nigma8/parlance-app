@@ -12,6 +12,8 @@ import app.parlance.core.gateway.GeminiApiKey
 import app.parlance.core.gateway.GeminiKeyTester
 import app.parlance.core.gateway.KeyTestResult
 import app.parlance.core.gateway.StoredKey
+import app.parlance.feature.keyboard.KeyboardChoice
+import app.parlance.feature.keyboard.KeyboardSetup
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.launch
@@ -29,6 +31,17 @@ sealed interface KeyStatus {
     }
 }
 
+/** Parlance Keyboard's part of Settings: whether it's on, and the main keyboard it switches back to. */
+data class KeyboardSettings(
+    val parlanceKeyboardOn: Boolean,
+    /** The keyboards turned on in the phone's settings, other than Parlance Keyboard. */
+    val choices: List<KeyboardChoice>,
+    /** The chosen main keyboard, if it's still turned on. */
+    val mainKeyboardId: String?,
+    /** A main keyboard was chosen, but it has since been turned off. */
+    val mainKeyboardTurnedOff: Boolean,
+)
+
 /** What the Settings screen shows. [toString] never shows the key or what's typed. */
 data class SettingsUiState(
     val key: KeyStatus,
@@ -43,6 +56,7 @@ data class SettingsUiState(
     val limitInput: String,
     val limitInvalid: Boolean,
     val limitSaved: Boolean,
+    val keyboard: KeyboardSettings,
 ) {
     val canSaveKey: Boolean get() = keyInput.isNotBlank()
 
@@ -59,6 +73,7 @@ class SettingsViewModel @Inject constructor(
     private val keyStore: GeminiKeyStore,
     private val cap: DailyRequestCap,
     private val keyTester: GeminiKeyTester,
+    private val keyboardSetup: KeyboardSetup,
 ) : ViewModel() {
 
     private var key by mutableStateOf<KeyStatus>(KeyStatus.Loading)
@@ -73,6 +88,7 @@ class SettingsViewModel @Inject constructor(
     private var limitInput by mutableStateOf(usage.limit.toString())
     private var limitInvalid by mutableStateOf(false)
     private var limitSaved by mutableStateOf(false)
+    private var keyboard by mutableStateOf(readKeyboards())
 
     /** Everything the screen shows, recomputed when any part of it changes. */
     val state: SettingsUiState by derivedStateOf {
@@ -89,6 +105,7 @@ class SettingsViewModel @Inject constructor(
             limitInput = limitInput,
             limitInvalid = limitInvalid,
             limitSaved = limitSaved,
+            keyboard = keyboard,
         )
     }
 
@@ -181,9 +198,32 @@ class SettingsViewModel @Inject constructor(
         limitSaved = true
     }
 
+    /** Settings is showing again, perhaps after the owner turned a keyboard on or off: read the list again. */
+    fun onRefreshKeyboards() {
+        keyboard = readKeyboards()
+    }
+
+    /** Remembers the keyboard Parlance Keyboard switches back to. Only its ID is stored. */
+    fun onChooseMainKeyboard(id: String) {
+        keyboardSetup.chooseMainKeyboard(id)
+        keyboard = readKeyboards()
+    }
+
     override fun onCleared() {
         // The screen closed: forget anything typed.
         keyInput = ""
+    }
+
+    private fun readKeyboards(): KeyboardSettings {
+        val choices = keyboardSetup.switchBackChoices()
+        val chosen = keyboardSetup.mainKeyboardId()
+        val usable = chosen?.takeIf { id -> choices.any { it.id == id } }
+        return KeyboardSettings(
+            parlanceKeyboardOn = keyboardSetup.isParlanceKeyboardOn(),
+            choices = choices,
+            mainKeyboardId = usable,
+            mainKeyboardTurnedOff = chosen != null && usable == null,
+        )
     }
 
     private suspend fun readKey(): KeyStatus = when (val stored = keyStore.storedKey()) {

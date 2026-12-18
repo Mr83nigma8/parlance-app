@@ -9,11 +9,21 @@ android {
     namespace = "app.parlance.feature.reply"
 }
 
+// CI's log shows why a test failed, since its reports can't be downloaded from here.
+tasks.withType<Test>().configureEach {
+    testLogging {
+        exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+    }
+}
+
 dependencies {
     implementation(project(":core:common"))
     implementation(project(":core:designsystem"))
     implementation(project(":core:gateway"))
+    // Parlance Keyboard: whether it's turned on, and the phone's keyboard list.
+    implementation(project(":feature:keyboard"))
     implementation(libs.androidx.navigation3.runtime)
+    implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.lifecycle.viewmodel.core)
     implementation(libs.androidx.hilt.lifecycle.viewmodel.compose)
     implementation(libs.kotlinx.coroutines.android)
