@@ -28,7 +28,7 @@ import okhttp3.ResponseBody
  */
 data class GeminiConfig(
     val baseUrl: String = "https://generativelanguage.googleapis.com/",
-    val model: String = "gemini-3.8-flash",
+    val model: String = "gemini-4-hydrogen",
     val maxOutputTokens: Int = 4096,
     val thinkingLevel: String = "low",
 ) {

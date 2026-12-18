@@ -96,7 +96,7 @@ class GeminiServiceTest {
                 }
             }
             putJsonObject("usageMetadata") { put("totalTokenCount", 321) }
-            put("modelVersion", "gemini-3.8-flash")
+            put("modelVersion", "gemini-4-hydrogen")
         }.toString()
 
     private fun errorBody(code: Int, status: String, vararg details: JsonObject): String = buildJsonObject {
@@ -129,7 +129,7 @@ class GeminiServiceTest {
 
         val sent = server.takeRequest()
         assertEquals("POST", sent.method)
-        assertEquals("/v1beta/models/gemini-3.8-flash:generateContent", sent.target)
+        assertEquals("/v1beta/models/gemini-4-hydrogen:generateContent", sent.target)
         assertEquals(TEST_KEY_TEXT, sent.headers[API_KEY_HEADER])
         assertEquals("application/json; charset=utf-8", sent.headers["Content-Type"])
         val body = sent.body!!.utf8()
@@ -361,7 +361,7 @@ class GeminiServiceTest {
         assertEquals(KeyTestResult.Works, runBlocking { service().testKey() })
 
         val sent = server.takeRequest()
-        assertEquals("/v1beta/models/gemini-3.8-flash:generateContent", sent.target)
+        assertEquals("/v1beta/models/gemini-4-hydrogen:generateContent", sent.target)
         assertEquals(TEST_KEY_TEXT, sent.headers[API_KEY_HEADER])
         val json = Json.parseToJsonElement(sent.body!!.utf8()).jsonObject
         assertNull("No conversation and no rules", json["systemInstruction"])
@@ -397,7 +397,7 @@ class GeminiServiceTest {
         assertFalse(client.followRedirects)
         assertFalse(client.followSslRedirects)
         assertEquals("https://generativelanguage.googleapis.com/", GeminiConfig.DEFAULT.baseUrl)
-        assertEquals("gemini-3.8-flash", GeminiConfig.DEFAULT.model)
+        assertEquals("gemini-4-hydrogen", GeminiConfig.DEFAULT.model)
     }
 
     @Test
