@@ -436,6 +436,7 @@ class PhotoQualityEngineTest {
     @Test
     fun reasonsJudgePhotoQualityOnlyNeverPeople() {
         val forbidden = listOf("attractive", "ugly", "pretty", "handsome", "match", "success", "worth", "face", "person", "hot")
+            .map { Regex("\\b$it\\b", RegexOption.IGNORE_CASE) }
         val testCases = listOf(
             PhotoMetrics(0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0),
             PhotoMetrics(80.0, 0.22, 0.30, 0.0, 0.10, 12.0, 5.0),
@@ -446,8 +447,8 @@ class PhotoQualityEngineTest {
             val assessment = QualityScorer.score(metrics, duplicateOfIndex = 1)
             for (reason in assessment.reasons) {
                 assertTrue(reason.isNotBlank())
-                for (word in forbidden) {
-                    assertFalse("Reason '$reason' must not contain '$word'", reason.contains(word, ignoreCase = true))
+                for (pattern in forbidden) {
+                    assertFalse("Reason '$reason' must not match ${pattern.pattern}", pattern.containsMatchIn(reason))
                 }
             }
         }

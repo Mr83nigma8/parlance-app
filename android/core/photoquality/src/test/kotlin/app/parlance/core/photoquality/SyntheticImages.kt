@@ -98,24 +98,24 @@ internal object SyntheticImages {
                 var b: Int
 
                 if (variant == 0) {
-                    // Sky gradient on top, meadow on bottom
+                    // Sunlit sky (brighter on left, deeper blue on right) over rolling hills
                     if (ny < 0.55) {
-                        r = (40 + 140 * (1.0 - ny / 0.55)).roundToInt()
-                        g = (110 + 95 * (1.0 - ny / 0.55)).roundToInt()
-                        b = (195 + 45 * ny).roundToInt()
+                        r = (215 - 140 * nx - 25 * (ny / 0.55)).roundToInt()
+                        g = (220 - 95 * nx - 20 * (ny / 0.55)).roundToInt()
+                        b = (240 - 30 * nx + 10 * (ny / 0.55)).roundToInt()
                     } else {
-                        val stripe = if (((x / max(4, width / 32)) and 1) == 0) 32 else -32
-                        r = (65 + 40 * nx + stripe).roundToInt()
-                        g = (135 + 40 * (1.0 - ny) + stripe).roundToInt()
-                        b = (55 + 25 * nx + stripe / 2).roundToInt()
+                        val hill = 0.08 * sin(nx * PI * 2.0)
+                        r = (35 + 100 * nx + if (ny > 0.75 + hill) 20 else 0).roundToInt()
+                        g = (65 + 75 * (1.0 - nx) + if (ny < 0.75 + hill) 20 else -15).roundToInt()
+                        b = (35 + 45 * nx).roundToInt()
                     }
                     // Bright warm disc in upper-left
                     val dx = nx - 0.22
                     val dy = ny - 0.22
-                    if (dx * dx + dy * dy < 0.014) {
+                    if (dx * dx + dy * dy < 0.015) {
                         r = 242; g = 212; b = 72
                     }
-                    // Crisp coral and charcoal block on right
+                    // Crisp coral and charcoal architectural block on right
                     if (nx in 0.62..0.86 && ny in 0.28..0.72) {
                         val window = (((x / max(4, width / 40)) + (y / max(4, height / 30))) and 1) == 0
                         if (window) {
@@ -124,19 +124,24 @@ internal object SyntheticImages {
                             r = 58; g = 30; b = 42
                         }
                     }
-                    // Teal accent bar on lower-left
-                    if (nx in 0.12..0.42 && ny in 0.62..0.82) {
-                        r = 36; g = 175; b = 180
+                    // Crisp teal and cream tile block on lower-left
+                    if (nx in 0.10..0.40 && ny in 0.62..0.84) {
+                        val tile = (((x / max(4, width / 40)) + (y / max(4, height / 30))) and 1) == 0
+                        if (tile) {
+                            r = 42; g = 185; b = 190
+                        } else {
+                            r = 215; g = 228; b = 220
+                        }
                     }
                 } else {
                     // Structurally opposite layout: dark left, bright diagonal right, purple grid
                     if (nx < 0.45) {
-                        r = (35 + 45 * ny).roundToInt()
-                        g = (30 + 50 * nx).roundToInt()
+                        r = (35 + 45 * ny + 30 * nx).roundToInt()
+                        g = (30 + 50 * nx + 20 * ny).roundToInt()
                         b = (85 + 110 * (1.0 - ny)).roundToInt()
                     } else {
-                        r = (210 - 90 * ny).roundToInt()
-                        g = (175 - 70 * (nx - 0.45)).roundToInt()
+                        r = (225 - 80 * ny - 25 * (nx - 0.45)).roundToInt()
+                        g = (190 - 70 * (nx - 0.45)).roundToInt()
                         b = (70 + 120 * ny).roundToInt()
                     }
                     // Bright circle in bottom-right
