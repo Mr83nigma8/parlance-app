@@ -11,7 +11,6 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.DpRect
-import app.parlance.core.common.BuildEdition
 import app.parlance.core.designsystem.adaptive.MaxContentWidth
 import app.parlance.core.designsystem.theme.ParlanceTheme
 import kotlin.math.abs
@@ -41,7 +40,6 @@ class WelcomeScreenLayoutTest {
             ParlanceTheme {
                 WelcomeScreen(
                     appName = "Parlance",
-                    edition = BuildEdition.PLAY_SAFE,
                     versionName = "0.1.0",
                     onGetReplyIdeas = {},
                 )
@@ -53,7 +51,7 @@ class WelcomeScreenLayoutTest {
         composeRule.onNodeWithText("Parlance").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("Confidence. Amplified.").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("Get reply ideas").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("Play-safe version, version 0.1.0").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Version 0.1.0").performScrollTo().assertIsDisplayed()
 
         val window = composeRule.onRoot().getBoundsInRoot()
         val column = composeRule.onNodeWithTag(WelcomeScreenTags.CONTENT).assertIsDisplayed().getBoundsInRoot()

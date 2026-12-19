@@ -9,7 +9,6 @@ android {
 }
 
 dependencies {
-    implementation(project(":core:common"))
     implementation(project(":core:designsystem"))
     implementation(libs.androidx.navigation3.runtime)
     implementation(libs.kotlinx.serialization.core)

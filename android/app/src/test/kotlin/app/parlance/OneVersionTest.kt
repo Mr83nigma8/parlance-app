@@ -1,25 +1,35 @@
 package app.parlance
 
-import app.parlance.core.common.BuildEdition
-import app.parlance.di.AppModule
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithText
+import androidx.test.core.app.ActivityScenario
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
-/** Parlance is one app with every feature (issue #39): no Play-safe and Full versions. */
+/**
+ * Parlance is one app with every feature (issue #39): no Play-safe and Full versions, and no code
+ * left over from them (issue #44).
+ */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [37])
 class OneVersionTest {
 
+    @get:Rule
+    val composeRule = createEmptyComposeRule()
+
     @Test
-    fun theAppHasEveryFeatureOfTheFullVersion() {
-        val edition = AppModule.provideBuildEdition()
-        assertEquals(BuildEdition.FULL, edition)
-        assertTrue(edition.hasAccessibilityReader)
+    fun theWelcomeScreenShowsOnlyTheVersionNumber() {
+        ActivityScenario.launch(MainActivity::class.java).use {
+            composeRule.onNodeWithText("Version ${BuildConfig.VERSION_NAME}").assertExists()
+            composeRule.onAllNodesWithText("version", substring = true, ignoreCase = true).assertCountEquals(1)
+        }
     }
 
     @Test

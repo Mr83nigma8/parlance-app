@@ -16,7 +16,6 @@ import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import app.parlance.R
-import app.parlance.core.common.BuildEdition
 import app.parlance.feature.reply.ReplyRoute
 import app.parlance.feature.reply.ReplyScreen
 import app.parlance.feature.settings.OpenSettingsButton
@@ -28,6 +27,7 @@ import app.parlance.feature.welcome.WelcomeScreen
 /**
  * The app's screens. Each feature module provides its route key and screen; this maps keys to screens.
  *
+ * @param versionName the app's version, shown on the welcome screen.
  * @param startRoute the first screen: the welcome screen, or the reply screen when text was shared in
  *   or the bubble read a chat.
  * @param onExit closes this window, for Back on the first screen.
@@ -36,7 +36,6 @@ import app.parlance.feature.welcome.WelcomeScreen
  */
 @Composable
 fun ParlanceNavHost(
-    edition: BuildEdition,
     versionName: String,
     startRoute: NavKey,
     onExit: () -> Unit,
@@ -67,7 +66,6 @@ fun ParlanceNavHost(
                     Box(modifier = Modifier.fillMaxSize()) {
                         WelcomeScreen(
                             appName = stringResource(R.string.app_name),
-                            edition = edition,
                             versionName = versionName,
                             onGetReplyIdeas = {
                                 if (backStack.lastOrNull() != ReplyRoute) backStack.add(ReplyRoute)
