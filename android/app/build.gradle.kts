@@ -13,8 +13,11 @@ android {
         // Every CI build must install over the last one, so versionCode is the Android
         // workflow's GitHub Actions run number, which only goes up (issue #41). Renaming
         // android.yml would start the count again at 1. Builds outside CI use 1.
-        versionCode = providers.environmentVariable("GITHUB_RUN_NUMBER").map { it.toInt() }.getOrElse(1)
-        versionName = "0.1.0"
+        val buildNumber = providers.environmentVariable("GITHUB_RUN_NUMBER").map { it.toInt() }.getOrElse(1)
+        versionCode = buildNumber
+        // The build number is also the last part of the version, so the welcome screen and
+        // Android's App info show which build is installed, for example "0.1.52" (owner, 2026-12-19).
+        versionName = "0.1.$buildNumber"
         ndk {
             // The Galaxy Z Fold8 is arm64, so the APK leaves out native code for other CPUs
             // (SQLCipher and Compose graphics libraries: the test APK went from 44 MB to 39 MB).
