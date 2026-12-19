@@ -1,6 +1,5 @@
 package app.parlance.feature.welcome
 
-import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,7 +21,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import app.parlance.core.common.BuildEdition
 import app.parlance.core.designsystem.adaptive.MaxContentWidth
 import app.parlance.core.designsystem.theme.ParlanceTheme
 
@@ -38,13 +36,13 @@ object WelcomeScreenTags {
 /**
  * Placeholder first screen for the project skeleton. Onboarding replaces it.
  *
- * @param appName the installed app's name, which differs per build version.
+ * @param appName the installed app's name.
+ * @param versionName the app's version, shown under the button.
  * @param onGetReplyIdeas opens the reply screen.
  */
 @Composable
 fun WelcomeScreen(
     appName: String,
-    edition: BuildEdition,
     versionName: String,
     onGetReplyIdeas: () -> Unit,
     modifier: Modifier = Modifier,
@@ -59,12 +57,12 @@ fun WelcomeScreen(
             .testTag(WelcomeScreenTags.SCREEN),
         contentAlignment = Alignment.Center,
     ) {
-        WelcomeContent(appName, edition, versionName, onGetReplyIdeas)
+        WelcomeContent(appName, versionName, onGetReplyIdeas)
     }
 }
 
 @Composable
-private fun WelcomeContent(appName: String, edition: BuildEdition, versionName: String, onGetReplyIdeas: () -> Unit) {
+private fun WelcomeContent(appName: String, versionName: String, onGetReplyIdeas: () -> Unit) {
     Column(
         modifier = Modifier
             .widthIn(max = MaxContentWidth)
@@ -87,18 +85,12 @@ private fun WelcomeContent(appName: String, edition: BuildEdition, versionName: 
             Text(stringResource(R.string.welcome_get_reply_ideas))
         }
         Text(
-            text = stringResource(R.string.welcome_build_label, stringResource(edition.labelRes()), versionName),
+            text = stringResource(R.string.welcome_version, versionName),
             style = MaterialTheme.typography.bodyMedium,
             textAlign = TextAlign.Center,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
-}
-
-@StringRes
-internal fun BuildEdition.labelRes(): Int = when (this) {
-    BuildEdition.PLAY_SAFE -> R.string.welcome_edition_play_safe
-    BuildEdition.FULL -> R.string.welcome_edition_full
 }
 
 @Preview(showBackground = true)
@@ -107,7 +99,6 @@ private fun WelcomeScreenPreview() {
     ParlanceTheme {
         WelcomeScreen(
             appName = "Parlance",
-            edition = BuildEdition.PLAY_SAFE,
             versionName = "0.1.0",
             onGetReplyIdeas = {},
         )

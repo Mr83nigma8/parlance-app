@@ -1,7 +1,6 @@
 package app.parlance.di
 
 import app.parlance.MainActivity
-import app.parlance.core.common.BuildEdition
 import app.parlance.core.common.ConversationHandoff
 import app.parlance.core.common.ReplyHandoff
 import app.parlance.feature.assist.ReplyScreenLauncher
@@ -15,10 +14,6 @@ import javax.inject.Singleton
 @Module
 @InstallIn(SingletonComponent::class)
 object AppModule {
-
-    /** Parlance is one app with every feature (issue #39), so it is always the Full edition. */
-    @Provides
-    fun provideBuildEdition(): BuildEdition = BuildEdition.FULL
 
     /** The reply chosen for Parlance Keyboard: one holder for the whole app, in memory only. */
     @Provides

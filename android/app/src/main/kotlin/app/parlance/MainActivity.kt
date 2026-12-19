@@ -2,6 +2,7 @@ package app.parlance
 
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -10,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
 import androidx.navigation3.runtime.NavKey
-import app.parlance.core.common.BuildEdition
 import app.parlance.core.designsystem.theme.ParlanceTheme
 import app.parlance.feature.assist.AssistReader
 import app.parlance.feature.reply.ReplyRoute
@@ -27,12 +27,11 @@ import javax.inject.Inject
  *
  * Parlance's bubble opens it with [ACTION_REPLY_TO_CAPTURE] after reading a chat: the reply screen
  * then takes that chat from the in-memory hand-off, never from the Intent.
+ *
+ * However it opens, it keeps its screens out of recent-apps pictures (see [keepOutOfRecentsPictures]).
  */
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
-
-    @Inject
-    lateinit var edition: BuildEdition
 
     @Inject
     lateinit var sharedConversations: SharedConversationInbox
@@ -40,6 +39,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        keepOutOfRecentsPictures()
         // Text shared from another app opens the reply screen directly, and Back returns to that app.
         // Only a fresh share hands its text over (in memory); after a restore the screen keeps its own state.
         val openedByShare = ShareIntents.isTextShare(intent)
@@ -53,7 +53,6 @@ class MainActivity : ComponentActivity() {
             ParlanceTheme {
                 Surface(modifier = Modifier.fillMaxSize()) {
                     ParlanceNavHost(
-                        edition = edition,
                         versionName = BuildConfig.VERSION_NAME,
                         startRoute = startRoute,
                         onExit = ::finish,
@@ -61,6 +60,23 @@ class MainActivity : ComponentActivity() {
                     )
                 }
             }
+        }
+    }
+
+    /**
+     * Recent apps shows a picture of each app's last screen, and Android keeps those pictures on the
+     * phone. Parlance's screens can hold a chat (the reply screen, also when the bubble opens it) or
+     * the end of the Gemini key (Settings), so on Android 13 and later it asks for no picture: recent
+     * apps shows a plain card for Parlance instead (issue #44). Every [onCreate] asks, before anything
+     * is drawn, so a recreated activity is covered too.
+     *
+     * This isn't `FLAG_SECURE`: the owner can still take screenshots of Parlance, and the screenshot
+     * that Read a screenshot instead takes is of the chat app, after Parlance has closed. Android 12L
+     * and older have no such setting; the owner's phone runs a newer Android.
+     */
+    private fun keepOutOfRecentsPictures() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            setRecentsScreenshotEnabled(false)
         }
     }
 
