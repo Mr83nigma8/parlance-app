@@ -1,7 +1,8 @@
 package app.parlance.feature.reply
 
+import android.graphics.Bitmap
 import android.net.Uri
-import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import app.parlance.core.gateway.ChatImage
 
 /**
@@ -17,7 +18,8 @@ class FakeScreenshotPreparer(var bytesEach: Int = 64) : ScreenshotPreparer {
         if ("broken" in uri.toString()) return null
         prepared += uri
         val bytes = ByteArray(bytesEach) { it.toByte() }
-        return PreparedScreenshot(listOf(ChatImage("image/jpeg", bytes)), ImageBitmap(9, 16))
+        // Android's own bitmap, which Robolectric's default graphics can make, as the thumbnail.
+        return PreparedScreenshot(listOf(ChatImage("image/jpeg", bytes)), Bitmap.createBitmap(9, 16, Bitmap.Config.ARGB_8888).asImageBitmap())
     }
 }
 

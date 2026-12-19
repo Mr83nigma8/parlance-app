@@ -13,6 +13,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -114,7 +115,7 @@ class ChatReadingScreenTest {
 
         assertEquals(3, reader.readings.single().screenshots.size)
         composeRule.onNodeWithTag(ReplyScreenTags.CAPTURE_NOTE).performScrollTo()
-            .assert(hasText("Read from your screenshots by Gemini", substring = true))
+            .assert(hasAnyDescendant(hasText("Read from your screenshots by Gemini", substring = true)))
         message(0).assertTextContains("Them").assertTextContains("Free on Friday?")
         message(1).assertTextContains("Me").assertTextContains("Maybe! What did you have in mind?")
         assertBubblesFitAndFaceTheirSides()
@@ -216,7 +217,7 @@ class ChatReadingScreenTest {
         message(1).assertTextContains("Me")
         composeRule.onNodeWithTag(ReplyScreenTags.SORT_SENDERS).assertDoesNotExist()
         composeRule.onNodeWithTag(ReplyScreenTags.CAPTURE_NOTE).performScrollTo()
-            .assert(hasText("Gemini worked out who sent each message", substring = true))
+            .assert(hasAnyDescendant(hasText("Gemini worked out who sent each message", substring = true)))
 
         composeRule.onNodeWithTag(ReplyScreenTags.SWAP_SENDERS).performScrollTo().performClick()
 
