@@ -86,6 +86,10 @@ data class ReplyUiState(
     /** Gemini has read the screenshots as they are now. */
     val screenshotsRead: Boolean = false,
     val pickNote: PickNote? = null,
+    /** A message can be removed now: not while Gemini is reading the chat or working out its senders. */
+    val canRemoveMessages: Boolean = true,
+    /** The removal that Undo would reverse, by number, or null when there's nothing to undo. */
+    val undoableRemoval: Int? = null,
 ) {
     val canClear: Boolean
         get() = conversationText.isNotEmpty() || namesText.isNotEmpty() || messages.isNotEmpty() ||
@@ -151,18 +155,9 @@ class ReplyViewModel @Inject constructor(
     private var keyboardReadiness by mutableStateOf(keyboardSetup.readiness())
     private var job: Job? = null
 
-    init {
-        // Both hand-offs are emptied, so neither conversation lingers. Shared text wins: it's what
-        // opened the screen, while a reading could only be one the screen never picked up.
-        val shared = sharedConversations.take()
-        val captured = capturedConversations.take()
-        if (shared != null) {
-            conversationText = shared
-        } else if (captured != null) {
-            readChat = ConversationParser.fromCapture(captured.messages).takeLast(MAX_MESSAGES)
-            origin = captured.method.toOrigin()
-        }
-    }
+    /** The chat just before the last removal, while Undo can still bring it back (issue #57). */
+    private var beforeRemoval by mutableStateOf<BeforeRemoval?>(null)
+    private var removals = 0
 
     private val parsed by derivedStateOf { ConversationParser.parse(conversationText) }
 
@@ -222,10 +217,36 @@ class ReplyViewModel @Inject constructor(
             screenshots = screenshots.map { it.thumbnail },
             screenshotsRead = screenshotsRead,
             pickNote = pickNote,
+            canRemoveMessages = canRemoveMessages,
+            undoableRemoval = beforeRemoval?.id,
         )
     }
 
+    /** Not while Gemini reads the chat or works out its senders: its answer is matched to the messages it got. */
+    private val canRemoveMessages: Boolean
+        get() = work != ChatWork.READING_SCREENSHOTS && work != ChatWork.SORTING_SENDERS
+
+    // Below every property, because taking shared screenshots starts reading them at once.
+    init {
+        // Every hand-off is emptied, so no conversation lingers. What was shared wins: it's what
+        // opened the screen, while a reading could only be one the screen never picked up.
+        val shared = sharedConversations.take()
+        val sharedScreenshots = sharedConversations.takeScreenshots()
+        val captured = capturedConversations.take()
+        when {
+            shared != null -> conversationText = shared
+            // Screenshots shared from another app (issue #57) are read into memory now, exactly as
+            // if they'd been picked with Add screenshots, and nothing is sent until Read is tapped.
+            sharedScreenshots.isNotEmpty() -> addScreenshots(sharedScreenshots)
+            captured != null -> {
+                readChat = ConversationParser.fromCapture(captured.messages).takeLast(MAX_MESSAGES)
+                origin = captured.method.toOrigin()
+            }
+        }
+    }
+
     fun onConversationChange(text: String) {
+        if (text != conversationText) settleRemoval()
         conversationText = text
         if (text.isBlank()) {
             decidedLines = emptyMap()
@@ -240,11 +261,13 @@ class ReplyViewModel @Inject constructor(
 
     /** Adds pasted text below what's already there. */
     fun onPaste(text: String) {
+        settleRemoval()
         conversationText = if (conversationText.isBlank()) text else conversationText.trimEnd() + "\n" + text
     }
 
     /** Switches who sent message [index]. A message nobody knew the sender of becomes the owner's. */
     fun onSwitchSpeaker(index: Int) {
+        settleRemoval()
         val read = readChat
         if (index in read.indices) {
             readChat = read.mapIndexed { i, message -> if (i == index) message.switched() else message }
@@ -264,6 +287,7 @@ class ReplyViewModel @Inject constructor(
 
     /** Swaps Me and Them on every message whose sender is known: one tap when every guess is the wrong way round. */
     fun onSwapSpeakers() {
+        settleRemoval()
         readChat = readChat.map { it.switched() }
         if (parsed.labelled) {
             conversationText = ConversationParser.labelled(typedLines.map { it.switched() })
@@ -273,10 +297,63 @@ class ReplyViewModel @Inject constructor(
         }
     }
 
+    /**
+     * Removes message [index], such as a stray line that isn't part of the chat, so neither reply
+     * ideas nor working out senders use it (issue #57). A line of the text field leaves the text
+     * too, so the text and the bubbles agree. [onUndoRemoval] brings it back until the chat changes
+     * in any other way or Gemini is asked something.
+     */
+    fun onRemoveMessage(index: Int) {
+        if (!canRemoveMessages) return
+        val read = readChat
+        val text = conversationText
+        val decided = decidedLines
+        val before = BeforeRemoval(removals + 1, read, text, decided, linesSortedByGemini)
+        if (index in read.indices) {
+            readChat = read.filterIndexed { i, _ -> i != index }
+        } else {
+            val line = index - read.size
+            val lines = typedLines
+            if (line !in lines.indices) return
+            if (parsed.labelled) {
+                // Labelled by hand: the labels are rewritten, so every other line keeps its sender.
+                conversationText = ConversationParser.labelled(lines.filterIndexed { i, _ -> i != line })
+                decidedLines = emptyMap()
+            } else {
+                conversationText = ConversationParser.withoutLine(text, line)
+                // Decisions follow their lines, which move up by one below the removed line.
+                decidedLines = decided.filterKeys { it != line }.mapKeys { (key, _) -> if (key > line) key - 1 else key }
+            }
+        }
+        removals = before.id
+        beforeRemoval = before
+    }
+
+    /** Puts back the message removed last, where it was, with every sender as it was. */
+    fun onUndoRemoval() {
+        val before = beforeRemoval ?: return
+        readChat = before.readChat
+        conversationText = before.conversationText
+        decidedLines = before.decidedLines
+        linesSortedByGemini = before.linesSortedByGemini
+        beforeRemoval = null
+    }
+
+    /** The offer to undo removal [id] went away untapped: the removal stays, and the removed text is forgotten. */
+    fun onRemovalSettled(id: Int) {
+        if (beforeRemoval?.id == id) beforeRemoval = null
+    }
+
+    /** The chat changes in another way, or goes to Gemini: the last removal can't be undone any more. */
+    private fun settleRemoval() {
+        beforeRemoval = null
+    }
+
     /** Asks Gemini who sent each message that has no sender yet. Sends the text only, and counts toward the daily cap. */
     fun onSortSenders() {
         val sorting = sortRequest ?: return
         if (work != null) return
+        settleRemoval()
         chatNotice = null
         work = ChatWork.SORTING_SENDERS
         job = viewModelScope.launch {
@@ -310,6 +387,15 @@ class ReplyViewModel @Inject constructor(
 
     /** Pictures picked in Android's photo picker: read into memory and downscaled, never saved. Nothing is sent yet. */
     fun onScreenshotsPicked(uris: List<Uri>) {
+        addScreenshots(uris)
+    }
+
+    /**
+     * Reads pictures into memory, picked or shared from another app, and downscales them, in order,
+     * up to [ChatReadLimits.MAX_SCREENSHOTS] in all. Nothing is saved, and nothing is sent yet. The
+     * addresses are forgotten once read.
+     */
+    private fun addScreenshots(uris: List<Uri>) {
         if (uris.isEmpty() || work != null) return
         pickNote = null
         chatNotice = null
@@ -366,6 +452,7 @@ class ReplyViewModel @Inject constructor(
     fun onReadScreenshots() {
         if (work != null) return
         val reading = ScreenshotReading.of(screenshots.map { it.pictures }) ?: return
+        settleRemoval()
         chatNotice = null
         work = ChatWork.READING_SCREENSHOTS
         job = viewModelScope.launch {
@@ -403,6 +490,7 @@ class ReplyViewModel @Inject constructor(
         if (work != null) return
         val sorting = sortRequest
         if (sorting == null && request == null) return
+        settleRemoval()
         outcome = null
         copiedIndex = null
         savedForKeyboardIndex = null
@@ -484,6 +572,7 @@ class ReplyViewModel @Inject constructor(
         chatNotice = null
         namesText = ""
         outcome = null
+        beforeRemoval = null
     }
 
     companion object {
@@ -497,6 +586,20 @@ class ReplyViewModel @Inject constructor(
 }
 
 private fun ChatBubble.switched(): ChatBubble = copy(speaker = speaker?.other ?: Speaker.ME)
+
+/**
+ * The chat as it was just before removal [id], for Undo. Memory only, like the chat itself, and
+ * forgotten once Undo can't be tapped any more. [toString] shows only the number.
+ */
+private class BeforeRemoval(
+    val id: Int,
+    val readChat: List<ChatBubble>,
+    val conversationText: String,
+    val decidedLines: Map<Int, ChatBubble>,
+    val linesSortedByGemini: Boolean,
+) {
+    override fun toString(): String = "BeforeRemoval($id)"
+}
 
 /** A problem reading the chat, shown where reply ideas go, after Get reply ideas was tapped. */
 internal fun GeminiProblem.toReplyOutcome(): ReplyOutcome = when (this) {

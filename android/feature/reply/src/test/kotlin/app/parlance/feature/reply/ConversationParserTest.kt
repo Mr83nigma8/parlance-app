@@ -110,4 +110,13 @@ class ConversationParserTest {
         )
         assertEquals(emptyList<ChatBubble>(), ConversationParser.fromCapture(emptyList()))
     }
+
+    @Test
+    fun removingALineKeepsEveryOtherLineAsTyped() {
+        val text = "  Free on Friday?\n\nToday\r\nMaybe!  \n"
+
+        assertEquals("  Free on Friday?\n\nMaybe!  \n", ConversationParser.withoutLine(text, 1))
+        assertEquals("\nToday\nMaybe!  \n", ConversationParser.withoutLine(text, 0))
+        assertEquals("Only messages count, never blank lines", text, ConversationParser.withoutLine(text, 3))
+    }
 }

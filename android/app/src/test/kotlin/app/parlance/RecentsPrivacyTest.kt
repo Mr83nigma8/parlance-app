@@ -3,6 +3,7 @@ package app.parlance
 import android.app.Activity
 import android.app.Application
 import android.content.Intent
+import android.net.Uri
 import android.os.Build
 import androidx.test.core.app.ActivityScenario
 import app.parlance.core.common.CaptureMethod
@@ -71,6 +72,17 @@ class RecentsPrivacyTest {
 
         ActivityScenario.launch<MainActivity>(share).use {
             assertEquals(listOf(false), asked)
+        }
+    }
+
+    @Test
+    fun sharedScreenshotsOpenWithoutRecentsPictures() {
+        val share = Intent(Intent.ACTION_SEND_MULTIPLE).setType("image/*")
+            .putParcelableArrayListExtra(Intent.EXTRA_STREAM, arrayListOf(Uri.parse("content://test.screenshots/1")))
+            .setClass(context, MainActivity::class.java)
+
+        ActivityScenario.launch<MainActivity>(share).use {
+            assertEquals("The reply screen with shared screenshots gets no picture", listOf(false), asked)
         }
     }
 

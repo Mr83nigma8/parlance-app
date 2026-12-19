@@ -40,11 +40,20 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         keepOutOfRecentsPictures()
-        // Text shared from another app opens the reply screen directly, and Back returns to that app.
-        // Only a fresh share hands its text over (in memory); after a restore the screen keeps its own state.
-        val openedByShare = ShareIntents.isTextShare(intent)
+        // Text or pictures shared from another app open the reply screen directly, and Back returns to
+        // that app. Only a fresh share hands them over (in memory); after a restore the screen keeps its
+        // own state. Shared pictures go over as their addresses only: the reply screen reads them into
+        // memory as soon as it opens, while Android's permission to read them lasts (issue #57).
+        val sharedPictures = ShareIntents.sharedPictures(intent)
+        val openedByShare = ShareIntents.isTextShare(intent) || sharedPictures.isNotEmpty()
         if (savedInstanceState == null) {
             ShareIntents.sharedText(intent)?.let(sharedConversations::deliver)
+            if (sharedPictures.isNotEmpty()) sharedConversations.deliverScreenshots(sharedPictures)
+        }
+        // Before any screen's ViewModel exists, which would copy the share into saved state. Every
+        // onCreate, because a recreated activity gets the original Intent back from Android.
+        if (intent?.action == Intent.ACTION_SEND || intent?.action == Intent.ACTION_SEND_MULTIPLE) {
+            setIntent(ShareIntents.withoutSharedContent(intent))
         }
         // The bubble's chat waits in memory for the reply screen, which takes it when it opens.
         val openedByBubble = intent?.action == ACTION_REPLY_TO_CAPTURE

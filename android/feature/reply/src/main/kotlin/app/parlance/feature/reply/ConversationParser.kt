@@ -82,6 +82,24 @@ object ConversationParser {
         messages.joinToString("\n") { "${labelFor(it.speaker ?: Speaker.THEM)}: ${it.text}" }
 
     /**
+     * [text] without the line that holds message [index], as [parse] counts messages, and with every
+     * other line as it was. For text without labels: in labelled text, removing a label could give
+     * the lines below it another sender, so labelled text is written again with [labelled] instead.
+     * [text] itself when there's no such message.
+     */
+    fun withoutLine(text: String, index: Int): String {
+        val lines = text.lines()
+        var message = 0
+        for ((position, line) in lines.withIndex()) {
+            val body = label.find(line)?.let { line.substring(it.range.last + 1) } ?: line
+            if (body.trim { it.isWhitespace() || it == '\uFEFF' }.isEmpty()) continue
+            if (message == index) return (lines.take(position) + lines.drop(position + 1)).joinToString("\n")
+            message++
+        }
+        return text
+    }
+
+    /**
      * A conversation read from the screen when the bubble was tapped, as bubbles. A message whose
      * sender Parlance couldn't guess goes with the message before it (the other person's at the
      * start), as unlabelled pasted lines do. Each message stays on one line.
