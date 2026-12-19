@@ -12,6 +12,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import app.parlance.core.model.Channel
+import app.parlance.core.model.ConnectionId
 import app.parlance.core.model.FactCategory
 import app.parlance.core.model.Provenance
 import app.parlance.feature.connections.TestPeople.FICTIONAL_PHONE
@@ -176,7 +177,7 @@ class PeopleListTest : PeopleTestBase() {
         people.link(odran, Channel.SMS, FICTIONAL_PHONE)
         showPeople()
 
-        fun search(text: String, vararg shown: app.parlance.core.model.ConnectionId) {
+        fun search(text: String, shown: Set<ConnectionId>) {
             node(PeopleTags.SEARCH).performTextReplacement(text)
             composeRule.waitForIdle()
             listOf(quillara, odran).forEach { id ->
@@ -185,13 +186,13 @@ class PeopleListTest : PeopleTestBase() {
             }
         }
 
-        search("velisk", odran) // A name, in lowercase.
-        search(QUILLARA_NICKNAME.lowercase(), quillara) // A confirmed nickname.
-        search("@quillara.z", quillara) // A handle, with its @.
-        search("quillara.z", quillara) // A handle without it: the name has a space there.
-        search("555-0100", odran) // A phone number, by its digits.
-        search("zentrevo velisk")
+        search("velisk", setOf(odran)) // A name, in lowercase.
+        search(QUILLARA_NICKNAME.lowercase(), setOf(quillara)) // A confirmed nickname.
+        search("@quillara.z", setOf(quillara)) // A handle, with its @.
+        search("quillara.z", setOf(quillara)) // A handle without it: the name has a space there.
+        search("555-0100", setOf(odran)) // A phone number, by its digits.
+        search("zentrevo velisk", emptySet())
         node(PeopleTags.NO_MATCH).assertIsDisplayed()
-        search("", quillara, odran)
+        search("", setOf(quillara, odran))
     }
 }

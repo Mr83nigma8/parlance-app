@@ -6,6 +6,7 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -70,9 +71,12 @@ abstract class PeopleTestBase {
 
     internal fun text(value: String) = composeRule.onNodeWithText(value)
 
-    /** Taps a node inside a scrolling area, scrolling it into view first. */
+    /** Taps a node, scrolling it into view first when it's inside a scrolling area. */
     internal fun tap(tag: String) {
-        node(tag).performScrollTo().performClick()
+        val scrolls = composeRule.onAllNodes(hasTestTag(tag) and hasAnyAncestor(hasScrollAction()))
+            .fetchSemanticsNodes().isNotEmpty()
+        if (scrolls) node(tag).performScrollTo()
+        node(tag).performClick()
         composeRule.waitForIdle()
     }
 
