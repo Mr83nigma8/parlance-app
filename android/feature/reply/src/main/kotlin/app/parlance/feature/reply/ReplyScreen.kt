@@ -277,70 +277,72 @@ private fun ReplyContent(
     RemovalSnackbar(state.undoableRemoval, snackbarHostState, onUndoRemoval, onRemovalSettled)
     // Safe drawing includes the on-screen keyboard, so the panes end above it and the focused
     // conversation field scrolls into view above the keyboard, on the cover and inner screens.
-    Box(modifier = modifier.fillMaxSize().safeDrawingPadding()) {
-        Column(modifier = Modifier.fillMaxSize()) {
-            TopBar(canClear = state.canClear, onBack = onBack, onOpenSettings = onOpenSettings, onClear = onClear)
-            AdaptivePanes(
-                paneLayout = paneLayout,
-                modifier = Modifier.fillMaxWidth().weight(1f),
-                onePaneModifier = Modifier.testTag(ReplyScreenTags.ONE_PANE),
-                firstPaneModifier = Modifier.testTag(ReplyScreenTags.INPUT_PANE),
-                secondPaneModifier = Modifier.testTag(ReplyScreenTags.SUGGESTIONS_PANE),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                spacing = 16.dp,
-                first = {
-                    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                        state.origin?.let { origin -> CaptureNote(origin, onReadScreenshotInstead) }
-                        ConversationInput(
-                            text = state.conversationText,
-                            hasMessages = state.messages.isNotEmpty(),
-                            canAddScreenshots = state.canSend && state.screenshots.size < ChatReadLimits.MAX_SCREENSHOTS,
-                            onChange = onConversationChange,
-                            onPaste = onPaste,
-                            onAddScreenshots = onAddScreenshots,
-                        )
-                        if (state.screenshots.isNotEmpty() || state.pickNote != null) {
-                            ScreenshotStrip(state, onRemoveScreenshot, onReadScreenshots)
-                        }
-                        ChatStatus(state, onOpenSettings)
-                        if (state.messages.isNotEmpty()) {
-                            MessageList(state, onSwitchSpeaker, onRemoveMessage, onSwapSpeakers, onSortSenders)
-                        }
-                        NamesInput(text = state.namesText, onChange = onNamesChange)
-                        ChoiceGroup(R.string.reply_goal_title, ReplyGoal.entries, state.goal, { it.labelRes() }, onGoalChange)
-                        ChoiceGroup(R.string.reply_tone_title, ReplyTone.entries, state.tone, { it.labelRes() }, onToneChange)
-                        Text(
-                            text = stringResource(R.string.reply_choices_are_placeholders),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Button(
-                            onClick = onGetReplies,
-                            enabled = state.canAsk,
-                            modifier = Modifier.fillMaxWidth().testTag(ReplyScreenTags.GET_IDEAS),
-                        ) {
-                            Text(stringResource(R.string.reply_get_ideas))
-                        }
-                    }
-                },
-                second = {
-                    Results(
-                        state = state,
-                        showEmptyHint = paneLayout == PaneLayout.TWO_PANE,
-                        onOpenSettings = onOpenSettings,
-                        onCopy = onCopy,
-                        onUseWithKeyboard = onUseWithKeyboard,
-                        onOpenKeyboardList = onOpenKeyboardList,
+    Column(modifier = modifier.fillMaxSize().safeDrawingPadding()) {
+        TopBar(canClear = state.canClear, onBack = onBack, onOpenSettings = onOpenSettings, onClear = onClear)
+        AdaptivePanes(
+            paneLayout = paneLayout,
+            modifier = Modifier.fillMaxWidth().weight(1f),
+            onePaneModifier = Modifier.testTag(ReplyScreenTags.ONE_PANE),
+            firstPaneModifier = Modifier.testTag(ReplyScreenTags.INPUT_PANE),
+            secondPaneModifier = Modifier.testTag(ReplyScreenTags.SUGGESTIONS_PANE),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+            spacing = 16.dp,
+            first = {
+                Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    state.origin?.let { origin -> CaptureNote(origin, onReadScreenshotInstead) }
+                    ConversationInput(
+                        text = state.conversationText,
+                        hasMessages = state.messages.isNotEmpty(),
+                        canAddScreenshots = state.canSend && state.screenshots.size < ChatReadLimits.MAX_SCREENSHOTS,
+                        onChange = onConversationChange,
+                        onPaste = onPaste,
+                        onAddScreenshots = onAddScreenshots,
                     )
-                },
+                    if (state.screenshots.isNotEmpty() || state.pickNote != null) {
+                        ScreenshotStrip(state, onRemoveScreenshot, onReadScreenshots)
+                    }
+                    ChatStatus(state, onOpenSettings)
+                    if (state.messages.isNotEmpty()) {
+                        MessageList(state, onSwitchSpeaker, onRemoveMessage, onSwapSpeakers, onSortSenders)
+                    }
+                    NamesInput(text = state.namesText, onChange = onNamesChange)
+                    ChoiceGroup(R.string.reply_goal_title, ReplyGoal.entries, state.goal, { it.labelRes() }, onGoalChange)
+                    ChoiceGroup(R.string.reply_tone_title, ReplyTone.entries, state.tone, { it.labelRes() }, onToneChange)
+                    Text(
+                        text = stringResource(R.string.reply_choices_are_placeholders),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Button(
+                        onClick = onGetReplies,
+                        enabled = state.canAsk,
+                        modifier = Modifier.fillMaxWidth().testTag(ReplyScreenTags.GET_IDEAS),
+                    ) {
+                        Text(stringResource(R.string.reply_get_ideas))
+                    }
+                }
+            },
+            second = {
+                Results(
+                    state = state,
+                    showEmptyHint = paneLayout == PaneLayout.TWO_PANE,
+                    onOpenSettings = onOpenSettings,
+                    onCopy = onCopy,
+                    onUseWithKeyboard = onUseWithKeyboard,
+                    onOpenKeyboardList = onOpenKeyboardList,
+                )
+            },
+        )
+        // Below the panes rather than over them, so it never covers Get reply ideas or a message: the
+        // panes give it room while it shows. Above the keyboard, and no wider than a column.
+        SnackbarHost(hostState = snackbarHostState, modifier = Modifier.align(Alignment.CenterHorizontally)) { data ->
+            Snackbar(
+                data,
+                modifier = Modifier
+                    .padding(horizontal = 16.dp, vertical = 8.dp)
+                    .widthIn(max = MaxContentWidth)
+                    .testTag(ReplyScreenTags.REMOVED_SNACKBAR),
             )
-        }
-        // Over the panes at the bottom, above the keyboard, and no wider than a column on the inner screen.
-        SnackbarHost(
-            hostState = snackbarHostState,
-            modifier = Modifier.align(Alignment.BottomCenter).padding(horizontal = 16.dp, vertical = 8.dp),
-        ) { data ->
-            Snackbar(data, modifier = Modifier.widthIn(max = MaxContentWidth).testTag(ReplyScreenTags.REMOVED_SNACKBAR))
         }
     }
 }
