@@ -90,9 +90,16 @@ class WrongPersonScreenTest : PeopleTestBase() {
         waitForTag(PeopleTags.DIALOG_FIELD)
         composeRule.runOnUiThread { model.onSelect(quillara) }
         waitForPage(quillara)
-        assertNull("Quillaria's dialog should close", model.dialog)
+        assertNull("Quillaria's Edit name step should close", model.flow)
         node(PeopleTags.DIALOG_FIELD).assertDoesNotExist()
-        node(PeopleTags.PERSON_NAME).assertTextEquals(QUILLARA)
+
+        composeRule.runOnUiThread { model.onDeletePerson() }
+        waitForTag(PeopleTags.DIALOG_CONFIRM)
+        composeRule.runOnUiThread { model.onSelect(quillaria) }
+        waitForPage(quillaria)
+        assertNull("The question about deleting Quillara should close", model.dialog)
+        node(PeopleTags.DIALOG_CONFIRM).assertDoesNotExist()
+        node(PeopleTags.PERSON_NAME).assertTextEquals(QUILLARIA)
     }
 
     private fun assertInsidePage(text: String) = waitForOnPage(text, substring = true)

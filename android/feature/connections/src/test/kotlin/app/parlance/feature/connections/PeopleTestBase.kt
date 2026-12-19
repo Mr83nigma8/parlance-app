@@ -158,8 +158,10 @@ abstract class PeopleTestBase {
             .fetchSemanticsNodes().isNotEmpty()
     }
 
-    /** Waits until the dialog has closed and its change is done. */
-    internal fun waitForDialogToClose() = waitFor { model.dialog == null && !model.busy }
+    /** Waits until the question or the typing step has closed and its change is done. */
+    internal fun waitForDialogToClose() = waitFor {
+        model.dialog == null && model.flow !is PeopleFlow.EditText && !model.busy
+    }
 
     /** [text] is shown inside the node tagged [tag]. */
     internal fun assertInside(tag: String, text: String) {

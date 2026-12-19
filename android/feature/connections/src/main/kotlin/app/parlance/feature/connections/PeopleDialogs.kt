@@ -1,12 +1,7 @@
 package app.parlance.feature.connections
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -14,13 +9,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.ui.unit.dp
-import app.parlance.core.model.Provenance
 
 /**
- * The open dialog, always about the open person: it shows only while their page is open, and
- * opening someone else closes it. What's typed in a dialog stays in memory, never in saved state.
+ * The open question, always about the open person: it shows only while their page is open, and
+ * opening someone else closes it. Questions hold no text fields: typing happens in the window
+ * (Edit name, Add a detail), where the keyboard has room on the cover screen.
  */
 @Composable
 internal fun PeopleDialogs(viewModel: PeopleViewModel, openPage: PersonPage?) {
@@ -29,39 +22,6 @@ internal fun PeopleDialogs(viewModel: PeopleViewModel, openPage: PersonPage?) {
     if (personId != null && personId != openPage?.id) return
     val busy = viewModel.busy
     when (dialog) {
-        is PeopleDialog.Rename -> TextDialog(
-            title = stringResource(R.string.people_edit_name),
-            label = stringResource(R.string.people_real_name_label),
-            value = dialog.name,
-            confirmLabel = stringResource(R.string.people_save),
-            busy = busy,
-            capitalization = KeyboardCapitalization.Words,
-            viewModel = viewModel,
-        )
-        is PeopleDialog.AddDetail -> TextDialog(
-            title = stringResource(DetailCategories.title(dialog.category)),
-            label = stringResource(DetailCategories.title(dialog.category)),
-            value = dialog.text,
-            confirmLabel = stringResource(R.string.people_add),
-            busy = busy,
-            placeholder = stringResource(DetailCategories.hint(dialog.category)),
-            singleLine = false,
-            viewModel = viewModel,
-        )
-        is PeopleDialog.EditDetail -> TextDialog(
-            title = stringResource(DetailCategories.title(dialog.category)),
-            label = stringResource(DetailCategories.title(dialog.category)),
-            value = dialog.text,
-            confirmLabel = stringResource(R.string.people_save),
-            busy = busy,
-            notes = if (dialog.provenance == Provenance.USER_ENTERED) {
-                emptyList()
-            } else {
-                listOf(stringResource(R.string.people_edit_detail_note))
-            },
-            singleLine = false,
-            viewModel = viewModel,
-        )
         is PeopleDialog.DeleteDetail -> ConfirmDialog(
             title = stringResource(R.string.people_delete_detail_title),
             text = stringResource(R.string.people_delete_detail_text, dialog.text),
@@ -92,59 +52,6 @@ internal fun PeopleDialogs(viewModel: PeopleViewModel, openPage: PersonPage?) {
     }
 }
 
-@Composable
-private fun TextDialog(
-    title: String,
-    label: String,
-    value: String,
-    confirmLabel: String,
-    busy: Boolean,
-    viewModel: PeopleViewModel,
-    placeholder: String? = null,
-    notes: List<String> = emptyList(),
-    singleLine: Boolean = true,
-    capitalization: KeyboardCapitalization = KeyboardCapitalization.Sentences,
-) {
-    AlertDialog(
-        onDismissRequest = viewModel::onDismissDialog,
-        title = { Text(title) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
-                    value = value,
-                    onValueChange = viewModel::onDialogTextChange,
-                    label = { Text(label) },
-                    placeholder = if (placeholder != null) {
-                        { Text(placeholder) }
-                    } else {
-                        null
-                    },
-                    singleLine = singleLine,
-                    maxLines = if (singleLine) 1 else MAX_DIALOG_LINES,
-                    enabled = !busy,
-                    keyboardOptions = KeyboardOptions(capitalization = capitalization),
-                    modifier = Modifier.fillMaxWidth().testTag(PeopleTags.DIALOG_FIELD),
-                )
-                notes.forEach { note -> Text(text = note, style = MaterialTheme.typography.bodySmall) }
-            }
-        },
-        confirmButton = {
-            TextButton(
-                onClick = viewModel::onConfirmDialog,
-                enabled = !busy && value.isNotBlank(),
-                modifier = Modifier.testTag(PeopleTags.DIALOG_CONFIRM),
-            ) {
-                Text(confirmLabel)
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = viewModel::onDismissDialog, enabled = !busy, modifier = Modifier.testTag(PeopleTags.DIALOG_CANCEL)) {
-                Text(stringResource(R.string.people_cancel))
-            }
-        },
-    )
-}
-
 /** A deletion or an unlink: says exactly what goes, and does nothing until confirmed. */
 @Composable
 private fun ConfirmDialog(title: String, text: String, confirmLabel: String, busy: Boolean, viewModel: PeopleViewModel) {
@@ -169,4 +76,3 @@ private fun ConfirmDialog(title: String, text: String, confirmLabel: String, bus
     )
 }
 
-private const val MAX_DIALOG_LINES = 6

@@ -90,32 +90,10 @@ internal data class PersonSummary(
     override fun toString(): String = "PersonSummary(id=${id.value})"
 }
 
-/** A dialog over the People screens. Those about one person show only while that person's page is open. */
+/** A question over the People screens, always about the open person: deleting or unlinking something. */
 internal sealed interface PeopleDialog {
     /** The person it's about. */
     val personId: ConnectionId?
-
-    data class Rename(val person: ConnectionId, val name: String) : PeopleDialog {
-        override val personId: ConnectionId? get() = person
-        override fun toString(): String = "PeopleDialog.Rename(personId=${person.value})"
-    }
-
-    data class AddDetail(val person: ConnectionId, val category: FactCategory, val text: String = "") : PeopleDialog {
-        override val personId: ConnectionId? get() = person
-        override fun toString(): String = "PeopleDialog.AddDetail(personId=${person.value})"
-    }
-
-    data class EditDetail(
-        val person: ConnectionId,
-        val factId: FactId,
-        val category: FactCategory,
-        val provenance: Provenance,
-        val original: String,
-        val text: String,
-    ) : PeopleDialog {
-        override val personId: ConnectionId? get() = person
-        override fun toString(): String = "PeopleDialog.EditDetail(personId=${person.value}, factId=${factId.value})"
-    }
 
     data class DeleteDetail(val person: ConnectionId, val factId: FactId, val text: String) : PeopleDialog {
         override val personId: ConnectionId? get() = person
@@ -166,6 +144,16 @@ internal sealed interface PeopleFlow {
     }
 
     data class ChooseMerge(override val personId: ConnectionId) : PeopleFlow
+
+    /** Typing the person's name or one of their details, filling the window. */
+    data class EditText(
+        override val personId: ConnectionId,
+        val target: EditTarget,
+        /** Personal text: what's typed so far. */
+        val text: String,
+    ) : PeopleFlow {
+        override fun toString(): String = "PeopleFlow.EditText(personId=${personId.value})"
+    }
 
     data class ConfirmMerge(
         override val personId: ConnectionId,
@@ -224,6 +212,26 @@ internal data class AddPersonForm(
     val error: LinkError? = null,
 ) {
     override fun toString(): String = "AddPersonForm"
+}
+
+/** What an [PeopleFlow.EditText] step changes. */
+internal sealed interface EditTarget {
+    /** The person's real name. */
+    data object Name : EditTarget
+
+    /** A new detail of this kind. */
+    data class NewDetail(val category: FactCategory) : EditTarget
+
+    /** An existing detail: saving a change makes it the owner's own. */
+    data class Detail(
+        val factId: FactId,
+        val category: FactCategory,
+        val provenance: Provenance,
+        /** Personal text: the detail before the change. */
+        val original: String,
+    ) : EditTarget {
+        override fun toString(): String = "EditTarget.Detail(factId=${factId.value})"
+    }
 }
 
 /** Why a username can't be linked or added. None of them says who else has it. */

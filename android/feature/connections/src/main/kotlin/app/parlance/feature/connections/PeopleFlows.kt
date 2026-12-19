@@ -48,6 +48,7 @@ import app.parlance.core.designsystem.adaptive.MaxContentWidth
 import app.parlance.core.designsystem.adaptive.PaneLayout
 import app.parlance.core.model.ChannelLink
 import app.parlance.core.model.Fact
+import app.parlance.core.model.Provenance
 
 /**
  * A step started from [page] that fills the window: linking a handle, choosing whom to merge with,
@@ -63,6 +64,11 @@ internal fun PeopleFlowScreen(
 ) {
     val title = stringResource(
         when (flow) {
+            is PeopleFlow.EditText -> when (val target = flow.target) {
+                EditTarget.Name -> R.string.people_edit_name
+                is EditTarget.NewDetail -> DetailCategories.title(target.category)
+                is EditTarget.Detail -> DetailCategories.title(target.category)
+            }
             is PeopleFlow.LinkHandle -> R.string.people_link_title
             is PeopleFlow.ConfirmLink -> R.string.people_confirm_link_title
             is PeopleFlow.ChooseMerge -> R.string.people_merge_title
@@ -74,12 +80,70 @@ internal fun PeopleFlowScreen(
     Column(modifier = Modifier.fillMaxSize().testTag(PeopleTags.FLOW)) {
         TopBar(title = title, onBack = onBack)
         when (flow) {
+            is PeopleFlow.EditText -> EditTextStep(edit = flow, busy = viewModel.busy, viewModel = viewModel)
             is PeopleFlow.LinkHandle -> LinkForm(flow = flow, busy = viewModel.busy, paneLayout = paneLayout, viewModel = viewModel)
             is PeopleFlow.ConfirmLink -> ConfirmLink(flow = flow, busy = viewModel.busy, viewModel = viewModel)
             is PeopleFlow.ChooseMerge -> MergeChooser(page = page, viewModel = viewModel)
             is PeopleFlow.ConfirmMerge -> ConfirmMerge(flow = flow, busy = viewModel.busy, viewModel = viewModel)
             is PeopleFlow.ChooseSplit -> SplitChooser(flow = flow, page = page, busy = viewModel.busy, viewModel = viewModel)
             is PeopleFlow.ConfirmSplit -> ConfirmSplit(flow = flow, page = page, busy = viewModel.busy, viewModel = viewModel)
+        }
+    }
+}
+
+/** Typing the person's real name, a new detail, or a change to one. Nothing is saved until Save or Add. */
+@Composable
+private fun EditTextStep(edit: PeopleFlow.EditText, busy: Boolean, viewModel: PeopleViewModel) {
+    val target = edit.target
+    val label = stringResource(
+        when (target) {
+            EditTarget.Name -> R.string.people_real_name_label
+            is EditTarget.NewDetail -> DetailCategories.title(target.category)
+            is EditTarget.Detail -> DetailCategories.title(target.category)
+        },
+    )
+    val placeholder = (target as? EditTarget.NewDetail)?.let { stringResource(DetailCategories.hint(it.category)) }
+    val singleLine = target == EditTarget.Name
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp)
+            .widthIn(max = MaxContentWidth),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        OutlinedTextField(
+            value = edit.text,
+            onValueChange = viewModel::onEditTextChange,
+            label = { Text(label) },
+            placeholder = if (placeholder != null) {
+                { Text(placeholder) }
+            } else {
+                null
+            },
+            singleLine = singleLine,
+            minLines = if (singleLine) 1 else 3,
+            maxLines = if (singleLine) 1 else MAX_DETAIL_LINES,
+            enabled = !busy,
+            keyboardOptions = KeyboardOptions(
+                capitalization = if (singleLine) KeyboardCapitalization.Words else KeyboardCapitalization.Sentences,
+            ),
+            modifier = Modifier.fillMaxWidth().testTag(PeopleTags.DIALOG_FIELD),
+        )
+        if (target is EditTarget.Detail && target.provenance != Provenance.USER_ENTERED) {
+            Text(text = stringResource(R.string.people_edit_detail_note), style = MaterialTheme.typography.bodySmall)
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(
+                onClick = viewModel::onSaveEdit,
+                enabled = !busy && edit.text.isNotBlank(),
+                modifier = Modifier.testTag(PeopleTags.DIALOG_CONFIRM),
+            ) {
+                Text(stringResource(if (target is EditTarget.NewDetail) R.string.people_add else R.string.people_save))
+            }
+            OutlinedButton(onClick = viewModel::onCancelFlow, enabled = !busy, modifier = Modifier.testTag(PeopleTags.DIALOG_CANCEL)) {
+                Text(stringResource(R.string.people_cancel))
+            }
         }
     }
 }
@@ -387,3 +451,5 @@ private fun linkLine(link: ChannelLink): String = stringResource(R.string.people
 @Composable
 private fun factLine(fact: Fact): String =
     stringResource(R.string.people_detail_line, stringResource(DetailCategories.title(fact.category)), fact.text)
+
+private const val MAX_DETAIL_LINES = 8

@@ -48,23 +48,26 @@ class PeopleFoldAndBackTest : PeopleTestBase() {
         open(quillara)
         tap(PeopleTags.addDetail(FactCategory.NOTE))
         node(PeopleTags.DIALOG_FIELD).performTextInput(TYPED_NOTE)
-        node(PeopleTags.LIST_PANE).assertDoesNotExist()
 
-        layout.value = PaneLayout.TWO_PANE // Unfold.
+        layout.value = PaneLayout.TWO_PANE // Unfold while typing.
         composeRule.waitForIdle()
-
-        node(PeopleTags.LIST_PANE).assertExists()
-        node(PeopleTags.row(quillara)).assertIsSelected()
-        node(PeopleTags.SEARCH).assert(hasText(TYPED_SEARCH))
-        node(PeopleTags.PERSON_NAME).assertTextEquals(QUILLARA)
         node(PeopleTags.DIALOG_FIELD).assert(hasText(TYPED_NOTE))
 
         layout.value = PaneLayout.ONE_PANE // Fold again.
         composeRule.waitForIdle()
-
-        node(PeopleTags.LIST_PANE).assertDoesNotExist()
         node(PeopleTags.DIALOG_FIELD).assert(hasText(TYPED_NOTE))
+
+        layout.value = PaneLayout.TWO_PANE // Unfold, and stop typing.
+        composeRule.waitForIdle()
         click(PeopleTags.DIALOG_CANCEL)
+        node(PeopleTags.LIST_PANE).assertExists()
+        node(PeopleTags.row(quillara)).assertIsSelected()
+        node(PeopleTags.SEARCH).assert(hasText(TYPED_SEARCH))
+        node(PeopleTags.PERSON_NAME).assertTextEquals(QUILLARA)
+
+        layout.value = PaneLayout.ONE_PANE // Fold: the page alone.
+        composeRule.waitForIdle()
+        node(PeopleTags.LIST_PANE).assertDoesNotExist()
         node(PeopleTags.PERSON_NAME).assertTextEquals(QUILLARA)
         click(PeopleTags.BACK)
         node(PeopleTags.SEARCH).assert(hasText(TYPED_SEARCH))

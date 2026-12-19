@@ -132,7 +132,7 @@ class PeopleViewModel @Inject constructor(
             is PeopleFlow.ConfirmLink -> current.form
             is PeopleFlow.ConfirmMerge -> PeopleFlow.ChooseMerge(current.personId)
             is PeopleFlow.ConfirmSplit -> current.choice
-            is PeopleFlow.LinkHandle, is PeopleFlow.ChooseMerge, is PeopleFlow.ChooseSplit -> null
+            is PeopleFlow.LinkHandle, is PeopleFlow.ChooseMerge, is PeopleFlow.ChooseSplit, is PeopleFlow.EditText -> null
         }
     }
 
@@ -244,13 +244,42 @@ class PeopleViewModel @Inject constructor(
 
     // A person's page
 
-    internal fun onRename() = withPage { page -> dialog = PeopleDialog.Rename(page.id, page.name) }
+    internal fun onRename() = withPage { page -> flow = PeopleFlow.EditText(page.id, EditTarget.Name, page.name) }
 
-    internal fun onAddDetail(category: FactCategory) = withPage { page -> dialog = PeopleDialog.AddDetail(page.id, category) }
+    internal fun onAddDetail(category: FactCategory) = withPage { page ->
+        flow = PeopleFlow.EditText(page.id, EditTarget.NewDetail(category), "")
+    }
 
     internal fun onEditDetail(factId: FactId) = withPage { page ->
         page.facts.firstOrNull { it.id == factId }?.let { fact ->
-            dialog = PeopleDialog.EditDetail(page.id, fact.id, fact.category, fact.provenance, fact.text, fact.text)
+            flow = PeopleFlow.EditText(page.id, EditTarget.Detail(fact.id, fact.category, fact.provenance, fact.text), fact.text)
+        }
+    }
+
+    // Typing a name or a detail
+
+    internal fun onEditTextChange(text: String) {
+        val edit = flow as? PeopleFlow.EditText ?: return
+        if (busy) return
+        val limit = if (edit.target == EditTarget.Name) Connection.MAX_NAME_LENGTH else Fact.MAX_TEXT_LENGTH
+        flow = edit.copy(text = text.take(limit))
+    }
+
+    internal fun onSaveEdit() {
+        val edit = flow as? PeopleFlow.EditText ?: return
+        if (busy || edit.personId != selectedId || edit.text.isBlank()) return
+        val id = edit.personId
+        when (val target = edit.target) {
+            EditTarget.Name -> change(block = { vault.withConnection(id) { it.rename(edit.text) } }) { flow = null }
+            is EditTarget.NewDetail -> change(block = {
+                vault.withConnection(id) { it.facts.add(target.category, edit.text, Provenance.USER_ENTERED) }
+            }) { flow = null }
+            is EditTarget.Detail -> if (edit.text.trim() == target.original.trim()) {
+                // Nothing changed: a suggestion stays as it was, and Confirm is beside it.
+                flow = null
+            } else {
+                change(block = { vault.withConnection(id) { it.facts.correct(target.factId, edit.text) } }) { flow = null }
+            }
         }
     }
 
@@ -274,15 +303,6 @@ class PeopleViewModel @Inject constructor(
 
     // Dialogs
 
-    internal fun onDialogTextChange(text: String) {
-        dialog = when (val current = dialog) {
-            is PeopleDialog.Rename -> current.copy(name = text.take(Connection.MAX_NAME_LENGTH))
-            is PeopleDialog.AddDetail -> current.copy(text = text.take(Fact.MAX_TEXT_LENGTH))
-            is PeopleDialog.EditDetail -> current.copy(text = text.take(Fact.MAX_TEXT_LENGTH))
-            else -> current
-        }
-    }
-
     internal fun onDismissDialog() {
         if (!busy) dialog = null
     }
@@ -296,22 +316,6 @@ class PeopleViewModel @Inject constructor(
             return
         }
         when (current) {
-            is PeopleDialog.Rename -> if (current.name.isNotBlank()) {
-                change(block = { vault.withConnection(current.person) { it.rename(current.name) } }) { dialog = null }
-            }
-            is PeopleDialog.AddDetail -> if (current.text.isNotBlank()) {
-                change(block = {
-                    vault.withConnection(current.person) { it.facts.add(current.category, current.text, Provenance.USER_ENTERED) }
-                }) { dialog = null }
-            }
-            is PeopleDialog.EditDetail -> when {
-                current.text.isBlank() -> Unit
-                // Nothing changed: a suggestion stays as it was, and Confirm is beside it.
-                current.text.trim() == current.original.trim() -> dialog = null
-                else -> change(block = { vault.withConnection(current.person) { it.facts.correct(current.factId, current.text) } }) {
-                    dialog = null
-                }
-            }
             is PeopleDialog.DeleteDetail ->
                 change(block = { vault.withConnection(current.person) { it.facts.delete(current.factId) } }) { dialog = null }
             is PeopleDialog.Unlink ->
@@ -624,7 +628,7 @@ class PeopleViewModel @Inject constructor(
             is PeopleFlow.ConfirmLink -> vault.cancel(current.proposal)
             is PeopleFlow.ConfirmMerge -> vault.cancel(current.proposal)
             is PeopleFlow.ConfirmSplit -> vault.cancel(current.proposal)
-            is PeopleFlow.LinkHandle, is PeopleFlow.ChooseMerge, is PeopleFlow.ChooseSplit -> Unit
+            is PeopleFlow.LinkHandle, is PeopleFlow.ChooseMerge, is PeopleFlow.ChooseSplit, is PeopleFlow.EditText -> Unit
         }
     }
 
