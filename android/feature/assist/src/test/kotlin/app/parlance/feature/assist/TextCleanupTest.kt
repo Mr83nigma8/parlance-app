@@ -77,7 +77,7 @@ class TextCleanupTest {
     fun leavesMessagesThatSoundLikeThePageAlone() {
         val messages = listOf(
             "13 days left until my trip!", "I'd never ask for your password lol", "2 hours", "New phone who dis", "More please",
-            "We should get premium seats", "Can you send more pics?",
+            "We should get premium seats", "Can you send more pics?", "Home", "More", "Menu?",
         )
         for (text in messages) assertEquals(text, LabelKind.NONE, TextCleanup.labelKind(text))
     }

@@ -71,9 +71,10 @@ object TextCleanup {
     // Typing dots or a "more" button: only dots, ellipses, bullets and spaces.
     private val dots = Regex("[.\\u2026\\u22EF\\u2022\\u00B7\\s]+")
 
-    // Menu and button labels that are never a whole message by themselves.
+    // Menu and button labels that are never a whole message by themselves. Not "Home" or "More":
+    // someone might answer with just that.
     private val menuLabels = setOf(
-        "menu", "new", "more", "home", "inbox", "messages", "chats", "notifications", "settings", "search",
+        "menu", "new", "inbox", "messages", "chats", "notifications", "settings", "search",
         "my profile", "view profile", "log out", "logout", "sign out", "upgrade", "upgrade now", "unread",
         "mark as read", "load more", "see more", "show more", "load earlier messages", "older messages",
         "back to top", "report user", "block user", "report this user", "block this user",

@@ -14,7 +14,7 @@ import java.lang.ref.WeakReference
 /**
  * Parlance Assist's screen reader, ported from the prototype (`prototypes/assist-capture`). It asks
  * Android for no events at all (res/xml/assist_accessibility_service.xml), so nothing reaches it in
- * the background: it reads the screen only when the bubble is tapped, through [readFocusedChat]. It
+ * the background: it reads the screen only when the bubble is tapped, through [readFocusedScreen]. It
  * never logs or stores what it reads.
  */
 class AssistAccessibilityService : AccessibilityService() {
