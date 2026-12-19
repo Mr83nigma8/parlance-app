@@ -33,8 +33,13 @@ class WrongPersonScreenTest : PeopleTestBase() {
         val quillara = people.quillara()
         val quillaria = people.quillaria()
         showPeople()
-        node(PeopleTags.row(quillara)).assert(hasText(QUILLARA))
-        node(PeopleTags.row(quillaria)).assert(hasText(QUILLARIA))
+        // Each row pairs the right name with the right username, and never the other person's.
+        node(PeopleTags.row(quillara))
+            .assert(hasText("$QUILLARA ($QUILLARA_HANDLE · Hinge)"))
+            .assert(!hasText(QUILLARIA_HANDLE, substring = true))
+        node(PeopleTags.row(quillaria))
+            .assert(hasText("$QUILLARIA ($QUILLARIA_HANDLE · Hinge)"))
+            .assert(!hasText(QUILLARA_HANDLE, substring = true))
 
         open(quillara)
         node(PeopleTags.PERSON_NAME).assertTextEquals(QUILLARA)
