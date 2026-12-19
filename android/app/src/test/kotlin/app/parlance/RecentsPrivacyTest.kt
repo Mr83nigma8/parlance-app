@@ -1,9 +1,9 @@
 package app.parlance
 
+import android.app.Activity
 import android.app.Application
 import android.content.Intent
 import android.os.Build
-import android.os.IBinder
 import androidx.test.core.app.ActivityScenario
 import app.parlance.core.common.CaptureMethod
 import app.parlance.core.common.CapturedConversation
@@ -21,25 +21,26 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
+import org.robolectric.shadows.ShadowActivity
 
 /**
  * Parlance's screens never become recent-apps pictures (issue #44), however MainActivity opens:
  * from the launcher, from a share, or from the bubble with a chat it read. Robolectric has no
- * recent-apps view, so [RecordingActivityClient] records what MainActivity asks Android for.
+ * recent-apps view, so [RecordingShadowActivity] records what MainActivity asks Android for.
  * Every message here is made-up test data.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [37], shadows = [RecordingActivityClient::class])
+@Config(sdk = [37], shadows = [RecordingShadowActivity::class])
 class RecentsPrivacyTest {
 
     private val context: Application = RuntimeEnvironment.getApplication()
 
     private val asked: List<Boolean>
-        get() = RecordingActivityClient.recentsPictures
+        get() = RecordingShadowActivity.recentsPictures
 
     @Before
     fun forgetEarlierTests() {
-        RecordingActivityClient.recentsPictures.clear()
+        RecordingShadowActivity.recentsPictures.clear()
     }
 
     @Test
@@ -95,15 +96,16 @@ class RecentsPrivacyTest {
 }
 
 /**
- * TEST ONLY: a stand-in for Android's hidden `ActivityClient`, which carries an activity's
- * `setRecentsScreenshotEnabled` call to the system. It records each call's value, oldest first,
- * and sends nothing on.
+ * TEST ONLY: Robolectric's own stand-in for Android's Activity, which also records each
+ * `setRecentsScreenshotEnabled` call's value, oldest first. Each test's activities are new, so they
+ * all get this stand-in. (A stand-in for Android's hidden `ActivityClient` doesn't work: earlier test
+ * classes have already made its one shared instance.)
  */
-@Implements(className = "android.app.ActivityClient", isInAndroidSdk = false, minSdk = Build.VERSION_CODES.TIRAMISU)
-class RecordingActivityClient {
+@Implements(Activity::class)
+class RecordingShadowActivity : ShadowActivity() {
 
-    @Implementation
-    fun setRecentsScreenshotEnabled(@Suppress("UNUSED_PARAMETER") token: IBinder?, enabled: Boolean) {
+    @Implementation(minSdk = Build.VERSION_CODES.TIRAMISU)
+    fun setRecentsScreenshotEnabled(enabled: Boolean) {
         recentsPictures += enabled
     }
 
