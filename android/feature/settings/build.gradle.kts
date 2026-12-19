@@ -1,6 +1,6 @@
 // Settings: the owner's Gemini API key (stored encrypted on the phone), the daily request limit, how
-// Parlance's AI handles privacy (issue #26), Parlance Keyboard's main keyboard (issue #27), and
-// Parlance Assist's bubble (issue #47).
+// Parlance's AI handles privacy (issue #26), Parlance Keyboard's main keyboard (issue #27),
+// Parlance Assist's bubble (issue #47) and the owner's usernames on each site or app (issue #61).
 plugins {
     id("parlance.android.library")
     id("parlance.android.compose")
@@ -20,6 +20,8 @@ tasks.withType<Test>().configureEach {
 }
 
 dependencies {
+    // My usernames (issue #61): the owner's usernames, kept encrypted here, used by the reader and the reply screen.
+    implementation(project(":core:common"))
     implementation(project(":core:designsystem"))
     implementation(project(":core:gateway"))
     implementation(project(":core:security"))

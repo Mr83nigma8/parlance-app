@@ -1,9 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- No android:accessibilityEventTypes: the service asks for no events, so nothing on screen
      reaches it in the background. It reads only when the bubble is tapped. It can't perform
-     gestures, filter keys, take screenshots or change touch exploration. -->
+     gestures, filter keys, take screenshots or change touch exploration. flagReportViewIds lets it
+     find a browser's address bar, for the website's domain only (issue #61). -->
 <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
     android:accessibilityFeedbackType="feedbackGeneric"
-    android:accessibilityFlags="flagRetrieveInteractiveWindows|flagIncludeNotImportantViews"
+    android:accessibilityFlags="flagRetrieveInteractiveWindows|flagIncludeNotImportantViews|flagReportViewIds"
     android:canRetrieveWindowContent="true"
     android:description="@string/assist_accessibility_description" />

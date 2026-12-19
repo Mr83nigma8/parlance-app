@@ -51,6 +51,25 @@ object ScreenAreas {
         return Box(0, (24 * density).roundToInt(), size.x, size.y - (48 * density).roundToInt())
     }
 
+    /**
+     * The whole display, its usable part (see [safeArea]) and which screen it is (issue #61), in
+     * screen pixels. [windowContext] is an overlay window context, from [overlayContext].
+     */
+    fun screen(windowContext: Context): ScreenInfo {
+        val windowManager = windowContext.getSystemService(WindowManager::class.java)
+        val bounds = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val rect = windowManager.currentWindowMetrics.bounds
+            Box(rect.left, rect.top, rect.right, rect.bottom)
+        } else {
+            val size = Point()
+            @Suppress("DEPRECATION")
+            windowManager.defaultDisplay.getRealSize(size)
+            Box(0, 0, size.x, size.y)
+        }
+        val density = windowContext.resources.displayMetrics.density
+        return ScreenInfo(bounds, safeArea(windowContext), ScreenKind.of(bounds.width, bounds.height, density))
+    }
+
     /** The status bar and navigation bar heights, in pixels (zero where unknown). */
     fun systemBarHeights(windowContext: Context): Pair<Int, Int> {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return 0 to 0
@@ -64,3 +83,6 @@ object Locales {
     /** True when the phone's language is written right to left, where your messages sit on the left. */
     fun isRtl(): Boolean = TextUtils.getLayoutDirectionFromLocale(Locale.getDefault()) == View.LAYOUT_DIRECTION_RTL
 }
+
+/** The display as Parlance Assist's overlays see it: [bounds] is all of it, [safeArea] the part clear of the bars. */
+data class ScreenInfo(val bounds: Box, val safeArea: Box, val kind: ScreenKind)

@@ -82,4 +82,22 @@ class ChatReadingTest {
         assertEquals("a".repeat(299), text.cutTo(300))
         assertEquals("short", "short".cutTo(300))
     }
+
+    @Test
+    fun theOwnersUsernamesAreKeptApartFromOtherNamesAndAuthorsAreQuoted() {
+        // Invented test data (issue #61).
+        val request = SenderSortRequestBuilder.build(
+            listOf(ChatLine(null, "hey", author = "MOONL1GHT", fromScreen = true)),
+            names = listOf("MOONL1GHT", "nightowl_88"),
+            ownNames = listOf(" NightOwl_88 "),
+        )!!
+
+        assertEquals(listOf("MOONL1GHT"), request.names)
+        assertEquals(listOf("NightOwl_88"), request.ownNames)
+        assertTrue(request.mayHoldNonMessages)
+        assertFalse(request.toString().contains("NightOwl") || request.toString().contains("MOONL1GHT"))
+        assertEquals("MOONL1GHT", ChatLine(null, "hi", author = " MOONL1GHT ", fromScreen = true).quoted().author)
+        assertNull(line("hi").quoted().author)
+        assertFalse(ChatLine(null, "hi", author = "MOONL1GHT").toString().contains("MOONL1GHT"))
+    }
 }

@@ -28,12 +28,42 @@ object ChatExtractor {
     /** A description on a button this short is an icon label ("Send", "Video call"). */
     private const val BUTTON_LABEL_MAX_WORDS = 3
 
-    fun extract(root: ScreenNode, rtl: Boolean = false): Extraction {
+    /**
+     * @param chatArea the chat-area frame the owner drew (issue #61), in screen pixels. When given, only
+     *   text whose middle is inside it can be a message, senders are guessed from its sides, and
+     *   Parlance doesn't look for the conversation itself.
+     */
+    fun extract(root: ScreenNode, rtl: Boolean = false, chatArea: Box? = null): Extraction {
         val pieces = mutableListOf<Piece>()
         val lists = mutableListOf<ListArea>()
         val messageBoxes = mutableListOf<Box>()
         collect(root, null, pieces, lists, messageBoxes)
 
+        if (chatArea != null) {
+            val ordered = LineOrdering.order(dedupe(pieces), rtl) { it.bounds }
+            return Extraction(ordered.map { framedLine(it, chatArea, rtl) }, foundConversation = true)
+        }
+        val conversation = findConversation(pieces, lists, messageBoxes)
+        val frame = conversation?.let { root.bounds.intersect(it.bounds) ?: it.bounds } ?: root.bounds
+
+        val ordered = LineOrdering.order(dedupe(pieces), rtl) { it.bounds }
+        return Extraction(ordered.map { toLine(it, conversation, frame, rtl) }, conversation != null)
+    }
+
+    /**
+     * Where Parlance would find the conversation by itself, on screen: a starting point for the chat-area
+     * frame (issue #61). Null if it finds no scrolling list with text.
+     */
+    fun conversationArea(root: ScreenNode): Box? {
+        val pieces = mutableListOf<Piece>()
+        val lists = mutableListOf<ListArea>()
+        val messageBoxes = mutableListOf<Box>()
+        collect(root, null, pieces, lists, messageBoxes)
+        val conversation = findConversation(pieces, lists, messageBoxes) ?: return null
+        return root.bounds.intersect(conversation.bounds)
+    }
+
+    private fun findConversation(pieces: List<Piece>, lists: List<ListArea>, messageBoxes: List<Box>): ListArea? {
         for (piece in pieces) {
             var area = piece.list
             while (area != null) {
@@ -41,11 +71,7 @@ object ChatExtractor {
                 area = area.parent
             }
         }
-        val conversation = chooseConversation(lists.filter { it.lineCount > 0 }, messageBoxes)
-        val frame = conversation?.let { root.bounds.intersect(it.bounds) ?: it.bounds } ?: root.bounds
-
-        val ordered = LineOrdering.order(dedupe(pieces), rtl) { it.bounds }
-        return Extraction(ordered.map { toLine(it, conversation, frame, rtl) }, conversation != null)
+        return chooseConversation(lists.filter { it.lineCount > 0 }, messageBoxes)
     }
 
     private class ListArea(val bounds: Box, val parent: ListArea?) {
@@ -130,10 +156,22 @@ object ChatExtractor {
     private fun toLine(piece: Piece, conversation: ListArea?, frame: Box, rtl: Boolean): ChatLine {
         val inConversation = conversation == null || piece.list?.isWithin(conversation) == true
         if (!inConversation) return ChatLine(piece.text, LineKind.OUTSIDE, Sender.UNKNOWN, bounds = piece.bounds)
+        return classify(piece, frame, rtl)
+    }
+
+    /** Inside the owner's frame when its middle is: anything else is left out, wherever it sits in the tree. */
+    private fun framedLine(piece: Piece, chatArea: Box, rtl: Boolean): ChatLine {
+        val inside = chatArea.containsPoint(piece.bounds.centerX, piece.bounds.centerY)
+        if (!inside) return ChatLine(piece.text, LineKind.OUTSIDE, Sender.UNKNOWN, bounds = piece.bounds)
+        return classify(piece, chatArea, rtl)
+    }
+
+    private fun classify(piece: Piece, frame: Box, rtl: Boolean): ChatLine {
         val sender = SenderGuess.guess(piece.bounds, frame, rtl)
         val label = TextCleanup.labelKind(piece.text)
         val isLabel = piece.buttonLabel ||
             label == TextCleanup.LabelKind.TIME_OR_STATUS ||
+            label == TextCleanup.LabelKind.PAGE ||
             (label == TextCleanup.LabelKind.DAY && sender == Sender.UNKNOWN)
         return if (isLabel) {
             ChatLine(piece.text, LineKind.LABEL, Sender.UNKNOWN, bounds = piece.bounds)

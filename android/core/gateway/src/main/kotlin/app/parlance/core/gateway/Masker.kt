@@ -1,15 +1,15 @@
 package app.parlance.core.gateway
 
-/** The kinds of private detail that are masked. */
-private enum class PlaceholderKind { PERSON, HANDLE, EMAIL, PHONE, LINK }
+/** The kinds of private detail that are masked. OWNER is one of the owner's own usernames (issue #61). */
+private enum class PlaceholderKind { PERSON, HANDLE, EMAIL, PHONE, LINK, OWNER }
 
 // JavaScript's \s, written out so it means the same on the JVM and on Android's regex engine.
 private const val SPACE = """\s\p{Z}\uFEFF"""
 
 private val PLACEHOLDER =
-    Regex("""\[\[[$SPACE]*(PERSON|HANDLE|EMAIL|PHONE|LINK)_([0-9]+)[$SPACE]*\]\]""", RegexOption.IGNORE_CASE)
+    Regex("""\[\[[$SPACE]*(PERSON|HANDLE|EMAIL|PHONE|LINK|OWNER)_([0-9]+)[$SPACE]*\]\]""", RegexOption.IGNORE_CASE)
 private val ANY_PLACEHOLDER =
-    Regex("""\[\[[$SPACE]*(?:PERSON|HANDLE|EMAIL|PHONE|LINK)_[0-9]+[$SPACE]*\]\]""", RegexOption.IGNORE_CASE)
+    Regex("""\[\[[$SPACE]*(?:PERSON|HANDLE|EMAIL|PHONE|LINK|OWNER)_[0-9]+[$SPACE]*\]\]""", RegexOption.IGNORE_CASE)
 
 private val EMAIL = Regex("""[\p{L}\p{N}._%+-]+@[\p{L}\p{N}.-]+\.\p{L}{2,}""")
 private val LINK = Regex("""(?<![A-Za-z0-9_])(?:https?://|www\.)[^$SPACE<>"]+""", RegexOption.IGNORE_CASE)
@@ -32,17 +32,26 @@ private val COMMON_WORDS = setOf(
  * value always gets the same placeholder. [toString] shows nothing it holds.
  *
  * @param names the people in the chat, as the person entered them.
+ * @param ownNames the owner's own usernames (issue #61), masked as [[OWNER_1]] and so on, so Gemini can
+ *   be told which messages are his without seeing them.
  */
-internal class Masker(names: List<String>) {
+internal class Masker(names: List<String>, ownNames: List<String> = emptyList()) {
     private val tokensByValue = HashMap<String, String>()
     private val originalsByToken = HashMap<String, String>()
     private val counts = IntArray(PlaceholderKind.entries.size)
     private val namePatterns: List<NamePattern> = buildNamePatterns(names)
+    private val ownPatterns: List<NamePattern> = buildNamePatterns(ownNames)
 
     fun mask(text: String): String {
         var out = neutralizeBrackets(text)
         out = EMAIL.replace(out) { placeholder(PlaceholderKind.EMAIL, it.value.lowercase(), it.value) }
         out = LINK.replace(out) { placeholder(PlaceholderKind.LINK, it.value.lowercase(), it.value) }
+        // Before handles, so "@name" for one of the owner's usernames still says it's the owner.
+        for (name in ownPatterns) {
+            out = name.pattern.replace(out) {
+                placeholder(PlaceholderKind.OWNER, name.canonical.lowercase(), name.canonical)
+            }
+        }
         out = HANDLE.replace(out) { placeholder(PlaceholderKind.HANDLE, it.value.lowercase(), it.value) }
         out = PHONE.replace(out) { match ->
             val digits = match.value.filter { it in '0'..'9' }

@@ -202,13 +202,32 @@ class ScreenCaptureService : Service() {
             complete(null)
             return
         }
-        val picture = Box(0, 0, bitmap.width, bitmap.height)
-        val (topBar, bottomBar) = barHeights
+        // Cut down to the chat area remembered for the app read last (issue #61), so only the
+        // conversation is read. The bars are outside it.
+        val crop = try {
+            AssistReader.screenshotCrop(this, bitmap.width, bitmap.height)
+        } catch (e: RuntimeException) {
+            null
+        }
+        val shot = crop?.let { cropTo(bitmap, it) } ?: bitmap
+        val picture = Box(0, 0, shot.width, shot.height)
+        val (topBar, bottomBar) = if (shot !== bitmap) 0 to 0 else barHeights
         val rtl = Locales.isRtl()
-        OcrReader.read(bitmap) { blocks, _ ->
-            bitmap.recycle() // The picture is discarded as soon as its text is read.
+        OcrReader.read(shot) { blocks, _ ->
+            shot.recycle() // The picture is discarded as soon as its text is read.
             complete(blocks?.let { ScreenshotLines.toChatLines(it, picture, topBar, bottomBar, rtl) })
         }
+    }
+
+    /** [bitmap] cut to [crop], and the full picture discarded; null (keeping [bitmap]) if it can't be cut. */
+    private fun cropTo(bitmap: Bitmap, crop: Box): Bitmap? {
+        val cut = try {
+            Bitmap.createBitmap(bitmap, crop.left, crop.top, crop.width, crop.height)
+        } catch (e: IllegalArgumentException) {
+            return null
+        }
+        if (cut !== bitmap) bitmap.recycle()
+        return cut
     }
 
     private fun stopProjection() {

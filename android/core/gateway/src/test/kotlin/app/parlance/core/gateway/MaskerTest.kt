@@ -141,4 +141,16 @@ class MaskerTest {
         assertFalse("ordan" in masker.toString())
         assertFalse("example" in masker.toString())
     }
+
+    @Test
+    fun theOwnersUsernamesBecomeOwnerPlaceholdersEvenAfterAnAt() {
+        // Invented usernames (issue #61).
+        val masker = Masker(listOf("MOONL1GHT"), ownNames = listOf("NightOwl_88"))
+
+        val masked = masker.mask("@NightOwl_88 meet MOONL1GHT, nightowl_88")
+
+        assertEquals("@[[OWNER_1]] meet [[PERSON_1]], [[OWNER_1]]", masked)
+        assertEquals("@NightOwl_88 meet MOONL1GHT, NightOwl_88", masker.unmask(masked))
+        assertTrue(masker.hasUnresolvedPlaceholder("[[OWNER_2]]"))
+    }
 }

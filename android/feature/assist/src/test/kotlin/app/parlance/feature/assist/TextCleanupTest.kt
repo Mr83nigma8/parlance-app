@@ -51,4 +51,34 @@ class TextCleanupTest {
         )
         for (text in messages) assertEquals(text, LabelKind.NONE, TextCleanup.labelKind(text))
     }
+
+    // Invented lines that look like what a dating site showed around its chat (issue #61).
+
+    @Test
+    fun recognizesAWebsitesOwnText() {
+        val page = listOf(
+            "Go Premium! 12 days left", "Upgrade to Lifetime! 9 days left", "Menu", "NEW", "...", "\u2026", "\u2022 \u2022 \u2022",
+            "At NightOwl, we will never ask for sensitive information like your bank details or password.",
+            "For your safety, never send money to someone you haven't met.", "Load earlier messages",
+        )
+        for (text in page) assertEquals(text, LabelKind.PAGE, TextCleanup.labelKind(text))
+    }
+
+    @Test
+    fun recognizesHowLongAgoAfterADate() {
+        val times = listOf(
+            "Nov 3, 2026 - 2 days, 5 hours.", "Nov 3, 2026 - 2 days, 5 hours", "Dec 1, 2026 - 3 hours ago", "1 day, 22 hours ago",
+            "Nov 3, 2026 \u2022 10:42 PM.",
+        )
+        for (text in times) assertEquals(text, LabelKind.TIME_OR_STATUS, TextCleanup.labelKind(text))
+    }
+
+    @Test
+    fun leavesMessagesThatSoundLikeThePageAlone() {
+        val messages = listOf(
+            "13 days left until my trip!", "I'd never ask for your password lol", "2 hours", "New phone who dis", "More please",
+            "We should get premium seats", "Can you send more pics?",
+        )
+        for (text in messages) assertEquals(text, LabelKind.NONE, TextCleanup.labelKind(text))
+    }
 }

@@ -3,6 +3,9 @@ package app.parlance.feature.settings
 import android.os.Bundle
 import android.os.Parcel
 import android.util.SparseArray
+import app.parlance.core.common.MyUsernames
+import app.parlance.core.common.OwnUsername
+import app.parlance.core.common.Usernames
 import app.parlance.core.gateway.CapRecord
 import app.parlance.core.gateway.CapStorage
 import app.parlance.core.gateway.GeminiApiKey
@@ -32,6 +35,19 @@ class FakeGeminiKeyStore(var stored: StoredKey = StoredKey.Missing) : GeminiKeyS
     override suspend fun remove() {
         stored = StoredKey.Missing
         removed = true
+    }
+}
+
+/** TEST FAKE: keeps the owner's usernames in memory instead of encrypting them. [stored] null: saved but unreadable. */
+class FakeMyUsernames(var stored: List<OwnUsername>? = emptyList()) : MyUsernames {
+    var saveWorks = true
+
+    override suspend fun load(): List<OwnUsername>? = stored
+
+    override suspend fun save(usernames: List<OwnUsername>): Boolean {
+        if (!saveWorks) return false
+        stored = Usernames.clean(usernames)
+        return true
     }
 }
 

@@ -101,8 +101,9 @@ class GeminiService internal constructor(
                 StoredKey.Unreadable -> return SenderSortOutcome.Failed(GeminiProblem.KeyUnreadable)
             }
             if (!cap.tryUse()) return SenderSortOutcome.Failed(GeminiProblem.DailyLimitReached(cap.status().limit))
-            val masker = Masker(request.names)
-            val prompt = SortPrompt.build(request.lines.map { it.copy(text = masker.mask(it.text)) }, nonce())
+            val masker = Masker(request.names, request.ownNames)
+            val masked = request.lines.map { it.copy(text = masker.mask(it.text), author = it.author?.let(masker::mask)) }
+            val prompt = SortPrompt.build(masked, nonce(), hasOwnNames = request.ownNames.isNotEmpty())
             when (val result = http.generateContent(key, sortRequestBody(prompt))) {
                 is CallResult.Answered -> readSenders(result.body, request)
                 is CallResult.Failed -> SenderSortOutcome.Failed(result.failure.toProblem())
@@ -187,7 +188,9 @@ class GeminiService internal constructor(
             generationConfig = GenerationConfigDto(
                 maxOutputTokens = config.maxOutputTokens,
                 thinkingConfig = ThinkingConfigDto(config.thinkingLevel),
-                responseFormat = ResponseFormatDto(TextFormatDto(JSON_MIME_TYPE, SortPrompt.schema(prompt.count))),
+                responseFormat = ResponseFormatDto(
+                    TextFormatDto(JSON_MIME_TYPE, SortPrompt.schema(prompt.count, prompt.allowsNonMessages)),
+                ),
             ),
             store = false,
         ),
@@ -289,8 +292,9 @@ private fun readMessages(body: String): ChatReadOutcome {
 }
 
 /**
- * Who sent each message, parsed strictly: exactly one "me" or "them" per message. Senders that
- * were already known stay as they were, whatever Gemini wrote for them.
+ * Who sent each message, parsed strictly: exactly one "me" or "them" per message, or, when lines read
+ * from the screen have no sender yet, "name" or "other" (issue #61). Anything else makes the whole
+ * answer unusable. Senders that were already known stay as they were, whatever Gemini wrote for them.
  */
 private fun readSenders(body: String, request: PreparedSortRequest): SenderSortOutcome {
     val answer = when (val read = modelAnswer(body)) {
@@ -304,8 +308,20 @@ private fun readSenders(body: String, request: PreparedSortRequest): SenderSortO
         return SenderSortOutcome.Failed(if (answer.safetyStop) GeminiProblem.Blocked else GeminiProblem.Unavailable)
     }
     if (written.senders.size != request.lines.size) return SenderSortOutcome.Failed(GeminiProblem.Unavailable)
-    val speakers = written.senders.map { speakerFromWire(it) ?: return SenderSortOutcome.Failed(GeminiProblem.Unavailable) }
-    return SenderSortOutcome.Sorted(request.lines.mapIndexed { index, line -> line.speaker ?: speakers[index] })
+    val allowed = request.mayHoldNonMessages
+    val speakers = ArrayList<Speaker?>(request.lines.size)
+    val names = HashSet<Int>()
+    request.lines.forEachIndexed { index, line ->
+        val wire = written.senders[index]
+        val speaker = speakerFromWire(wire)
+        if (speaker == null && !(allowed && (wire == NAME_LINE || wire == NOT_A_MESSAGE))) {
+            return SenderSortOutcome.Failed(GeminiProblem.Unavailable)
+        }
+        speakers += line.speaker ?: speaker
+        // Only a line read from the screen can be a username or the page's own text; typed text stays.
+        if (line.speaker == null && line.fromScreen && wire == NAME_LINE) names += index
+    }
+    return SenderSortOutcome.Sorted(speakers, names)
 }
 
 /**

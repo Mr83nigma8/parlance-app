@@ -6,6 +6,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.parlance.core.common.MyUsernames
+import app.parlance.core.common.OwnUsername
+import app.parlance.core.common.Usernames
 import app.parlance.core.gateway.CapStatus
 import app.parlance.core.gateway.DailyRequestCap
 import app.parlance.core.gateway.GeminiApiKey
@@ -56,6 +59,27 @@ data class AssistSettings(
     val bubbleShowing: Boolean,
 )
 
+/**
+ * My usernames (issue #61): the owner's username on each site or app, and the form that adds or
+ * changes one. [toString] shows only counts.
+ */
+data class UsernamesSettings(
+    /** The saved usernames, oldest first; null while they're read, or when they're saved but can't be read. */
+    val saved: List<OwnUsername>?,
+    val unreadable: Boolean,
+    val platformInput: String,
+    val usernameInput: String,
+    /** The saved username being changed, by its place in [saved]; null when adding one. */
+    val editing: Int?,
+    /** What was typed doesn't fit: an empty or overlong platform or username. */
+    val inputInvalid: Boolean,
+    val saveFailed: Boolean,
+) {
+    val canSave: Boolean get() = platformInput.isNotBlank() && usernameInput.isNotBlank() && !unreadable && saved != null
+
+    override fun toString(): String = "UsernamesSettings(${saved?.size} saved, editing=$editing, unreadable=$unreadable)"
+}
+
 data class SettingsUiState(
     val key: KeyStatus,
     val showKeyInput: Boolean,
@@ -71,6 +95,7 @@ data class SettingsUiState(
     val limitSaved: Boolean,
     val keyboard: KeyboardSettings,
     val assist: AssistSettings,
+    val usernames: UsernamesSettings,
 ) {
     val canSaveKey: Boolean get() = keyInput.isNotBlank()
 
@@ -89,6 +114,7 @@ class SettingsViewModel @Inject constructor(
     private val keyTester: GeminiKeyTester,
     private val keyboardSetup: KeyboardSetup,
     private val assistSetup: AssistSetup,
+    private val myUsernames: MyUsernames,
 ) : ViewModel() {
 
     private var key by mutableStateOf<KeyStatus>(KeyStatus.Loading)
@@ -105,6 +131,13 @@ class SettingsViewModel @Inject constructor(
     private var limitSaved by mutableStateOf(false)
     private var keyboard by mutableStateOf(readKeyboards())
     private var assist by mutableStateOf(readAssist())
+    private var savedUsernames by mutableStateOf<List<OwnUsername>?>(null)
+    private var usernamesUnreadable by mutableStateOf(false)
+    private var platformInput by mutableStateOf("")
+    private var usernameInput by mutableStateOf("")
+    private var editingUsername by mutableStateOf<Int?>(null)
+    private var usernameInputInvalid by mutableStateOf(false)
+    private var usernamesSaveFailed by mutableStateOf(false)
 
     /** Everything the screen shows, recomputed when any part of it changes. */
     val state: SettingsUiState by derivedStateOf {
@@ -123,11 +156,97 @@ class SettingsViewModel @Inject constructor(
             limitSaved = limitSaved,
             keyboard = keyboard,
             assist = assist,
+            usernames = UsernamesSettings(
+                saved = savedUsernames,
+                unreadable = usernamesUnreadable,
+                platformInput = platformInput,
+                usernameInput = usernameInput,
+                editing = editingUsername,
+                inputInvalid = usernameInputInvalid,
+                saveFailed = usernamesSaveFailed,
+            ),
         )
     }
 
     init {
         viewModelScope.launch { key = readKey() }
+        viewModelScope.launch {
+            val loaded = myUsernames.load()
+            savedUsernames = loaded
+            usernamesUnreadable = loaded == null
+        }
+    }
+
+    fun onPlatformInputChange(text: String) {
+        platformInput = text
+        usernameInputInvalid = false
+        usernamesSaveFailed = false
+    }
+
+    fun onUsernameInputChange(text: String) {
+        usernameInput = text
+        usernameInputInvalid = false
+        usernamesSaveFailed = false
+    }
+
+    /** Adds the typed username, or saves the one being changed, encrypted. */
+    fun onSaveUsername() {
+        val saved = savedUsernames ?: return
+        val entry = OwnUsername(platformInput.trim(), usernameInput.trim())
+        if (Usernames.clean(listOf(entry)).isEmpty()) {
+            usernameInputInvalid = true
+            return
+        }
+        val editing = editingUsername
+        val updated = if (editing != null && editing in saved.indices) {
+            saved.mapIndexed { index, old -> if (index == editing) entry else old }
+        } else {
+            saved + entry
+        }
+        store(updated) {
+            platformInput = ""
+            usernameInput = ""
+            editingUsername = null
+        }
+    }
+
+    /** Puts saved username [index] into the form, to change it. */
+    fun onEditUsername(index: Int) {
+        val entry = savedUsernames?.getOrNull(index) ?: return
+        editingUsername = index
+        platformInput = entry.platform
+        usernameInput = entry.username
+        usernameInputInvalid = false
+        usernamesSaveFailed = false
+    }
+
+    fun onCancelUsernameEdit() {
+        editingUsername = null
+        platformInput = ""
+        usernameInput = ""
+        usernameInputInvalid = false
+        usernamesSaveFailed = false
+    }
+
+    /** Removes saved username [index]. */
+    fun onRemoveUsername(index: Int) {
+        val saved = savedUsernames ?: return
+        if (index !in saved.indices) return
+        store(saved.filterIndexed { i, _ -> i != index }) {
+            if (editingUsername == index) onCancelUsernameEdit()
+        }
+    }
+
+    private fun store(usernames: List<OwnUsername>, then: () -> Unit) {
+        viewModelScope.launch {
+            if (myUsernames.save(usernames)) {
+                savedUsernames = Usernames.clean(usernames)
+                usernamesSaveFailed = false
+                then()
+            } else {
+                usernamesSaveFailed = true
+            }
+        }
     }
 
     fun onKeyInputChange(text: String) {

@@ -3,6 +3,7 @@ package app.parlance.feature.assist
 import app.parlance.core.common.CaptureMethod
 import app.parlance.core.common.CapturedMessage
 import app.parlance.core.common.CapturedSender
+import app.parlance.core.common.ChatSource
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -77,5 +78,31 @@ class CaptureFlowTest {
         for (text in described) {
             assertTrue(text, chat.none { line -> text.contains(line.text) })
         }
+    }
+
+    @Test
+    fun onAWebsiteWithEveryoneOnOneSideSendersAreLeftForGeminiOrATap() {
+        // Invented lines (issue #61).
+        val oneSide = listOf(
+            ChatLine("Hey you, love the profile pic", LineKind.MESSAGE, Sender.THEM),
+            ChatLine("Thanks! Yours too", LineKind.MESSAGE, Sender.THEM),
+        )
+        val browser = ChatSource("com.android.chrome", "nightowl-social.example")
+
+        val read = CaptureFlow.conversationOf(oneSide, CaptureMethod.SCREEN_READING, browser)!!
+
+        assertEquals(listOf(CapturedSender.UNKNOWN, CapturedSender.UNKNOWN), read.messages.map { it.sender })
+        assertEquals(browser, read.source)
+        val bubbles = oneSide.take(1) + ChatLine("Thanks! Yours too", LineKind.MESSAGE, Sender.ME)
+        assertEquals(
+            "A website with bubbles on both sides keeps the guesses",
+            listOf(CapturedSender.THEM, CapturedSender.ME),
+            CaptureFlow.conversationOf(bubbles, CaptureMethod.SCREEN_READING, browser)!!.messages.map { it.sender },
+        )
+        assertEquals(
+            "An app keeps its guesses, as before",
+            listOf(CapturedSender.THEM, CapturedSender.THEM),
+            CaptureFlow.conversationOf(oneSide, CaptureMethod.SCREEN_READING, ChatSource("com.example.chat"))!!.messages.map { it.sender },
+        )
     }
 }
