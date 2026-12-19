@@ -27,7 +27,7 @@ class OneVersionTest {
     @Test
     fun theWelcomeScreenShowsOnlyTheVersionNumber() {
         ActivityScenario.launch(MainActivity::class.java).use {
-            composeRule.onNodeWithText("Version ${BuildConfig.VERSION_NAME}").assertExists()
+            composeRule.onNodeWithText("Version ${BuildConfig.VERSION_NAME} (build ${BuildConfig.VERSION_CODE})").assertExists()
             composeRule.onAllNodesWithText("version", substring = true, ignoreCase = true).assertCountEquals(1)
         }
     }

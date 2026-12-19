@@ -49,11 +49,15 @@ enum class Provenance(val key: String) {
     }
 }
 
-/** What a fact is about, from the X Vault profile in the specification (§10). */
+/**
+ * What a fact is about, from the X Vault profile in the specification (§10). [key] is what's
+ * stored: keys never change, and a key this version doesn't know reads as [OTHER].
+ */
 enum class FactCategory(val key: String) {
     NOTE("note"),
     NICKNAME("nickname"),
     BIRTHDAY("birthday"),
+    /** A favorite that isn't a color or a food. */
     FAVORITE("favorite"),
     INTEREST("interest"),
     ACTIVITY("activity"),
@@ -62,6 +66,9 @@ enum class FactCategory(val key: String) {
     PREFERENCE("preference"),
     GOAL("goal"),
     OTHER("other"),
+    FAVORITE_COLOR("favorite_color"),
+    FAVORITE_FOOD("favorite_food"),
+    HOBBY("hobby"),
     ;
 
     companion object {

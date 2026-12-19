@@ -16,6 +16,8 @@ import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import app.parlance.R
+import app.parlance.feature.connections.PeopleRoute
+import app.parlance.feature.connections.PeopleScreen
 import app.parlance.feature.reply.ReplyRoute
 import app.parlance.feature.reply.ReplyScreen
 import app.parlance.feature.settings.OpenSettingsButton
@@ -28,6 +30,7 @@ import app.parlance.feature.welcome.WelcomeScreen
  * The app's screens. Each feature module provides its route key and screen; this maps keys to screens.
  *
  * @param versionName the app's version, shown on the welcome screen.
+ * @param buildNumber the build's number (its versionCode), shown with the version.
  * @param startRoute the first screen: the welcome screen, or the reply screen when text was shared in
  *   or the bubble read a chat.
  * @param onExit closes this window, for Back on the first screen.
@@ -37,6 +40,7 @@ import app.parlance.feature.welcome.WelcomeScreen
 @Composable
 fun ParlanceNavHost(
     versionName: String,
+    buildNumber: Int,
     startRoute: NavKey,
     onExit: () -> Unit,
     onReadScreenshotInstead: () -> Unit = {},
@@ -67,8 +71,12 @@ fun ParlanceNavHost(
                         WelcomeScreen(
                             appName = stringResource(R.string.app_name),
                             versionName = versionName,
+                            buildNumber = buildNumber,
                             onGetReplyIdeas = {
                                 if (backStack.lastOrNull() != ReplyRoute) backStack.add(ReplyRoute)
+                            },
+                            onOpenPeople = {
+                                if (backStack.lastOrNull() != PeopleRoute) backStack.add(PeopleRoute)
                             },
                         )
                         OpenSettingsButton(
@@ -84,6 +92,11 @@ fun ParlanceNavHost(
 
                 SettingsRoute -> NavEntry(key) {
                     SettingsScreen(onBack = goBack)
+                }
+                // X Vault's people (issue #56). Its ViewModel, with every name and detail it read,
+                // is cleared when People leaves the back stack.
+                PeopleRoute -> NavEntry(key) {
+                    PeopleScreen(onBack = goBack)
                 }
 
                 else -> error("Unknown route: $key")

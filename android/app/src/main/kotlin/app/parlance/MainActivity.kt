@@ -63,6 +63,7 @@ class MainActivity : ComponentActivity() {
                 Surface(modifier = Modifier.fillMaxSize()) {
                     ParlanceNavHost(
                         versionName = BuildConfig.VERSION_NAME,
+                        buildNumber = BuildConfig.VERSION_CODE,
                         startRoute = startRoute,
                         onExit = ::finish,
                         onReadScreenshotInstead = ::readScreenshotInstead,
