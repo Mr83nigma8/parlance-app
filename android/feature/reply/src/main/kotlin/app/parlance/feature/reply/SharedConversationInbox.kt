@@ -1,27 +1,50 @@
 package app.parlance.feature.reply
 
+import android.net.Uri
 import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
  * Passes a conversation shared into Parlance from another app (Android's share sheet) to the reply
- * screen. It's held in memory only and handed over once. It stays out of the navigation key on
- * purpose: Android saves navigation state, and conversations must never be written anywhere.
+ * screen: text, or screenshots. It's held in memory only and handed over once. It stays out of the
+ * navigation key on purpose: Android saves navigation state, and conversations must never be
+ * written anywhere.
+ *
+ * Shared screenshots wait here only as their addresses, never as pictures: the reply screen reads
+ * them into memory as soon as it opens (issue #57). Each delivery replaces whatever was waiting, so
+ * an old share never turns up with a new one. [toString] shows neither the text nor the addresses.
  */
 @Singleton
 class SharedConversationInbox @Inject constructor() {
 
     private var pending: String? = null
+    private var pendingScreenshots: List<Uri> = emptyList()
 
     /** Keeps [text] for the reply screen: at most its last [MAX_CHARS] characters. */
     @Synchronized
     fun deliver(text: String) {
         pending = text.latestPart(MAX_CHARS).takeIf { it.isNotBlank() }
+        pendingScreenshots = emptyList()
+    }
+
+    /** Keeps the addresses of shared screenshots, in order, for the reply screen to read at once. */
+    @Synchronized
+    fun deliverScreenshots(uris: List<Uri>) {
+        pendingScreenshots = uris.toList()
+        pending = null
     }
 
     /** The waiting conversation, which is then forgotten. Null if there's none. */
     @Synchronized
     fun take(): String? = pending.also { pending = null }
+
+    /** The waiting screenshots' addresses, which are then forgotten. Empty if there are none. */
+    @Synchronized
+    fun takeScreenshots(): List<Uri> = pendingScreenshots.also { pendingScreenshots = emptyList() }
+
+    @Synchronized
+    override fun toString(): String =
+        "SharedConversationInbox(text waiting: ${pending != null}, screenshots waiting: ${pendingScreenshots.size})"
 
     companion object {
         /** Far more than the gateway uses (40 messages of 1,000 characters), with room to edit. */

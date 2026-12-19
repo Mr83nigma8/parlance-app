@@ -21,8 +21,8 @@
     <string name="reply_screenshots_privacy">Screenshots go to Gemini only when you tap Read. Parlance can\'t hide the names in them, so leave out any you\'d rather not send.</string>
     <string name="reply_screenshots_read">Gemini has read these. Add or leave out a screenshot to read them again.</string>
     <plurals name="reply_pick_unreadable">
-        <item quantity="one">%d picture couldn\'t be opened.</item>
-        <item quantity="other">%d pictures couldn\'t be opened.</item>
+        <item quantity="one">%d file couldn\'t be opened as a picture, so it wasn\'t added.</item>
+        <item quantity="other">%d files couldn\'t be opened as pictures, so they weren\'t added.</item>
     </plurals>
     <plurals name="reply_pick_over_limit">
         <item quantity="one">One reading takes up to 10 screenshots, so %d wasn\'t added.</item>
@@ -48,13 +48,17 @@
     <string name="reply_capture_screenshots">Read from your screenshots by Gemini. Me and Them are guesses: tap a message under Who said what to switch it.</string>
     <string name="reply_capture_sorted">Gemini worked out who sent each message. Me and Them are guesses: tap a message under Who said what to switch it.</string>
     <string name="reply_swap_senders">Swap Me and Them</string>
-    <string name="reply_bubbles_hint">Tap a message to switch who sent it.</string>
+    <string name="reply_bubbles_hint">Tap a message to switch who sent it. Touch and hold one that isn\'t part of the chat to remove it.</string>
+    <string name="reply_remove_hint">Touch and hold a message that isn\'t part of the chat to remove it.</string>
     <string name="reply_needs_sorting">Parlance doesn\'t know who sent some of these messages yet. Gemini can work it out, or you can tap a message to choose.</string>
     <string name="reply_sort_senders">Work out who said what</string>
     <string name="reply_speaker_unknown">Not sure yet</string>
     <string name="reply_speaker_me">Me</string>
     <string name="reply_speaker_them">Them</string>
     <string name="reply_switch_speaker">Switch who sent this</string>
+    <string name="reply_remove_message">Remove this message</string>
+    <string name="reply_message_removed">Message removed</string>
+    <string name="reply_undo">Undo</string>
     <plurals name="reply_left_out">
         <item quantity="one">This chat is long, so %d older message isn\'t sent.</item>
         <item quantity="other">This chat is long, so %d older messages aren\'t sent.</item>

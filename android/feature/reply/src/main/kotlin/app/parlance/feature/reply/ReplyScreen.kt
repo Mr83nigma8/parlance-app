@@ -5,10 +5,11 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -24,6 +25,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -37,12 +39,19 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Snackbar
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -60,6 +69,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import app.parlance.core.designsystem.adaptive.AdaptivePanes
+import app.parlance.core.designsystem.adaptive.MaxContentWidth
 import app.parlance.core.designsystem.adaptive.PaneLayout
 import app.parlance.core.designsystem.adaptive.currentPaneLayout
 import app.parlance.core.gateway.ChatReadLimits
@@ -134,6 +144,9 @@ object ReplyScreenTags {
 
     /** Swaps Me and Them on every message. */
     const val SWAP_SENDERS = "reply_swap_senders"
+
+    /** Says a message was removed, with Undo (issue #57). */
+    const val REMOVED_SNACKBAR = "reply_removed_snackbar"
 
     fun screenshot(index: Int): String = "reply_screenshot_$index"
 
@@ -212,6 +225,9 @@ fun ReplyScreen(
         onRemoveScreenshot = viewModel::onRemoveScreenshot,
         onReadScreenshots = viewModel::onReadScreenshots,
         onSwitchSpeaker = viewModel::onSwitchSpeaker,
+        onRemoveMessage = viewModel::onRemoveMessage,
+        onUndoRemoval = viewModel::onUndoRemoval,
+        onRemovalSettled = viewModel::onRemovalSettled,
         onSwapSpeakers = viewModel::onSwapSpeakers,
         onSortSenders = viewModel::onSortSenders,
         onGoalChange = viewModel::onGoalChange,
@@ -242,6 +258,9 @@ private fun ReplyContent(
     onRemoveScreenshot: (Int) -> Unit,
     onReadScreenshots: () -> Unit,
     onSwitchSpeaker: (Int) -> Unit,
+    onRemoveMessage: (Int) -> Unit,
+    onUndoRemoval: () -> Unit,
+    onRemovalSettled: (Int) -> Unit,
     onSwapSpeakers: () -> Unit,
     onSortSenders: () -> Unit,
     onGoalChange: (ReplyGoal) -> Unit,
@@ -254,64 +273,96 @@ private fun ReplyContent(
     paneLayout: PaneLayout,
     modifier: Modifier = Modifier,
 ) {
+    val snackbarHostState = remember { SnackbarHostState() }
+    RemovalSnackbar(state.undoableRemoval, snackbarHostState, onUndoRemoval, onRemovalSettled)
     // Safe drawing includes the on-screen keyboard, so the panes end above it and the focused
     // conversation field scrolls into view above the keyboard, on the cover and inner screens.
-    Column(modifier = modifier.fillMaxSize().safeDrawingPadding()) {
-        TopBar(canClear = state.canClear, onBack = onBack, onOpenSettings = onOpenSettings, onClear = onClear)
-        AdaptivePanes(
-            paneLayout = paneLayout,
-            modifier = Modifier.fillMaxWidth().weight(1f),
-            onePaneModifier = Modifier.testTag(ReplyScreenTags.ONE_PANE),
-            firstPaneModifier = Modifier.testTag(ReplyScreenTags.INPUT_PANE),
-            secondPaneModifier = Modifier.testTag(ReplyScreenTags.SUGGESTIONS_PANE),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-            spacing = 16.dp,
-            first = {
-                Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    state.origin?.let { origin -> CaptureNote(origin, onReadScreenshotInstead) }
-                    ConversationInput(
-                        text = state.conversationText,
-                        hasMessages = state.messages.isNotEmpty(),
-                        canAddScreenshots = state.canSend && state.screenshots.size < ChatReadLimits.MAX_SCREENSHOTS,
-                        onChange = onConversationChange,
-                        onPaste = onPaste,
-                        onAddScreenshots = onAddScreenshots,
+    Box(modifier = modifier.fillMaxSize().safeDrawingPadding()) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            TopBar(canClear = state.canClear, onBack = onBack, onOpenSettings = onOpenSettings, onClear = onClear)
+            AdaptivePanes(
+                paneLayout = paneLayout,
+                modifier = Modifier.fillMaxWidth().weight(1f),
+                onePaneModifier = Modifier.testTag(ReplyScreenTags.ONE_PANE),
+                firstPaneModifier = Modifier.testTag(ReplyScreenTags.INPUT_PANE),
+                secondPaneModifier = Modifier.testTag(ReplyScreenTags.SUGGESTIONS_PANE),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                spacing = 16.dp,
+                first = {
+                    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                        state.origin?.let { origin -> CaptureNote(origin, onReadScreenshotInstead) }
+                        ConversationInput(
+                            text = state.conversationText,
+                            hasMessages = state.messages.isNotEmpty(),
+                            canAddScreenshots = state.canSend && state.screenshots.size < ChatReadLimits.MAX_SCREENSHOTS,
+                            onChange = onConversationChange,
+                            onPaste = onPaste,
+                            onAddScreenshots = onAddScreenshots,
+                        )
+                        if (state.screenshots.isNotEmpty() || state.pickNote != null) {
+                            ScreenshotStrip(state, onRemoveScreenshot, onReadScreenshots)
+                        }
+                        ChatStatus(state, onOpenSettings)
+                        if (state.messages.isNotEmpty()) {
+                            MessageList(state, onSwitchSpeaker, onRemoveMessage, onSwapSpeakers, onSortSenders)
+                        }
+                        NamesInput(text = state.namesText, onChange = onNamesChange)
+                        ChoiceGroup(R.string.reply_goal_title, ReplyGoal.entries, state.goal, { it.labelRes() }, onGoalChange)
+                        ChoiceGroup(R.string.reply_tone_title, ReplyTone.entries, state.tone, { it.labelRes() }, onToneChange)
+                        Text(
+                            text = stringResource(R.string.reply_choices_are_placeholders),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Button(
+                            onClick = onGetReplies,
+                            enabled = state.canAsk,
+                            modifier = Modifier.fillMaxWidth().testTag(ReplyScreenTags.GET_IDEAS),
+                        ) {
+                            Text(stringResource(R.string.reply_get_ideas))
+                        }
+                    }
+                },
+                second = {
+                    Results(
+                        state = state,
+                        showEmptyHint = paneLayout == PaneLayout.TWO_PANE,
+                        onOpenSettings = onOpenSettings,
+                        onCopy = onCopy,
+                        onUseWithKeyboard = onUseWithKeyboard,
+                        onOpenKeyboardList = onOpenKeyboardList,
                     )
-                    if (state.screenshots.isNotEmpty() || state.pickNote != null) {
-                        ScreenshotStrip(state, onRemoveScreenshot, onReadScreenshots)
-                    }
-                    ChatStatus(state, onOpenSettings)
-                    if (state.messages.isNotEmpty()) {
-                        MessageList(state, onSwitchSpeaker, onSwapSpeakers, onSortSenders)
-                    }
-                    NamesInput(text = state.namesText, onChange = onNamesChange)
-                    ChoiceGroup(R.string.reply_goal_title, ReplyGoal.entries, state.goal, { it.labelRes() }, onGoalChange)
-                    ChoiceGroup(R.string.reply_tone_title, ReplyTone.entries, state.tone, { it.labelRes() }, onToneChange)
-                    Text(
-                        text = stringResource(R.string.reply_choices_are_placeholders),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Button(
-                        onClick = onGetReplies,
-                        enabled = state.canAsk,
-                        modifier = Modifier.fillMaxWidth().testTag(ReplyScreenTags.GET_IDEAS),
-                    ) {
-                        Text(stringResource(R.string.reply_get_ideas))
-                    }
-                }
-            },
-            second = {
-                Results(
-                    state = state,
-                    showEmptyHint = paneLayout == PaneLayout.TWO_PANE,
-                    onOpenSettings = onOpenSettings,
-                    onCopy = onCopy,
-                    onUseWithKeyboard = onUseWithKeyboard,
-                    onOpenKeyboardList = onOpenKeyboardList,
-                )
-            },
-        )
+                },
+            )
+        }
+        // Over the panes at the bottom, above the keyboard, and no wider than a column on the inner screen.
+        SnackbarHost(
+            hostState = snackbarHostState,
+            modifier = Modifier.align(Alignment.BottomCenter).padding(horizontal = 16.dp, vertical = 8.dp),
+        ) { data ->
+            Snackbar(data, modifier = Modifier.widthIn(max = MaxContentWidth).testTag(ReplyScreenTags.REMOVED_SNACKBAR))
+        }
+    }
+}
+
+/**
+ * After a message is removed, a snackbar says so and offers Undo, for 10 seconds or longer when
+ * TalkBack needs it (issue #57). It goes as soon as Undo can't work any more: after another
+ * removal (which gets its own), any other change to the chat, or a request to Gemini.
+ */
+@Composable
+private fun RemovalSnackbar(removal: Int?, hostState: SnackbarHostState, onUndo: () -> Unit, onSettled: (Int) -> Unit) {
+    val message = stringResource(R.string.reply_message_removed)
+    val undo = stringResource(R.string.reply_undo)
+    val undoNow by rememberUpdatedState(onUndo)
+    val settle by rememberUpdatedState(onSettled)
+    LaunchedEffect(removal, hostState) {
+        // A new key cancels the last snackbar's wait, which takes that snackbar away.
+        if (removal == null) return@LaunchedEffect
+        when (hostState.showSnackbar(message, actionLabel = undo, duration = SnackbarDuration.Long)) {
+            SnackbarResult.ActionPerformed -> undoNow()
+            SnackbarResult.Dismissed -> settle(removal)
+        }
     }
 }
 
@@ -563,12 +614,14 @@ private fun NamesInput(text: String, onChange: (String) -> Unit) {
 
 /**
  * Who said what, as chat bubbles: the owner's on the right, the other person's on the left, and
- * any whose sender isn't known yet in the middle. Tapping a bubble switches its sender.
+ * any whose sender isn't known yet in the middle. Tapping a bubble switches its sender; touching
+ * and holding one removes it, with Undo (issue #57).
  */
 @Composable
 private fun MessageList(
     state: ReplyUiState,
     onSwitchSpeaker: (Int) -> Unit,
+    onRemoveMessage: (Int) -> Unit,
     onSwapSpeakers: () -> Unit,
     onSortSenders: () -> Unit,
 ) {
@@ -597,15 +650,14 @@ private fun MessageList(
             ) {
                 Text(stringResource(R.string.reply_sort_senders))
             }
-        } else {
-            Text(
-                text = stringResource(R.string.reply_bubbles_hint),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
         }
+        Text(
+            text = stringResource(if (state.needsSorting) R.string.reply_remove_hint else R.string.reply_bubbles_hint),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
         state.messages.forEachIndexed { index, message ->
-            Bubble(index, message, onSwitchSpeaker)
+            Bubble(index, message, canRemove = state.canRemoveMessages, onSwitchSpeaker = onSwitchSpeaker, onRemove = onRemoveMessage)
         }
         if (state.leftOutMessages > 0) {
             Text(
@@ -617,8 +669,9 @@ private fun MessageList(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun Bubble(index: Int, message: ChatBubble, onSwitchSpeaker: (Int) -> Unit) {
+private fun Bubble(index: Int, message: ChatBubble, canRemove: Boolean, onSwitchSpeaker: (Int) -> Unit, onRemove: (Int) -> Unit) {
     val speaker = message.speaker
     val colors = MaterialTheme.colorScheme
     // The corner nearest the sender's side is tighter, as in chat apps.
@@ -639,7 +692,13 @@ private fun Bubble(index: Int, message: ChatBubble, onSwitchSpeaker: (Int) -> Un
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClickLabel = stringResource(R.string.reply_switch_speaker)) { onSwitchSpeaker(index) }
+            // Touch and hold removes a stray message; TalkBack offers it as an action of its own.
+            .combinedClickable(
+                onClickLabel = stringResource(R.string.reply_switch_speaker),
+                onLongClickLabel = stringResource(R.string.reply_remove_message),
+                onLongClick = if (canRemove) ({ onRemove(index) }) else null,
+                onClick = { onSwitchSpeaker(index) },
+            )
             .testTag(ReplyScreenTags.message(index))
             .padding(vertical = 2.dp),
         horizontalArrangement = when (speaker) {
