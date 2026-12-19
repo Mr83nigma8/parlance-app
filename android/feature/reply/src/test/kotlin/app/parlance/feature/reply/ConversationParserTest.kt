@@ -6,11 +6,13 @@ import app.parlance.core.gateway.Speaker.ME
 import app.parlance.core.gateway.Speaker.THEM
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
+/** Reading the text field (made-up chats only). Labels are optional since issue #51. */
 class ConversationParserTest {
 
-    private fun parse(text: String) = ConversationParser.parse(text).map { it.speaker to it.text }
+    private fun parse(text: String) = ConversationParser.parse(text).lines.map { it.speaker to it.text }
 
     @Test
     fun labelsSayWhoSentEachLine() {
@@ -18,6 +20,7 @@ class ConversationParserTest {
             listOf(THEM to "Free on Friday?", ME to "Maybe! Why?", THEM to "Tacos?"),
             parse("Them: Free on Friday?\nMe: Maybe! Why?\n  them :  Tacos?  "),
         )
+        assertTrue(ConversationParser.parse("Them: hi").labelled)
     }
 
     @Test
@@ -34,8 +37,16 @@ class ConversationParserTest {
     }
 
     @Test
-    fun unlabelledLinesBeforeAnyLabelAreTheirs() {
-        assertEquals(listOf(THEM to "hey", THEM to "you there?"), parse("hey\nyou there?"))
+    fun withoutLabelsNoSenderIsKnownYet() {
+        val parsed = ConversationParser.parse("hey\nyou there?")
+
+        assertFalse(parsed.labelled)
+        assertEquals(listOf(null to "hey", null to "you there?"), parsed.lines.map { it.speaker to it.text })
+    }
+
+    @Test
+    fun linesAboveTheFirstLabelHaveNoSenderFromTheParser() {
+        assertEquals(listOf(null to "hey", ME to "hi"), parse("hey\nMe: hi"))
     }
 
     @Test
@@ -53,10 +64,9 @@ class ConversationParserTest {
 
     @Test
     fun wordsThatOnlyLookLikeLabelsStayText() {
-        assertEquals(
-            listOf(THEM to "Meet me at 8", THEM to "Them all: ready?", THEM to "Note: bring snacks"),
-            parse("Meet me at 8\nThem all: ready?\nNote: bring snacks"),
-        )
+        val parsed = ConversationParser.parse("Meet me at 8\nThem all: ready?\nNote: bring snacks")
+        assertFalse(parsed.labelled)
+        assertEquals(listOf("Meet me at 8", "Them all: ready?", "Note: bring snacks"), parsed.lines.map { it.text })
     }
 
     @Test
@@ -65,50 +75,39 @@ class ConversationParserTest {
     }
 
     @Test
-    fun switchingAMessageLabelsEveryLine() {
-        assertEquals("Them: hey\nMe: you there?", ConversationParser.withSpeakerSwitched("hey\nyou there?", 1))
-    }
-
-    @Test
-    fun switchingLeavesTheOtherMessagesWithTheirSender() {
+    fun labelledTextKeepsEverySenderAndPlace() {
         assertEquals(
-            "Them: hi\nMe: how are you?",
-            ConversationParser.withSpeakerSwitched("Me: hi\nhow are you?", 0),
+            "Them: hey\nMe: you there?\nThem: not sure",
+            ConversationParser.labelled(listOf(ChatBubble(THEM, "hey"), ChatBubble(ME, "you there?"), ChatBubble(null, "not sure"))),
         )
     }
 
     @Test
-    fun switchingAMessageThatIsNotThereChangesNothing() {
-        assertEquals("hey", ConversationParser.withSpeakerSwitched("hey", 3))
+    fun bubblesNeverShowTheirTextInToString() {
+        assertFalse("secret" in ChatBubble(ME, "my secret").toString())
+        assertFalse("secret" in ConversationParser.parse("my secret").toString())
     }
 
     @Test
-    fun messagesKeepTheirTextOutOfToString() {
-        assertFalse("secret" in PastedMessage(ME, "my secret").toString())
-    }
-
-    @Test
-    fun aChatReadFromTheScreenGetsALabelOnEveryMessage() {
+    fun aChatReadFromTheScreenBecomesBubbles() {
+        // Made-up test data, as Parlance Assist hands it over.
         val read = listOf(
             CapturedMessage("You matched on Monday", CapturedSender.NOT_SURE),
             CapturedMessage("Free on Friday?", CapturedSender.THEM),
             CapturedMessage("me: maybe!", CapturedSender.ME),
             CapturedMessage("What did you\n  have in mind?", CapturedSender.NOT_SURE),
-            CapturedMessage("  ", CapturedSender.THEM),
+            CapturedMessage("   ", CapturedSender.THEM),
         )
 
-        val text = ConversationParser.fromCapture(read)
-
-        assertEquals("Them: You matched on Monday\nThem: Free on Friday?\nMe: me: maybe!\nMe: What did you have in mind?", text)
         assertEquals(
             listOf(
-                PastedMessage(THEM, "You matched on Monday"),
-                PastedMessage(THEM, "Free on Friday?"),
-                PastedMessage(ME, "me: maybe!"),
-                PastedMessage(ME, "What did you have in mind?"),
+                ChatBubble(THEM, "You matched on Monday"),
+                ChatBubble(THEM, "Free on Friday?"),
+                ChatBubble(ME, "me: maybe!"),
+                ChatBubble(ME, "What did you have in mind?"),
             ),
-            ConversationParser.parse(text),
+            ConversationParser.fromCapture(read),
         )
-        assertEquals("", ConversationParser.fromCapture(emptyList()))
+        assertEquals(emptyList<ChatBubble>(), ConversationParser.fromCapture(emptyList()))
     }
 }

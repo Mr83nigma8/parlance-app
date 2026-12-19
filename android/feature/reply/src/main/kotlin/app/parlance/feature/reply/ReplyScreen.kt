@@ -1,8 +1,17 @@
 package app.parlance.feature.reply
 
+import android.content.ActivityNotFoundException
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -10,21 +19,24 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -34,6 +46,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -44,10 +59,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
-import app.parlance.core.common.CaptureMethod
 import app.parlance.core.designsystem.adaptive.AdaptivePanes
 import app.parlance.core.designsystem.adaptive.PaneLayout
 import app.parlance.core.designsystem.adaptive.currentPaneLayout
+import app.parlance.core.gateway.ChatReadLimits
+import app.parlance.core.gateway.GeminiProblem
 import app.parlance.core.gateway.ReplyGoal
 import app.parlance.core.gateway.ReplyOutcome
 import app.parlance.core.gateway.ReplySuggestion
@@ -89,6 +105,40 @@ object ReplyScreenTags {
     /** Under that note: read one screenshot instead, when screen reading got the chat wrong. */
     const val READ_SCREENSHOT = "reply_read_screenshot"
 
+    /** Opens Android's photo picker for up to 10 screenshots (issue #51). */
+    const val ADD_SCREENSHOTS = "reply_add_screenshots"
+
+    /** The picked screenshots' thumbnails. */
+    const val SCREENSHOTS = "reply_screenshots"
+
+    /** Sends the picked screenshots to Gemini to read. */
+    const val READ_SCREENSHOTS = "reply_read_screenshots"
+
+    /** Why some pictures weren't added. */
+    const val PICK_NOTE = "reply_pick_note"
+
+    /** What the chat side is busy with: getting screenshots ready, reading them, or working out senders. */
+    const val CHAT_PROGRESS = "reply_chat_progress"
+
+    /** Why reading the chat gave nothing, beside the chat. */
+    const val CHAT_PROBLEM = "reply_chat_problem"
+
+    /** Under that problem, when Settings can fix it. */
+    const val CHAT_OPEN_SETTINGS = "reply_chat_open_settings"
+
+    /** The bubbles: who said what. */
+    const val MESSAGES = "reply_messages"
+
+    /** Asks Gemini who sent the messages that have no sender yet. */
+    const val SORT_SENDERS = "reply_sort_senders"
+
+    /** Swaps Me and Them on every message. */
+    const val SWAP_SENDERS = "reply_swap_senders"
+
+    fun screenshot(index: Int): String = "reply_screenshot_$index"
+
+    fun removeScreenshot(index: Int): String = "reply_remove_screenshot_$index"
+
     fun message(index: Int): String = "reply_message_$index"
 
     fun suggestion(index: Int): String = "reply_suggestion_$index"
@@ -110,9 +160,11 @@ object ReplyScreenTags {
 }
 
 /**
- * The reply screen: paste or share a conversation, say who sent each message, pick a goal and a
- * tone, then copy one of the suggested replies or insert it with Parlance Keyboard. Parlance never
- * sends anything itself. Suggestions come from Gemini with the owner's key, which is set in Settings.
+ * The reply screen: paste or share a conversation or add screenshots, check who sent each message,
+ * pick a goal and a tone, then copy one of the suggested replies or insert it with Parlance
+ * Keyboard. Nobody types "Me:" or "Them:": Gemini reads screenshots and works out who sent pasted
+ * lines, and a tap on a bubble fixes a sender. Parlance never sends anything itself. Gemini is
+ * called with the owner's key, which is set in Settings, and only when the owner taps.
  *
  * Narrow windows, such as the Galaxy Z Fold8's cover screen, show one column. Wide windows, such
  * as the inner screen, show the conversation, goal and tone in one pane and the suggestions in
@@ -131,6 +183,10 @@ fun ReplyScreen(
 ) {
     val context = LocalContext.current
     val clipLabel = stringResource(R.string.reply_clip_label)
+    // Android's photo picker: the owner chooses the pictures, and Parlance gets only those.
+    val pickScreenshots = rememberLauncherForActivityResult(
+        remember { ActivityResultContracts.PickMultipleVisualMedia(ChatReadLimits.MAX_SCREENSHOTS) },
+    ) { uris -> viewModel.onScreenshotsPicked(uris) }
     // Back from the phone's keyboard list or from Settings: check Parlance Keyboard again.
     LifecycleResumeEffect(viewModel) {
         viewModel.onScreenResumed()
@@ -144,7 +200,20 @@ fun ReplyScreen(
         onConversationChange = viewModel::onConversationChange,
         onNamesChange = viewModel::onNamesChange,
         onPaste = { readClipboardText(context)?.let(viewModel::onPaste) },
+        onAddScreenshots = {
+            try {
+                pickScreenshots.launch(
+                    PickVisualMediaRequest.Builder().setMediaType(ActivityResultContracts.PickVisualMedia.ImageOnly).build(),
+                )
+            } catch (missing: ActivityNotFoundException) {
+                viewModel.onPickerMissing()
+            }
+        },
+        onRemoveScreenshot = viewModel::onRemoveScreenshot,
+        onReadScreenshots = viewModel::onReadScreenshots,
         onSwitchSpeaker = viewModel::onSwitchSpeaker,
+        onSwapSpeakers = viewModel::onSwapSpeakers,
+        onSortSenders = viewModel::onSortSenders,
         onGoalChange = viewModel::onGoalChange,
         onToneChange = viewModel::onToneChange,
         onGetReplies = viewModel::onGetReplies,
@@ -169,7 +238,12 @@ private fun ReplyContent(
     onConversationChange: (String) -> Unit,
     onNamesChange: (String) -> Unit,
     onPaste: () -> Unit,
+    onAddScreenshots: () -> Unit,
+    onRemoveScreenshot: (Int) -> Unit,
+    onReadScreenshots: () -> Unit,
     onSwitchSpeaker: (Int) -> Unit,
+    onSwapSpeakers: () -> Unit,
+    onSortSenders: () -> Unit,
     onGoalChange: (ReplyGoal) -> Unit,
     onToneChange: (ReplyTone) -> Unit,
     onGetReplies: () -> Unit,
@@ -194,12 +268,23 @@ private fun ReplyContent(
             spacing = 16.dp,
             first = {
                 Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    state.capturedBy?.let { method -> CaptureNote(method, onReadScreenshotInstead) }
-                    ConversationInput(text = state.conversationText, onChange = onConversationChange, onPaste = onPaste)
-                    NamesInput(text = state.namesText, onChange = onNamesChange)
-                    if (state.messages.isNotEmpty()) {
-                        MessageList(state.messages, state.leftOutMessages, onSwitchSpeaker)
+                    state.origin?.let { origin -> CaptureNote(origin, onReadScreenshotInstead) }
+                    ConversationInput(
+                        text = state.conversationText,
+                        hasMessages = state.messages.isNotEmpty(),
+                        canAddScreenshots = state.canSend && state.screenshots.size < ChatReadLimits.MAX_SCREENSHOTS,
+                        onChange = onConversationChange,
+                        onPaste = onPaste,
+                        onAddScreenshots = onAddScreenshots,
+                    )
+                    if (state.screenshots.isNotEmpty() || state.pickNote != null) {
+                        ScreenshotStrip(state, onRemoveScreenshot, onReadScreenshots)
                     }
+                    ChatStatus(state, onOpenSettings)
+                    if (state.messages.isNotEmpty()) {
+                        MessageList(state, onSwitchSpeaker, onSwapSpeakers, onSortSenders)
+                    }
+                    NamesInput(text = state.namesText, onChange = onNamesChange)
                     ChoiceGroup(R.string.reply_goal_title, ReplyGoal.entries, state.goal, { it.labelRes() }, onGoalChange)
                     ChoiceGroup(R.string.reply_tone_title, ReplyTone.entries, state.tone, { it.labelRes() }, onToneChange)
                     Text(
@@ -259,23 +344,28 @@ private fun TopBar(canClear: Boolean, onBack: () -> Unit, onOpenSettings: () -> 
     }
 }
 
-/** The chat came from the screen: say how, that senders are guesses, and offer a screenshot instead. */
+/**
+ * The senders were guessed, by Parlance from the screen or by Gemini: say how, that a tap fixes
+ * them, and after screen reading offer a screenshot instead.
+ */
 @Composable
-private fun CaptureNote(method: CaptureMethod, onReadScreenshotInstead: (() -> Unit)?) {
+private fun CaptureNote(origin: ChatOrigin, onReadScreenshotInstead: (() -> Unit)?) {
     Column(
         modifier = Modifier.fillMaxWidth().testTag(ReplyScreenTags.CAPTURE_NOTE),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text(
             text = stringResource(
-                when (method) {
-                    CaptureMethod.SCREEN_READING -> R.string.reply_capture_screen
-                    CaptureMethod.SCREENSHOT -> R.string.reply_capture_screenshot
+                when (origin) {
+                    ChatOrigin.SCREEN_READING -> R.string.reply_capture_screen
+                    ChatOrigin.ASSIST_SCREENSHOT -> R.string.reply_capture_screenshot
+                    ChatOrigin.SCREENSHOTS -> R.string.reply_capture_screenshots
+                    ChatOrigin.SORTED_TEXT -> R.string.reply_capture_sorted
                 },
             ),
             style = MaterialTheme.typography.bodyMedium,
         )
-        if (method == CaptureMethod.SCREEN_READING && onReadScreenshotInstead != null) {
+        if (origin == ChatOrigin.SCREEN_READING && onReadScreenshotInstead != null) {
             OutlinedButton(onClick = onReadScreenshotInstead, modifier = Modifier.testTag(ReplyScreenTags.READ_SCREENSHOT)) {
                 Text(stringResource(R.string.reply_capture_read_screenshot))
             }
@@ -283,22 +373,177 @@ private fun CaptureNote(method: CaptureMethod, onReadScreenshotInstead: (() -> U
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ConversationInput(text: String, onChange: (String) -> Unit, onPaste: () -> Unit) {
+private fun ConversationInput(
+    text: String,
+    hasMessages: Boolean,
+    canAddScreenshots: Boolean,
+    onChange: (String) -> Unit,
+    onPaste: () -> Unit,
+    onAddScreenshots: () -> Unit,
+) {
+    // With a chat already read from the screen or screenshots, the field is for adding to it.
+    val adding = hasMessages && text.isEmpty()
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(stringResource(R.string.reply_conversation_hint), style = MaterialTheme.typography.bodyMedium)
         OutlinedTextField(
             value = text,
             onValueChange = onChange,
-            label = { Text(stringResource(R.string.reply_conversation_label)) },
+            label = { Text(stringResource(if (adding) R.string.reply_conversation_label_more else R.string.reply_conversation_label)) },
             placeholder = { Text(stringResource(R.string.reply_conversation_placeholder)) },
-            minLines = 4,
+            minLines = if (adding) 1 else 4,
             maxLines = 10,
             modifier = Modifier.fillMaxWidth().testTag(ReplyScreenTags.CONVERSATION),
         )
-        OutlinedButton(onClick = onPaste, modifier = Modifier.testTag(ReplyScreenTags.PASTE)) {
-            Text(stringResource(R.string.reply_paste))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = onPaste, modifier = Modifier.testTag(ReplyScreenTags.PASTE)) {
+                Text(stringResource(R.string.reply_paste))
+            }
+            OutlinedButton(
+                onClick = onAddScreenshots,
+                enabled = canAddScreenshots,
+                modifier = Modifier.testTag(ReplyScreenTags.ADD_SCREENSHOTS),
+            ) {
+                Text(stringResource(R.string.reply_add_screenshots))
+            }
         }
+    }
+}
+
+/**
+ * The picked screenshots as thumbnails, each with a button that leaves it out, and the button that
+ * sends them to Gemini. They stay in memory only, so more can be added and all read again.
+ */
+@Composable
+private fun ScreenshotStrip(state: ReplyUiState, onRemove: (Int) -> Unit, onRead: () -> Unit) {
+    Column(
+        modifier = Modifier.fillMaxWidth().testTag(ReplyScreenTags.SCREENSHOTS),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        if (state.screenshots.isNotEmpty()) {
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                state.screenshots.forEachIndexed { index, thumbnail ->
+                    ScreenshotThumbnail(index, thumbnail, canRemove = state.canSend, onRemove = { onRemove(index) })
+                }
+            }
+            if (state.screenshotsRead) {
+                Text(
+                    text = stringResource(R.string.reply_screenshots_read),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            } else {
+                Button(
+                    onClick = onRead,
+                    enabled = state.canSend,
+                    modifier = Modifier.fillMaxWidth().testTag(ReplyScreenTags.READ_SCREENSHOTS),
+                ) {
+                    Text(pluralStringResource(R.plurals.reply_read_screenshots, state.screenshots.size, state.screenshots.size))
+                }
+                Text(
+                    text = stringResource(R.string.reply_screenshots_privacy),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        state.pickNote?.let { note ->
+            Column(modifier = Modifier.testTag(ReplyScreenTags.PICK_NOTE), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (note.pickerMissing) Text(stringResource(R.string.reply_pick_no_picker), style = MaterialTheme.typography.bodyMedium)
+                if (note.unreadable > 0) {
+                    Text(pluralStringResource(R.plurals.reply_pick_unreadable, note.unreadable, note.unreadable), style = MaterialTheme.typography.bodyMedium)
+                }
+                if (note.overLimit > 0) {
+                    Text(pluralStringResource(R.plurals.reply_pick_over_limit, note.overLimit, note.overLimit), style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ScreenshotThumbnail(index: Int, thumbnail: ImageBitmap, canRemove: Boolean, onRemove: () -> Unit) {
+    val shape = RoundedCornerShape(8.dp)
+    Box(modifier = Modifier.testTag(ReplyScreenTags.screenshot(index))) {
+        Image(
+            bitmap = thumbnail,
+            contentDescription = stringResource(R.string.reply_screenshot_number, index + 1),
+            contentScale = ContentScale.Crop,
+            alignment = Alignment.BottomCenter,
+            modifier = Modifier
+                .width(64.dp)
+                .height(112.dp)
+                .clip(shape)
+                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape),
+        )
+        IconButton(
+            onClick = onRemove,
+            enabled = canRemove,
+            modifier = Modifier.align(Alignment.TopEnd).size(40.dp).testTag(ReplyScreenTags.removeScreenshot(index)),
+        ) {
+            Icon(
+                painter = painterResource(R.drawable.reply_ic_close),
+                contentDescription = stringResource(R.string.reply_remove_screenshot, index + 1),
+                tint = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier
+                    .size(24.dp)
+                    .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.85f), RoundedCornerShape(12.dp))
+                    .padding(2.dp),
+            )
+        }
+    }
+}
+
+/** What the chat side is busy with, or why reading the chat gave nothing. */
+@Composable
+private fun ChatStatus(state: ReplyUiState, onOpenSettings: () -> Unit) {
+    val busy = when (state.work) {
+        ChatWork.PREPARING_SCREENSHOTS -> R.string.reply_preparing_screenshots
+        ChatWork.READING_SCREENSHOTS -> R.string.reply_reading_screenshots
+        // On the way to reply ideas, the progress shows where the ideas will appear instead.
+        ChatWork.SORTING_SENDERS -> R.string.reply_sorting_senders.takeIf { !state.isLoading }
+        ChatWork.GETTING_IDEAS, null -> null
+    }
+    if (busy != null) {
+        Row(
+            modifier = Modifier.testTag(ReplyScreenTags.CHAT_PROGRESS),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            CircularProgressIndicator(modifier = Modifier.size(24.dp))
+            Text(stringResource(busy))
+        }
+    }
+    val notice = state.chatNotice ?: return
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            text = chatProblemText(notice),
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.error,
+            modifier = Modifier.testTag(ReplyScreenTags.CHAT_PROBLEM),
+        )
+        if (notice is ChatNotice.Failed && notice.problem.toReplyOutcome().settingsCanFix()) {
+            OutlinedButton(onClick = onOpenSettings, modifier = Modifier.testTag(ReplyScreenTags.CHAT_OPEN_SETTINGS)) {
+                Text(stringResource(R.string.reply_open_settings))
+            }
+        }
+    }
+}
+
+/** Why reading the chat gave nothing, in plain words. */
+@Composable
+private fun chatProblemText(notice: ChatNotice): String = when (notice) {
+    ChatNotice.NothingFound -> stringResource(R.string.reply_read_nothing_found)
+    is ChatNotice.Failed -> when (val problem = notice.problem) {
+        GeminiProblem.NoKey -> stringResource(R.string.reply_read_problem_no_key)
+        GeminiProblem.Blocked -> stringResource(R.string.reply_read_problem_blocked)
+        GeminiProblem.Unavailable -> stringResource(R.string.reply_read_problem_unavailable)
+        // The rest read the same whatever was asked.
+        else -> problemText(problem.toReplyOutcome())
     }
 }
 
@@ -316,32 +561,55 @@ private fun NamesInput(text: String, onChange: (String) -> Unit) {
     )
 }
 
+/**
+ * Who said what, as chat bubbles: the owner's on the right, the other person's on the left, and
+ * any whose sender isn't known yet in the middle. Tapping a bubble switches its sender.
+ */
 @Composable
-private fun MessageList(messages: List<PastedMessage>, leftOutMessages: Int, onSwitchSpeaker: (Int) -> Unit) {
-    val switchLabel = stringResource(R.string.reply_switch_speaker)
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(stringResource(R.string.reply_messages_title), style = MaterialTheme.typography.titleMedium)
-        messages.forEachIndexed { index, message ->
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable(onClickLabel = switchLabel) { onSwitchSpeaker(index) }
-                    .testTag(ReplyScreenTags.message(index))
-                    .padding(vertical = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                SpeakerTag(message.speaker)
-                Text(
-                    text = message.text,
-                    maxLines = 3,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
+private fun MessageList(
+    state: ReplyUiState,
+    onSwitchSpeaker: (Int) -> Unit,
+    onSwapSpeakers: () -> Unit,
+    onSortSenders: () -> Unit,
+) {
+    Column(
+        modifier = Modifier.fillMaxWidth().testTag(ReplyScreenTags.MESSAGES),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = stringResource(R.string.reply_messages_title),
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.weight(1f),
+            )
+            if (state.messages.count { it.speaker != null } >= 2) {
+                TextButton(onClick = onSwapSpeakers, modifier = Modifier.testTag(ReplyScreenTags.SWAP_SENDERS)) {
+                    Text(stringResource(R.string.reply_swap_senders))
+                }
             }
         }
-        if (leftOutMessages > 0) {
+        if (state.needsSorting) {
+            Text(stringResource(R.string.reply_needs_sorting), style = MaterialTheme.typography.bodyMedium)
+            FilledTonalButton(
+                onClick = onSortSenders,
+                enabled = state.canSend,
+                modifier = Modifier.fillMaxWidth().testTag(ReplyScreenTags.SORT_SENDERS),
+            ) {
+                Text(stringResource(R.string.reply_sort_senders))
+            }
+        } else {
             Text(
-                text = pluralStringResource(R.plurals.reply_left_out, leftOutMessages, leftOutMessages),
+                text = stringResource(R.string.reply_bubbles_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        state.messages.forEachIndexed { index, message ->
+            Bubble(index, message, onSwitchSpeaker)
+        }
+        if (state.leftOutMessages > 0) {
+            Text(
+                text = pluralStringResource(R.plurals.reply_left_out, state.leftOutMessages, state.leftOutMessages),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -350,18 +618,58 @@ private fun MessageList(messages: List<PastedMessage>, leftOutMessages: Int, onS
 }
 
 @Composable
-private fun SpeakerTag(speaker: Speaker) {
-    val isMe = speaker == Speaker.ME
-    Surface(
-        shape = RoundedCornerShape(8.dp),
-        color = if (isMe) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary,
-        contentColor = if (isMe) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSecondary,
+private fun Bubble(index: Int, message: ChatBubble, onSwitchSpeaker: (Int) -> Unit) {
+    val speaker = message.speaker
+    val colors = MaterialTheme.colorScheme
+    // The corner nearest the sender's side is tighter, as in chat apps.
+    val shape = when (speaker) {
+        Speaker.ME -> RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp, bottomStart = 16.dp, bottomEnd = 4.dp)
+        Speaker.THEM -> RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp, bottomStart = 4.dp, bottomEnd = 16.dp)
+        null -> RoundedCornerShape(16.dp)
+    }
+    val background = when (speaker) {
+        Speaker.ME -> colors.primaryContainer
+        Speaker.THEM -> colors.surfaceContainerHighest
+        null -> colors.surface
+    }
+    val content = when (speaker) {
+        Speaker.ME -> colors.onPrimaryContainer
+        else -> colors.onSurface
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClickLabel = stringResource(R.string.reply_switch_speaker)) { onSwitchSpeaker(index) }
+            .testTag(ReplyScreenTags.message(index))
+            .padding(vertical = 2.dp),
+        horizontalArrangement = when (speaker) {
+            Speaker.ME -> Arrangement.End
+            Speaker.THEM -> Arrangement.Start
+            null -> Arrangement.Center
+        },
     ) {
-        Text(
-            text = stringResource(if (isMe) R.string.reply_speaker_me else R.string.reply_speaker_them),
-            style = MaterialTheme.typography.labelMedium,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-        )
+        Column(
+            modifier = Modifier
+                .padding(start = if (speaker == Speaker.ME) 40.dp else 0.dp, end = if (speaker == Speaker.THEM) 40.dp else 0.dp)
+                .clip(shape)
+                .background(background)
+                .then(if (speaker == null) Modifier.border(1.dp, colors.outline, shape) else Modifier)
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Text(
+                text = stringResource(
+                    when (speaker) {
+                        Speaker.ME -> R.string.reply_speaker_me
+                        Speaker.THEM -> R.string.reply_speaker_them
+                        null -> R.string.reply_speaker_unknown
+                    },
+                ),
+                style = MaterialTheme.typography.labelSmall,
+                color = if (speaker == Speaker.ME) colors.onPrimaryContainer else colors.onSurfaceVariant,
+            )
+            Text(text = message.text, style = MaterialTheme.typography.bodyMedium, color = content, maxLines = 6, overflow = TextOverflow.Ellipsis)
+        }
     }
 }
 
@@ -404,7 +712,8 @@ private fun Results(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             CircularProgressIndicator(modifier = Modifier.size(24.dp))
-            Text(stringResource(R.string.reply_loading))
+            // Senders are worked out first when some aren't known, then the ideas are written.
+            Text(stringResource(if (state.work == ChatWork.SORTING_SENDERS) R.string.reply_sorting_senders else R.string.reply_loading))
         }
 
         outcome is ReplyOutcome.Suggestions -> SuggestionList(

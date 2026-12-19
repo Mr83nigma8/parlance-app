@@ -226,6 +226,9 @@ class SettingsScreenTest {
         node(SettingsScreenTags.PRIVACY).performScrollTo()
         composeRule.onNodeWithText("Google doesn't use your messages to improve its products", substring = true).assertExists()
         composeRule.onNodeWithText("only when you tap Get reply ideas", substring = true).assertExists()
+        // Screenshots (issue #51): sent only on a tap, and names in them can't be masked.
+        composeRule.onNodeWithText("go to Gemini only when you tap Read screenshots", substring = true).assertExists()
+        composeRule.onNodeWithText("can't hide names in a screenshot", substring = true).assertExists()
     }
 
     @Test

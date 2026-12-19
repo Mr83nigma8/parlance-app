@@ -38,16 +38,29 @@ internal class GenerateContentRequestDto(
 )
 
 @Serializable
-internal class ContentDto(val parts: List<TextPartDto>, val role: String? = null)
+internal class ContentDto(val parts: List<PartDto>, val role: String? = null)
 
+/** A part of a request: text, or a picture sent inline as base64 (issue #51). Exactly one is set. */
 @Serializable
-internal class TextPartDto(val text: String)
+internal class PartDto(val text: String? = null, val inlineData: InlineDataDto? = null) {
+    override fun toString(): String = if (inlineData != null) "PartDto(picture)" else "PartDto(${text?.length} characters)"
+}
+
+/** A picture's bytes, base64-encoded, and its type, such as image/jpeg. */
+@Serializable
+internal class InlineDataDto(val mimeType: String, val data: String) {
+    override fun toString(): String = "InlineDataDto($mimeType, ${data.length} characters)"
+}
+
+internal fun textPart(text: String): PartDto = PartDto(text = text)
 
 @Serializable
 internal class GenerationConfigDto(
     val maxOutputTokens: Int,
     val thinkingConfig: ThinkingConfigDto,
     val responseFormat: ResponseFormatDto,
+    /** How much detail Gemini takes from pictures, which sets their token count. Left out without pictures. */
+    val mediaResolution: String? = null,
 )
 
 @Serializable
@@ -95,3 +108,14 @@ internal class ModelSuggestionsDto(val suggestions: List<ModelSuggestionDto>)
 
 @Serializable
 internal class ModelSuggestionDto(val text: String, val why: String? = null)
+
+/** The messages Gemini read from screenshots, oldest first. */
+@Serializable
+internal class ModelMessagesDto(val messages: List<ModelMessageDto>)
+
+@Serializable
+internal class ModelMessageDto(val sender: String, val text: String)
+
+/** Who sent each quoted message, in the same order. */
+@Serializable
+internal class ModelSendersDto(val senders: List<String>)

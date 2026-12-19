@@ -1,61 +1,92 @@
 package app.parlance.feature.reply
 
+import app.parlance.core.common.CaptureMethod
 import app.parlance.core.common.CapturedMessage
 import app.parlance.core.common.CapturedSender
 import app.parlance.core.gateway.Speaker
 
-/** One message the person pasted, and who sent it. [toString] leaves the text out. */
-data class PastedMessage(val speaker: Speaker, val text: String) {
-    override fun toString(): String = "PastedMessage(speaker=$speaker, ${text.length} characters)"
+/**
+ * One message of the conversation, shown as a chat bubble. [speaker] is null while nobody knows
+ * who sent it: Gemini works it out, or the owner taps it. [toString] leaves the text out.
+ */
+data class ChatBubble(val speaker: Speaker?, val text: String) {
+    override fun toString(): String = "ChatBubble(speaker=$speaker, ${text.length} characters)"
+}
+
+/** Where the bubbles' senders came from. All of them are guesses that a tap fixes. */
+enum class ChatOrigin {
+    /** Parlance Assist read the chat app's window when the bubble was tapped (issue #47). */
+    SCREEN_READING,
+
+    /** Parlance Assist read one screenshot on the phone (issue #47). */
+    ASSIST_SCREENSHOT,
+
+    /** Gemini read the screenshots the owner picked (issue #51). */
+    SCREENSHOTS,
+
+    /** Gemini worked out who sent each message of pasted text (issue #51). */
+    SORTED_TEXT,
+}
+
+internal fun CaptureMethod.toOrigin(): ChatOrigin = when (this) {
+    CaptureMethod.SCREEN_READING -> ChatOrigin.SCREEN_READING
+    CaptureMethod.SCREENSHOT -> ChatOrigin.ASSIST_SCREENSHOT
 }
 
 /**
- * Reads a pasted conversation. Each non-blank line is one message. A line that starts with "Me:"
- * or "Them:" (in any capitals) names its sender. Lines without a label belong to whoever the last
- * label named, or to the other person before any label, because the reply is usually to them.
- * A label alone on a line names the sender of the lines below it.
+ * The text field, read line by line. [labelled] is true when any line starts with "Me:" or "Them:".
+ * A line's speaker is null when no label names it.
+ */
+class ParsedText(val lines: List<ChatBubble>, val labelled: Boolean) {
+    override fun toString(): String = "ParsedText(${lines.size} lines, labelled=$labelled)"
+}
+
+/**
+ * Reads pasted or typed text. Each non-blank line is one message. "Me:" and "Them:" are optional
+ * (owner decision, 2026-12-18): text without them has no known senders, and Gemini works them out
+ * when the owner asks. Text that uses them keeps the old rules: a line that starts with "Me:" or
+ * "Them:" (in any capitals) names its sender, unlabelled lines below it belong to that sender too,
+ * and a label alone on a line names the sender of the lines below it.
  */
 object ConversationParser {
 
     private val label = Regex("""^\s*(me|them)\s*:""", RegexOption.IGNORE_CASE)
 
-    fun parse(text: String): List<PastedMessage> {
-        val messages = ArrayList<PastedMessage>()
-        var speaker = Speaker.THEM
+    /** The lines of [text]. Lines above the first label, and every line of unlabelled text, have no speaker. */
+    fun parse(text: String): ParsedText {
+        val lines = ArrayList<ChatBubble>()
+        var speaker: Speaker? = null
+        var labelled = false
         for (line in text.lines()) {
             val match = label.find(line)
             val body = if (match == null) {
                 line
             } else {
+                labelled = true
                 speaker = if (match.groupValues[1].equals("me", ignoreCase = true)) Speaker.ME else Speaker.THEM
                 line.substring(match.range.last + 1)
             }
-            val content = body.trim()
-            if (content.isNotEmpty()) messages += PastedMessage(speaker, content)
+            // Trimmed as the gateway trims, so a line of only a byte-order mark isn't a message.
+            val content = body.trim { it.isWhitespace() || it == '\uFEFF' }
+            if (content.isNotEmpty()) lines += ChatBubble(speaker, content)
         }
-        return messages
+        return ParsedText(lines, labelled)
     }
 
     /**
-     * The conversation rewritten with a label on every message, and message [index] switched to
-     * the other person. Labelling every line keeps the other messages where they were.
+     * The messages written back as text with a label on every line, which keeps each one's sender
+     * and place. A message with no sender is labelled as the other person's, as unlabelled lines
+     * above the first label always were.
      */
-    fun withSpeakerSwitched(text: String, index: Int): String {
-        val messages = parse(text)
-        if (index !in messages.indices) return text
-        return messages.mapIndexed { i, message ->
-            val speaker = if (i == index) message.speaker.other else message.speaker
-            "${labelFor(speaker)}: ${message.text}"
-        }.joinToString("\n")
-    }
+    fun labelled(messages: List<ChatBubble>): String =
+        messages.joinToString("\n") { "${labelFor(it.speaker ?: Speaker.THEM)}: ${it.text}" }
 
     /**
-     * A conversation read from the screen when the bubble was tapped, written with a label on every
-     * message, so the screen shows each sender and a tap switches it. A message whose sender Parlance
-     * couldn't guess goes with the message before it (the other person's at the start), as unlabelled
-     * pasted lines do. Each message stays on one line.
+     * A conversation read from the screen when the bubble was tapped, as bubbles. A message whose
+     * sender Parlance couldn't guess goes with the message before it (the other person's at the
+     * start), as unlabelled pasted lines do. Each message stays on one line.
      */
-    fun fromCapture(messages: List<CapturedMessage>): String {
+    fun fromCapture(messages: List<CapturedMessage>): List<ChatBubble> {
         var speaker = Speaker.THEM
         return messages.mapNotNull { message ->
             val text = message.text.lines().map { it.trim() }.filter { it.isNotEmpty() }.joinToString(" ")
@@ -65,8 +96,8 @@ object ConversationParser {
                 CapturedSender.THEM -> Speaker.THEM
                 CapturedSender.NOT_SURE -> speaker
             }
-            "${labelFor(speaker)}: $text"
-        }.joinToString("\n")
+            ChatBubble(speaker, text)
+        }
     }
 
     private fun labelFor(speaker: Speaker): String = when (speaker) {

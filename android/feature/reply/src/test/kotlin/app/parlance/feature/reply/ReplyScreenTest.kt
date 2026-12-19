@@ -76,7 +76,7 @@ class ReplyScreenTest {
     private var settingsOpened = 0
 
     private fun showScreen(replies: ReplyRepository = repository, lifecycle: HandMovedLifecycle? = null): ReplyViewModel {
-        val viewModel = ReplyViewModel(replies, handoff, inbox, ConversationHandoff(), keyboards)
+        val viewModel = ReplyViewModel(replies, FakeChatReader(), handoff, inbox, ConversationHandoff(), keyboards, FakeScreenshotPreparer())
         composeRule.setContent {
             context = LocalContext.current
             CompositionLocalProvider(LocalLifecycleOwner provides (lifecycle ?: LocalLifecycleOwner.current)) {
@@ -233,16 +233,33 @@ class ReplyScreenTest {
     }
 
     @Test
-    fun tappingAMessageSwitchesWhoSentIt() {
+    fun tappingALabelledMessageSwitchesWhoSentItAndTheLabel() {
         val viewModel = showScreen()
-        typeConversation("Free on Friday?\nMaybe! What did you have in mind?")
-        composeRule.onNodeWithTag(ReplyScreenTags.message(1)).performScrollTo().assertTextContains("Them")
+        typeConversation("Them: Free on Friday?\nMe: Maybe! What did you have in mind?")
+        composeRule.onNodeWithTag(ReplyScreenTags.message(1)).performScrollTo().assertTextContains("Me")
 
         composeRule.onNodeWithTag(ReplyScreenTags.message(1)).performClick()
 
-        composeRule.onNodeWithTag(ReplyScreenTags.message(1)).assertTextContains("Me")
+        composeRule.onNodeWithTag(ReplyScreenTags.message(1)).assertTextContains("Them")
         composeRule.onNodeWithTag(ReplyScreenTags.message(0)).assertTextContains("Them")
-        assertEquals("Them: Free on Friday?\nMe: Maybe! What did you have in mind?", viewModel.state.conversationText)
+        // Labels typed by hand are rewritten, so the text says the same as the bubbles.
+        assertEquals("Them: Free on Friday?\nThem: Maybe! What did you have in mind?", viewModel.state.conversationText)
+    }
+
+    @Test
+    fun unlabelledLinesNeedNoLabelsAndATapChoosesWithoutTouchingTheText() {
+        val viewModel = showScreen()
+        // The old instruction to start each line with "Me:" or "Them:" is gone (issue #51).
+        composeRule.onNodeWithText("Start each line", substring = true).assertDoesNotExist()
+        typeConversation("Free on Friday?\nMaybe! What did you have in mind?")
+        composeRule.onNodeWithTag(ReplyScreenTags.message(0)).performScrollTo().assertTextContains("Not sure yet")
+        composeRule.onNodeWithTag(ReplyScreenTags.SORT_SENDERS).performScrollTo().assertIsEnabled()
+        composeRule.onNodeWithTag(ReplyScreenTags.GET_IDEAS).performScrollTo().assertIsEnabled()
+
+        composeRule.onNodeWithTag(ReplyScreenTags.message(1)).performScrollTo().performClick()
+
+        composeRule.onNodeWithTag(ReplyScreenTags.message(1)).assertTextContains("Me")
+        assertEquals("Free on Friday?\nMaybe! What did you have in mind?", viewModel.state.conversationText)
     }
 
     @Test

@@ -25,12 +25,18 @@ import okhttp3.ResponseBody
  * @property model the Gemini model (docs/DECISIONS.md says why this one).
  * @property maxOutputTokens the most an answer may hold, thinking included: a cost guard.
  * @property thinkingLevel how much the model thinks before answering: "low" is quickest and cheapest.
+ * @property readMaxOutputTokens the most a screenshot reading's answer may hold: ten screenshots can
+ *   hold far more text than a few suggestions.
+ * @property screenshotResolution how much detail Gemini takes from each picture, which sets its token
+ *   count. Medium is where Google says text reading stops getting better (docs/DECISIONS.md).
  */
 data class GeminiConfig(
     val baseUrl: String = "https://generativelanguage.googleapis.com/",
     val model: String = "gemini-4-hydrogen",
     val maxOutputTokens: Int = 4096,
     val thinkingLevel: String = "low",
+    val readMaxOutputTokens: Int = 8192,
+    val screenshotResolution: String = "MEDIA_RESOLUTION_MEDIUM",
 ) {
     companion object {
         val DEFAULT = GeminiConfig()
@@ -47,6 +53,12 @@ private const val MAX_RESPONSE_BYTES = 256L * 1024
 
 /** Attempts per request: the first, plus up to two retries after 429 or 503. */
 internal const val MAX_ATTEMPTS = 3
+
+/** The longest a call may take, from connecting to the end of the answer. */
+internal const val CALL_TIMEOUT_SECONDS = 75L
+
+/** The same for reading screenshots, which uploads pictures first: several megabytes on a slow connection. */
+internal const val SCREENSHOT_CALL_TIMEOUT_SECONDS = 180L
 
 /** Waits before the first and second retry, doubling. */
 internal const val FIRST_BACKOFF_MILLIS = 1_000L
@@ -79,7 +91,7 @@ internal fun geminiClientBuilder(): OkHttpClient.Builder = OkHttpClient.Builder(
     .connectTimeout(15, TimeUnit.SECONDS)
     .writeTimeout(15, TimeUnit.SECONDS)
     .readTimeout(60, TimeUnit.SECONDS)
-    .callTimeout(75, TimeUnit.SECONDS)
+    .callTimeout(CALL_TIMEOUT_SECONDS, TimeUnit.SECONDS)
     .followRedirects(false)
     .followSslRedirects(false)
 
@@ -102,11 +114,11 @@ internal class GeminiHttp(
             .build()
     }
 
-    suspend fun generateContent(key: GeminiApiKey, body: String): CallResult {
+    suspend fun generateContent(key: GeminiApiKey, body: String, callTimeoutSeconds: Long = CALL_TIMEOUT_SECONDS): CallResult {
         var attempt = 1
         while (true) {
             val response = try {
-                send(key, body)
+                send(key, body, callTimeoutSeconds)
             } catch (offline: IOException) {
                 return CallResult.Failed(GeminiFailure.NO_CONNECTION)
             }
@@ -125,13 +137,15 @@ internal class GeminiHttp(
         }
     }
 
-    private suspend fun send(key: GeminiApiKey, body: String): RawResponse {
+    private suspend fun send(key: GeminiApiKey, body: String, callTimeoutSeconds: Long): RawResponse {
         val request = Request.Builder()
             .url(endpoint)
             .header(API_KEY_HEADER, key.value)
             .post(body.toRequestBody(JSON_MEDIA_TYPE))
             .build()
-        return client.newCall(request).await()
+        val call = client.newCall(request)
+        call.timeout().timeout(callTimeoutSeconds, TimeUnit.SECONDS)
+        return call.await()
     }
 
     private companion object {
