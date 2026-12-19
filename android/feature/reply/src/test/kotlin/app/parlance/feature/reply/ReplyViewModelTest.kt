@@ -65,8 +65,9 @@ class ReplyViewModelTest {
     }
 
     private val keyboards = FakeKeyboardSetup()
+    private val reader = FakeChatReader()
 
-    private fun viewModel() = ReplyViewModel(repository, handoff, inbox, captures, keyboards)
+    private fun viewModel() = ReplyViewModel(repository, reader, handoff, inbox, captures, keyboards, FakeScreenshotPreparer())
 
     @Test
     fun startsWithTheChatReadFromTheScreenAndTakesItOnce() {
@@ -74,14 +75,19 @@ class ReplyViewModelTest {
 
         val viewModel = viewModel()
 
-        assertEquals("Them: Free on Friday?\nMe: Maybe! What did you have in mind?\nMe: Tacos?", viewModel.state.conversationText)
-        assertEquals(listOf(Speaker.THEM, Speaker.ME, Speaker.ME), viewModel.state.messages.map { it.speaker })
-        assertEquals(CaptureMethod.SCREEN_READING, viewModel.state.capturedBy)
+        // Bubbles, not "Me:" and "Them:" lines in the text field (issue #51).
+        assertEquals("", viewModel.state.conversationText)
+        assertEquals(
+            listOf(Speaker.THEM to "Free on Friday?", Speaker.ME to "Maybe! What did you have in mind?", Speaker.ME to "Tacos?"),
+            viewModel.state.messages.map { it.speaker to it.text },
+        )
+        assertEquals(ChatOrigin.SCREEN_READING, viewModel.state.origin)
         assertTrue(viewModel.state.canAsk)
+        assertFalse(viewModel.state.needsSorting)
         assertFalse(captures.hasPending())
         val next = viewModel()
-        assertEquals("", next.state.conversationText)
-        assertNull(next.state.capturedBy)
+        assertTrue(next.state.messages.isEmpty())
+        assertNull(next.state.origin)
     }
 
     @Test
@@ -92,7 +98,14 @@ class ReplyViewModelTest {
         viewModel.onSwitchSpeaker(2)
 
         assertEquals(listOf(Speaker.THEM, Speaker.ME, Speaker.THEM), viewModel.state.messages.map { it.speaker })
-        assertEquals(CaptureMethod.SCREENSHOT, viewModel.state.capturedBy)
+        assertEquals(ChatOrigin.ASSIST_SCREENSHOT, viewModel.state.origin)
+        viewModel.onGetReplies()
+        assertEquals(
+            "The reply uses the fixed sender",
+            listOf(Speaker.THEM, Speaker.ME, Speaker.THEM),
+            repository.requests.single().messages.map { it.speaker },
+        )
+        assertTrue("Nothing needed working out", reader.sortRequests.isEmpty())
     }
 
     @Test
@@ -103,27 +116,27 @@ class ReplyViewModelTest {
         val viewModel = viewModel()
 
         assertEquals("Them: Shared text", viewModel.state.conversationText)
-        assertNull(viewModel.state.capturedBy)
+        assertNull(viewModel.state.origin)
         assertFalse(captures.hasPending())
         assertNull(inbox.take())
     }
 
     @Test
-    fun clearAndAnEmptyConversationDropTheNote() {
+    fun typedLinesGoBelowTheChatReadFromTheScreenAndClearDropsBoth() {
         captures.offer(captured())
         val viewModel = viewModel()
 
-        viewModel.onConversationChange("Them: Free on Friday?")
-        assertEquals("An edit keeps the note", CaptureMethod.SCREEN_READING, viewModel.state.capturedBy)
-        viewModel.onConversationChange("")
         viewModel.onConversationChange("Them: Typed by hand")
-        assertNull("Typed after emptying it, so not read from the screen", viewModel.state.capturedBy)
+        assertEquals(4, viewModel.state.messages.size)
+        assertEquals(ChatBubble(Speaker.THEM, "Typed by hand"), viewModel.state.messages.last())
+        viewModel.onConversationChange("")
+        assertEquals("Emptying the text field keeps the chat that was read", 3, viewModel.state.messages.size)
+        assertEquals(ChatOrigin.SCREEN_READING, viewModel.state.origin)
 
-        captures.offer(captured())
-        val another = viewModel()
-        another.onClear()
-        assertNull(another.state.capturedBy)
-        assertEquals("", another.state.conversationText)
+        viewModel.onClear()
+        assertNull(viewModel.state.origin)
+        assertTrue(viewModel.state.messages.isEmpty())
+        assertFalse(viewModel.state.canClear)
     }
 
     @Test

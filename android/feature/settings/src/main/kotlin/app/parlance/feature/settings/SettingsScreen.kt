@@ -540,6 +540,7 @@ private fun PrivacySection() {
     ) {
         Text(stringResource(R.string.settings_privacy_title), style = MaterialTheme.typography.titleMedium)
         Text(stringResource(R.string.settings_privacy_sending), style = MaterialTheme.typography.bodyMedium)
+        Text(stringResource(R.string.settings_privacy_screenshots), style = MaterialTheme.typography.bodyMedium)
         Text(stringResource(R.string.settings_privacy_paid_tier), style = MaterialTheme.typography.bodyMedium)
         Text(
             text = stringResource(R.string.settings_privacy_billing),

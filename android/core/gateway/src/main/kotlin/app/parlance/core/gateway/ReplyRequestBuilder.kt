@@ -72,15 +72,16 @@ object ReplyRequestBuilder {
     private class Part(val messageIndex: Int, val speaker: Speaker, val text: String) {
         val dto = MessageDto(speaker.wireName, text)
     }
-
-    private fun cleanNames(names: List<String>): List<String> = names
-        .map { it.trimForGateway() }
-        .filter { it.isNotEmpty() && it.length <= ReplyLimits.MAX_NAME_LENGTH }
-        .distinct()
-        .take(ReplyLimits.MAX_NAMES)
-
-    private fun utf8Size(text: String): Int = text.encodeToByteArray().size
 }
+
+/** Names to hide, trimmed, with blank or overlong ones dropped, up to [ReplyLimits.MAX_NAMES]. */
+internal fun cleanNames(names: List<String>): List<String> = names
+    .map { it.trimForGateway() }
+    .filter { it.isNotEmpty() && it.length <= ReplyLimits.MAX_NAME_LENGTH }
+    .distinct()
+    .take(ReplyLimits.MAX_NAMES)
+
+internal fun utf8Size(text: String): Int = text.encodeToByteArray().size
 
 /** The messages as the JSON list that's quoted to Gemini: [{"from":"them","text":"…"},…]. */
 internal fun encodeConversation(messages: List<MessageDto>): String =

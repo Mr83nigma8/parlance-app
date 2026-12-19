@@ -22,6 +22,8 @@ dependencies {
     implementation(project(":core:gateway"))
     // Parlance Keyboard: whether it's turned on, and the phone's keyboard list.
     implementation(project(":feature:keyboard"))
+    // Android's photo picker, for screenshots (issue #51).
+    implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.navigation3.runtime)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.lifecycle.viewmodel.core)

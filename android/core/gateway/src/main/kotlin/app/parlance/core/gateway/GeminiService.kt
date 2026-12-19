@@ -1,5 +1,6 @@
 package app.parlance.core.gateway
 
+import java.util.Base64
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.serialization.json.add
@@ -16,8 +17,9 @@ internal const val KEY_TEST_MAX_OUTPUT_TOKENS = 256
 private val SAFETY_STOPS = setOf("SAFETY", "PROHIBITED_CONTENT", "BLOCKLIST", "SPII")
 
 /**
- * Gets reply suggestions from Gemini, straight from the phone with the owner's key, and tests that
- * key. Make one per app: it keeps a connection pool.
+ * Gets reply suggestions from Gemini, straight from the phone with the owner's key, reads chats
+ * (screenshots, and who sent each pasted message), and tests the key. Make one per app: it keeps a
+ * connection pool.
  *
  * @param keys where Settings keeps the key.
  * @param cap the phone's daily request limit.
@@ -30,7 +32,8 @@ fun geminiService(keys: GeminiKeySource, cap: DailyRequestCap, config: GeminiCon
  * quote the chat as data, ask for JSON in a fixed schema, then parse the answer strictly, put the
  * real values back and keep only usable suggestions. A conversation leaves the phone only here,
  * only to Gemini over HTTPS, and only when the person asks; nothing is logged or stored, and each
- * request tells Google not to keep it in the project's AI Studio logs.
+ * request tells Google not to keep it in the project's AI Studio logs. Screenshots go the same
+ * way, as pictures inline in one request; names in a picture can't be masked.
  */
 class GeminiService internal constructor(
     private val config: GeminiConfig,
@@ -39,7 +42,7 @@ class GeminiService internal constructor(
     clientFactory: () -> OkHttpClient,
     private val nonce: () -> String = ReplyPrompt::newNonce,
     pause: suspend (Long) -> Unit = { delay(it) },
-) : ReplyRepository, GeminiKeyTester {
+) : ReplyRepository, GeminiKeyTester, ChatReader {
 
     private val http = GeminiHttp(config, clientFactory, pause)
 
@@ -71,6 +74,46 @@ class GeminiService internal constructor(
         }
     }
 
+    override suspend fun readScreenshots(reading: ScreenshotReading): ChatReadOutcome {
+        return try {
+            val key = when (val stored = keys.storedKey()) {
+                is StoredKey.Present -> stored.key
+                StoredKey.Missing -> return ChatReadOutcome.Failed(GeminiProblem.NoKey)
+                StoredKey.Unreadable -> return ChatReadOutcome.Failed(GeminiProblem.KeyUnreadable)
+            }
+            if (!cap.tryUse()) return ChatReadOutcome.Failed(GeminiProblem.DailyLimitReached(cap.status().limit))
+            when (val result = http.generateContent(key, screenshotsRequestBody(reading), SCREENSHOT_CALL_TIMEOUT_SECONDS)) {
+                is CallResult.Answered -> readMessages(result.body)
+                is CallResult.Failed -> ChatReadOutcome.Failed(result.failure.toProblem())
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (unexpected: Exception) {
+            ChatReadOutcome.Failed(GeminiProblem.Unavailable)
+        }
+    }
+
+    override suspend fun sortSenders(request: PreparedSortRequest): SenderSortOutcome {
+        return try {
+            val key = when (val stored = keys.storedKey()) {
+                is StoredKey.Present -> stored.key
+                StoredKey.Missing -> return SenderSortOutcome.Failed(GeminiProblem.NoKey)
+                StoredKey.Unreadable -> return SenderSortOutcome.Failed(GeminiProblem.KeyUnreadable)
+            }
+            if (!cap.tryUse()) return SenderSortOutcome.Failed(GeminiProblem.DailyLimitReached(cap.status().limit))
+            val masker = Masker(request.names)
+            val prompt = SortPrompt.build(request.lines.map { it.copy(text = masker.mask(it.text)) }, nonce())
+            when (val result = http.generateContent(key, sortRequestBody(prompt))) {
+                is CallResult.Answered -> readSenders(result.body, request)
+                is CallResult.Failed -> SenderSortOutcome.Failed(result.failure.toProblem())
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (unexpected: Exception) {
+            SenderSortOutcome.Failed(GeminiProblem.Unavailable)
+        }
+    }
+
     override suspend fun testKey(): KeyTestResult {
         return try {
             val key = when (val stored = keys.storedKey()) {
@@ -94,8 +137,8 @@ class GeminiService internal constructor(
     private fun suggestionsRequestBody(prompt: ModelPrompt): String = GeminiJson.encodeToString(
         GenerateContentRequestDto.serializer(),
         GenerateContentRequestDto(
-            systemInstruction = ContentDto(listOf(TextPartDto(prompt.systemInstruction))),
-            contents = listOf(ContentDto(listOf(TextPartDto(prompt.conversation)), role = "user")),
+            systemInstruction = ContentDto(listOf(textPart(prompt.systemInstruction))),
+            contents = listOf(ContentDto(listOf(textPart(prompt.conversation)), role = "user")),
             generationConfig = GenerationConfigDto(
                 maxOutputTokens = config.maxOutputTokens,
                 thinkingConfig = ThinkingConfigDto(config.thinkingLevel),
@@ -105,11 +148,56 @@ class GeminiService internal constructor(
         ),
     )
 
+    /**
+     * Every picture inline (base64, with its type), each after a label saying which screenshot it
+     * is, then the request in words. Pictures are JPEGs made on the phone, so they carry no metadata.
+     */
+    private fun screenshotsRequestBody(reading: ScreenshotReading): String {
+        val parts = ArrayList<PartDto>()
+        val encoder = Base64.getEncoder()
+        reading.screenshots.forEachIndexed { index, pictures ->
+            pictures.forEachIndexed { part, picture ->
+                parts += textPart(ScreenshotPrompt.label(index, reading.screenshots.size, part, pictures.size))
+                parts += PartDto(inlineData = InlineDataDto(picture.mimeType, encoder.encodeToString(picture.bytes)))
+            }
+        }
+        parts += textPart(ScreenshotPrompt.REQUEST)
+        return GeminiJson.encodeToString(
+            GenerateContentRequestDto.serializer(),
+            GenerateContentRequestDto(
+                systemInstruction = ContentDto(listOf(textPart(ScreenshotPrompt.systemInstruction))),
+                contents = listOf(ContentDto(parts, role = "user")),
+                generationConfig = GenerationConfigDto(
+                    maxOutputTokens = config.readMaxOutputTokens,
+                    thinkingConfig = ThinkingConfigDto(config.thinkingLevel),
+                    responseFormat = ResponseFormatDto(TextFormatDto(JSON_MIME_TYPE, ScreenshotPrompt.schema)),
+                    mediaResolution = config.screenshotResolution,
+                ),
+                store = false,
+            ),
+        )
+    }
+
+    /** Text only: the masked chat quoted as data, and a schema with exactly one sender per message. */
+    private fun sortRequestBody(prompt: ModelPrompt): String = GeminiJson.encodeToString(
+        GenerateContentRequestDto.serializer(),
+        GenerateContentRequestDto(
+            systemInstruction = ContentDto(listOf(textPart(prompt.systemInstruction))),
+            contents = listOf(ContentDto(listOf(textPart(prompt.conversation)), role = "user")),
+            generationConfig = GenerationConfigDto(
+                maxOutputTokens = config.maxOutputTokens,
+                thinkingConfig = ThinkingConfigDto(config.thinkingLevel),
+                responseFormat = ResponseFormatDto(TextFormatDto(JSON_MIME_TYPE, SortPrompt.schema(prompt.count))),
+            ),
+            store = false,
+        ),
+    )
+
     /** One tiny request in the same shape as a real one, so a pass means suggestions will work too. */
     private fun keyTestRequestBody(): String = GeminiJson.encodeToString(
         GenerateContentRequestDto.serializer(),
         GenerateContentRequestDto(
-            contents = listOf(ContentDto(listOf(TextPartDto("Answer with {\"ok\": true}.")), role = "user")),
+            contents = listOf(ContentDto(listOf(textPart("Answer with {\"ok\": true}.")), role = "user")),
             generationConfig = GenerationConfigDto(
                 maxOutputTokens = KEY_TEST_MAX_OUTPUT_TOKENS,
                 thinkingConfig = ThinkingConfigDto(config.thinkingLevel),
@@ -132,26 +220,92 @@ class GeminiService internal constructor(
     }
 }
 
-/** Usable suggestions from a successful answer, or what went wrong. */
-private fun readSuggestions(body: String, masker: Masker, count: Int): ReplyOutcome {
+/** What Gemini wrote in a successful answer, or why there's nothing to read. */
+private sealed interface ModelAnswer {
+    /** The text of every part that isn't the model's reasoning. [safetyStop]: a safety filter cut it short. */
+    class Written(val text: String, val safetyStop: Boolean) : ModelAnswer {
+        override fun toString(): String = "Written(${text.length} characters, safetyStop=$safetyStop)"
+    }
+
+    data object Blocked : ModelAnswer
+
+    data object Unreadable : ModelAnswer
+}
+
+private fun modelAnswer(body: String): ModelAnswer {
     val answer = try {
         GeminiJson.decodeFromString(GenerateContentResponseDto.serializer(), body)
     } catch (malformed: IllegalArgumentException) {
         // kotlinx.serialization's SerializationException is an IllegalArgumentException.
-        return ReplyOutcome.Unavailable
+        return ModelAnswer.Unreadable
     }
-    if (answer.promptFeedback?.blockReason != null) return ReplyOutcome.Blocked
-    val candidate = answer.candidates.firstOrNull() ?: return ReplyOutcome.Unavailable
-    val blocked = candidate.finishReason in SAFETY_STOPS
-    // The answer is the text of every part that isn't the model's reasoning.
+    if (answer.promptFeedback?.blockReason != null) return ModelAnswer.Blocked
+    val candidate = answer.candidates.firstOrNull() ?: return ModelAnswer.Unreadable
     val text = candidate.content?.parts.orEmpty().filterNot { it.thought }.mapNotNull { it.text }.joinToString("")
+    return ModelAnswer.Written(text, safetyStop = candidate.finishReason in SAFETY_STOPS)
+}
+
+/** Usable suggestions from a successful answer, or what went wrong. */
+private fun readSuggestions(body: String, masker: Masker, count: Int): ReplyOutcome {
+    val answer = when (val read = modelAnswer(body)) {
+        is ModelAnswer.Written -> read
+        ModelAnswer.Blocked -> return ReplyOutcome.Blocked
+        ModelAnswer.Unreadable -> return ReplyOutcome.Unavailable
+    }
     val written = try {
-        SuggestionsJson.decodeFromString(ModelSuggestionsDto.serializer(), text)
+        SuggestionsJson.decodeFromString(ModelSuggestionsDto.serializer(), answer.text)
     } catch (malformed: IllegalArgumentException) {
-        return if (blocked) ReplyOutcome.Blocked else ReplyOutcome.Unavailable
+        return if (answer.safetyStop) ReplyOutcome.Blocked else ReplyOutcome.Unavailable
     }
     val usable = usableSuggestions(written.suggestions, masker, count)
     return if (usable.isEmpty()) ReplyOutcome.Unavailable else ReplyOutcome.Suggestions(usable)
+}
+
+/**
+ * The messages read from screenshots, parsed strictly: anything outside the schema, or a sender
+ * other than "me" or "them", makes the whole answer unusable. Messages are trimmed, empty ones
+ * dropped, repeated runs left by overlapping screenshots removed, and the latest
+ * [ChatReadLimits.MAX_READ_MESSAGES] kept.
+ */
+private fun readMessages(body: String): ChatReadOutcome {
+    val answer = when (val read = modelAnswer(body)) {
+        is ModelAnswer.Written -> read
+        ModelAnswer.Blocked -> return ChatReadOutcome.Failed(GeminiProblem.Blocked)
+        ModelAnswer.Unreadable -> return ChatReadOutcome.Failed(GeminiProblem.Unavailable)
+    }
+    val written = try {
+        SuggestionsJson.decodeFromString(ModelMessagesDto.serializer(), answer.text)
+    } catch (malformed: IllegalArgumentException) {
+        return ChatReadOutcome.Failed(if (answer.safetyStop) GeminiProblem.Blocked else GeminiProblem.Unavailable)
+    }
+    val messages = ArrayList<ConversationMessage>(written.messages.size)
+    for (item in written.messages) {
+        val speaker = speakerFromWire(item.sender) ?: return ChatReadOutcome.Failed(GeminiProblem.Unavailable)
+        val text = item.text.trimForGateway()
+        if (text.isNotEmpty()) messages += ConversationMessage(speaker, text)
+    }
+    val merged = dropRepeatedRuns(messages).takeLast(ChatReadLimits.MAX_READ_MESSAGES)
+    return if (merged.isEmpty()) ChatReadOutcome.NothingFound else ChatReadOutcome.Read(merged)
+}
+
+/**
+ * Who sent each message, parsed strictly: exactly one "me" or "them" per message. Senders that
+ * were already known stay as they were, whatever Gemini wrote for them.
+ */
+private fun readSenders(body: String, request: PreparedSortRequest): SenderSortOutcome {
+    val answer = when (val read = modelAnswer(body)) {
+        is ModelAnswer.Written -> read
+        ModelAnswer.Blocked -> return SenderSortOutcome.Failed(GeminiProblem.Blocked)
+        ModelAnswer.Unreadable -> return SenderSortOutcome.Failed(GeminiProblem.Unavailable)
+    }
+    val written = try {
+        SuggestionsJson.decodeFromString(ModelSendersDto.serializer(), answer.text)
+    } catch (malformed: IllegalArgumentException) {
+        return SenderSortOutcome.Failed(if (answer.safetyStop) GeminiProblem.Blocked else GeminiProblem.Unavailable)
+    }
+    if (written.senders.size != request.lines.size) return SenderSortOutcome.Failed(GeminiProblem.Unavailable)
+    val speakers = written.senders.map { speakerFromWire(it) ?: return SenderSortOutcome.Failed(GeminiProblem.Unavailable) }
+    return SenderSortOutcome.Sorted(request.lines.mapIndexed { index, line -> line.speaker ?: speakers[index] })
 }
 
 /**
@@ -183,6 +337,14 @@ private fun GeminiFailure.toReplyOutcome(): ReplyOutcome = when (this) {
     GeminiFailure.NEEDS_UPDATE -> ReplyOutcome.NeedsUpdate
     GeminiFailure.NO_CONNECTION -> ReplyOutcome.NoConnection
     GeminiFailure.UNAVAILABLE -> ReplyOutcome.Unavailable
+}
+
+private fun GeminiFailure.toProblem(): GeminiProblem = when (this) {
+    GeminiFailure.KEY_REJECTED -> GeminiProblem.KeyRejected
+    GeminiFailure.QUOTA_EXHAUSTED -> GeminiProblem.QuotaExhausted
+    GeminiFailure.NEEDS_UPDATE -> GeminiProblem.NeedsUpdate
+    GeminiFailure.NO_CONNECTION -> GeminiProblem.NoConnection
+    GeminiFailure.UNAVAILABLE -> GeminiProblem.Unavailable
 }
 
 private fun GeminiFailure.toKeyTestResult(): KeyTestResult = when (this) {

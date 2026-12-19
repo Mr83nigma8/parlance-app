@@ -59,7 +59,15 @@ class CapturedConversationScreenTest {
             ),
         )
         val repository = FakeReplyRepository(ReplyOutcome.Suggestions(listOf(ReplySuggestion("Tacos at 7 then!", null))))
-        val viewModel = ReplyViewModel(repository, ReplyHandoff(), SharedConversationInbox(), captures, FakeKeyboardSetup())
+        val viewModel = ReplyViewModel(
+            repository,
+            FakeChatReader(),
+            ReplyHandoff(),
+            SharedConversationInbox(),
+            captures,
+            FakeKeyboardSetup(),
+            FakeScreenshotPreparer(),
+        )
         composeRule.setContent {
             ParlanceTheme {
                 ReplyScreen(
@@ -85,7 +93,8 @@ class CapturedConversationScreenTest {
         message(2).performClick()
 
         message(2).assertTextContains("Them")
-        composeRule.onNodeWithTag(ReplyScreenTags.CONVERSATION).performScrollTo().assertTextContains("Them: Tacos?", substring = true)
+        // The chat is shown as bubbles, not written into the text field with labels (issue #51).
+        composeRule.onNodeWithTag(ReplyScreenTags.CONVERSATION).performScrollTo().assert(!hasText("Tacos?", substring = true))
     }
 
     @Test

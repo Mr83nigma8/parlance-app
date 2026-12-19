@@ -71,7 +71,15 @@ class ReplyScreenLayoutTest {
     )
 
     private fun showScreen() {
-        val viewModel = ReplyViewModel(repository, ReplyHandoff(), SharedConversationInbox(), ConversationHandoff(), FakeKeyboardSetup())
+        val viewModel = ReplyViewModel(
+            repository,
+            FakeChatReader(),
+            ReplyHandoff(),
+            SharedConversationInbox(),
+            ConversationHandoff(),
+            FakeKeyboardSetup(),
+            FakeScreenshotPreparer(),
+        )
         composeRule.setContent {
             ParlanceTheme {
                 ReplyScreen(onBack = {}, onOpenSettings = {}, viewModel = viewModel)
