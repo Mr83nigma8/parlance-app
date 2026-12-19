@@ -60,10 +60,10 @@ class ProposalFlowTest : PeopleTestBase() {
 
         tap(PeopleTags.CONFIRM)
         waitFor { model.flow == null && !model.busy }
-        waitForOnPage("Hinge · $QUILLARA_HANDLE")
+        waitForOnPage("$QUILLARA_HANDLE · Hinge")
 
         assertEquals(quillara, people.owner(HINGE, QUILLARA_HANDLE))
-        text("Handle linked.").assertIsDisplayed()
+        text("Username linked.").assertIsDisplayed()
     }
 
     @Test
@@ -101,7 +101,7 @@ class ProposalFlowTest : PeopleTestBase() {
         waitForTag(PeopleTags.LINK_ERROR)
 
         node(PeopleTags.LINK_ERROR).assertTextEquals(
-            "That handle is already linked to someone else in X Vault. If they're the same person, merge them first.",
+            "That username is already linked to someone else in X Vault. If they're the same person, merge them first.",
         )
         composeRule.onAllNodesWithText(QUILLARIA, substring = true).assertCountEquals(0)
         assertEquals(emptyList<ChannelLink>(), people.links(quillara))
@@ -126,9 +126,9 @@ class ProposalFlowTest : PeopleTestBase() {
 
         assertSideBySide()
         assertInside(PeopleTags.CONFIRM_START, QUILLARA)
-        assertInside(PeopleTags.CONFIRM_START, "Hinge · $QUILLARA_HANDLE")
+        assertInside(PeopleTags.CONFIRM_START, "$QUILLARA_HANDLE · Hinge")
         assertInside(PeopleTags.CONFIRM_END, QUILLARIA)
-        assertInside(PeopleTags.CONFIRM_END, "Text messages · $FICTIONAL_PHONE")
+        assertInside(PeopleTags.CONFIRM_END, "$FICTIONAL_PHONE · Text messages")
         assertEquals("Nothing changes before Confirm", 2, people.everyone().size)
 
         // Keep the other one instead: the same two people, the other way round.
@@ -197,10 +197,10 @@ class ProposalFlowTest : PeopleTestBase() {
         assertSideBySide()
         assertInside(PeopleTags.CONFIRM_START, "Stays with $QUILLARA")
         assertInside(PeopleTags.CONFIRM_START, "Hobbies: $QUILLARA_HOBBY")
-        assertInside(PeopleTags.CONFIRM_START, "Hinge · $QUILLARA_HANDLE")
+        assertInside(PeopleTags.CONFIRM_START, "$QUILLARA_HANDLE · Hinge")
         assertInside(PeopleTags.CONFIRM_END, "Moves to $QUILLARIA")
         assertInside(PeopleTags.CONFIRM_END, "Notes: $QUILLARIA_NOTE")
-        assertInside(PeopleTags.CONFIRM_END, "Text messages · $FICTIONAL_PHONE")
+        assertInside(PeopleTags.CONFIRM_END, "$FICTIONAL_PHONE · Text messages")
         assertEquals("Nothing changes before Confirm", 1, people.everyone().size)
 
         tap(PeopleTags.CONFIRM)

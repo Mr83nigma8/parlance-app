@@ -29,7 +29,6 @@ class WelcomeScreenTest {
                 WelcomeScreen(
                     appName = "Parlance",
                     versionName = "0.1.0",
-                    buildNumber = 45,
                     onGetReplyIdeas = {},
                     onOpenPeople = {},
                 )
@@ -38,8 +37,7 @@ class WelcomeScreenTest {
 
         composeRule.onNodeWithText("Parlance").assertIsDisplayed()
         composeRule.onNodeWithText("Confidence. Amplified.").assertIsDisplayed()
-        // The build number tells builds apart (issue #56).
-        composeRule.onNodeWithText("Version 0.1.0 (build 45)").assertIsDisplayed()
+        composeRule.onNodeWithText("Version 0.1.0").assertIsDisplayed()
         // There is one app (issue #39), so no "Full version" or "Play-safe version" label (issue #44).
         composeRule.onAllNodesWithText("version", substring = true, ignoreCase = true).assertCountEquals(1)
     }
@@ -52,7 +50,6 @@ class WelcomeScreenTest {
                 WelcomeScreen(
                     appName = "Parlance",
                     versionName = "0.1.0",
-                    buildNumber = 45,
                     onGetReplyIdeas = { opened++ },
                     onOpenPeople = {},
                 )
@@ -72,7 +69,6 @@ class WelcomeScreenTest {
                 WelcomeScreen(
                     appName = "Parlance",
                     versionName = "0.1.0",
-                    buildNumber = 45,
                     onGetReplyIdeas = {},
                     onOpenPeople = { opened++ },
                 )

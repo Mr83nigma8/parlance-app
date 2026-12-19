@@ -30,7 +30,6 @@ import app.parlance.feature.welcome.WelcomeScreen
  * The app's screens. Each feature module provides its route key and screen; this maps keys to screens.
  *
  * @param versionName the app's version, shown on the welcome screen.
- * @param buildNumber the build's number (its versionCode), shown with the version.
  * @param startRoute the first screen: the welcome screen, or the reply screen when text was shared in
  *   or the bubble read a chat.
  * @param onExit closes this window, for Back on the first screen.
@@ -40,7 +39,6 @@ import app.parlance.feature.welcome.WelcomeScreen
 @Composable
 fun ParlanceNavHost(
     versionName: String,
-    buildNumber: Int,
     startRoute: NavKey,
     onExit: () -> Unit,
     onReadScreenshotInstead: () -> Unit = {},
@@ -71,7 +69,6 @@ fun ParlanceNavHost(
                         WelcomeScreen(
                             appName = stringResource(R.string.app_name),
                             versionName = versionName,
-                            buildNumber = buildNumber,
                             onGetReplyIdeas = {
                                 if (backStack.lastOrNull() != ReplyRoute) backStack.add(ReplyRoute)
                             },

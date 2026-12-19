@@ -21,14 +21,12 @@ import java.time.Instant
 /** One person in the list. */
 internal data class PersonRow(
     val id: ConnectionId,
-    /** Personal text. */
+    /** Personal text: their real name, or the username they were added with until it's known. */
     val name: String,
     /** Personal text: confirmed nicknames only. */
     val nicknames: List<String>,
-    /** The apps with a confirmed handle, in the order they were linked. */
-    val channels: List<Channel>,
-    /** Personal text: the confirmed handles, for search only. */
-    val handles: List<String>,
+    /** Their confirmed usernames, each in one app, in the order they were linked. */
+    val links: List<ChannelLink>,
     val updatedAt: Instant,
 ) {
     override fun toString(): String = "PersonRow(id=${id.value})"
@@ -94,13 +92,8 @@ internal data class PersonSummary(
 
 /** A dialog over the People screens. Those about one person show only while that person's page is open. */
 internal sealed interface PeopleDialog {
-    /** The person it's about, or null for Add person. */
+    /** The person it's about. */
     val personId: ConnectionId?
-
-    data class AddPerson(val name: String = "") : PeopleDialog {
-        override val personId: ConnectionId? get() = null
-        override fun toString(): String = "PeopleDialog.AddPerson"
-    }
 
     data class Rename(val person: ConnectionId, val name: String) : PeopleDialog {
         override val personId: ConnectionId? get() = person
@@ -155,7 +148,7 @@ internal sealed interface PeopleFlow {
 
     data class LinkHandle(
         override val personId: ConnectionId,
-        val channel: Channel? = null,
+        val platform: PlatformChoice = PlatformChoice(),
         val handle: String = "",
         val error: LinkError? = null,
     ) : PeopleFlow {
@@ -205,11 +198,43 @@ internal sealed interface PeopleFlow {
     }
 }
 
-/** Why a handle can't be linked. None of them says who else has it. */
+/**
+ * Where a username is: one of the listed apps, or Other with a name the owner types (a site or an
+ * app that isn't listed). [channel] is the one it stands for, or null while nothing usable is chosen.
+ */
+internal data class PlatformChoice(
+    val listed: Channel? = null,
+    val other: Boolean = false,
+    /** What's typed for Other: the name of an app or a site, never anything about a person. */
+    val otherName: String = "",
+) {
+    val channel: Channel?
+        get() = if (other) Platforms.channelForName(otherName) else listed
+
+    override fun toString(): String = "PlatformChoice"
+}
+
+/** Add person: a real name, or a username in an app, or both. Typed text stays in memory only. */
+internal data class AddPersonForm(
+    /** Personal text. */
+    val name: String = "",
+    val platform: PlatformChoice = PlatformChoice(),
+    /** Personal text. */
+    val handle: String = "",
+    val error: LinkError? = null,
+) {
+    override fun toString(): String = "AddPersonForm"
+}
+
+/** Why a username can't be linked or added. None of them says who else has it. */
 internal enum class LinkError(@StringRes val text: Int) {
     ALREADY_HERE(R.string.people_link_error_here),
     ELSEWHERE(R.string.people_link_error_elsewhere),
     INVALID(R.string.people_link_error_invalid),
+    /** Add person: the username is already someone's in X Vault. */
+    TAKEN(R.string.people_link_error_taken),
+    /** A username was typed, but no app or site was chosen for it. */
+    NO_PLATFORM(R.string.people_link_error_no_platform),
 }
 
 /** A short message after a change. None of them names anyone. */

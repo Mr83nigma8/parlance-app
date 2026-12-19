@@ -39,8 +39,6 @@ object WelcomeScreenTags {
  *
  * @param appName the installed app's name.
  * @param versionName the app's version, shown under the buttons.
- * @param buildNumber the build's number (its versionCode), shown with the version so the owner can
- *   tell builds apart.
  * @param onGetReplyIdeas opens the reply screen.
  * @param onOpenPeople opens People, X Vault's list of people.
  */
@@ -48,7 +46,6 @@ object WelcomeScreenTags {
 fun WelcomeScreen(
     appName: String,
     versionName: String,
-    buildNumber: Int,
     onGetReplyIdeas: () -> Unit,
     onOpenPeople: () -> Unit,
     modifier: Modifier = Modifier,
@@ -63,7 +60,7 @@ fun WelcomeScreen(
             .testTag(WelcomeScreenTags.SCREEN),
         contentAlignment = Alignment.Center,
     ) {
-        WelcomeContent(appName, versionName, buildNumber, onGetReplyIdeas, onOpenPeople)
+        WelcomeContent(appName, versionName, onGetReplyIdeas, onOpenPeople)
     }
 }
 
@@ -71,7 +68,6 @@ fun WelcomeScreen(
 private fun WelcomeContent(
     appName: String,
     versionName: String,
-    buildNumber: Int,
     onGetReplyIdeas: () -> Unit,
     onOpenPeople: () -> Unit,
 ) {
@@ -100,7 +96,7 @@ private fun WelcomeContent(
             Text(stringResource(R.string.welcome_people))
         }
         Text(
-            text = stringResource(R.string.welcome_version, versionName, buildNumber),
+            text = stringResource(R.string.welcome_version, versionName),
             style = MaterialTheme.typography.bodyMedium,
             textAlign = TextAlign.Center,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -115,7 +111,6 @@ private fun WelcomeScreenPreview() {
         WelcomeScreen(
             appName = "Parlance",
             versionName = "0.1.0",
-            buildNumber = 45,
             onGetReplyIdeas = {},
             onOpenPeople = {},
         )

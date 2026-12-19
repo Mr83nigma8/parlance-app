@@ -84,8 +84,7 @@ internal fun PeopleFlowScreen(
     }
 }
 
-/** Which app, and the handle in it. Nothing is linked until the confirm screen. */
-@OptIn(ExperimentalLayoutApi::class)
+/** Which app or site, and the username in it. Nothing is linked until the confirm screen. */
 @Composable
 private fun ColumnScope.LinkForm(flow: PeopleFlow.LinkHandle, busy: Boolean, paneLayout: PaneLayout, viewModel: PeopleViewModel) {
     AdaptivePanes(
@@ -96,20 +95,13 @@ private fun ColumnScope.LinkForm(flow: PeopleFlow.LinkHandle, busy: Boolean, pan
         first = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 SectionTitle(stringResource(R.string.people_link_which_app))
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.selectableGroup(),
-                ) {
-                    Platforms.choices.forEach { channel ->
-                        FilterChip(
-                            selected = flow.channel == channel,
-                            onClick = { viewModel.onLinkChannel(channel) },
-                            enabled = !busy,
-                            label = { Text(platformName(channel)) },
-                            modifier = Modifier.testTag(PeopleTags.platform(channel.key)),
-                        )
-                    }
-                }
+                PlatformPicker(
+                    choice = flow.platform,
+                    enabled = !busy,
+                    onListed = viewModel::onLinkChannel,
+                    onOther = viewModel::onLinkOtherPlatform,
+                    onOtherName = viewModel::onLinkOtherPlatformName,
+                )
             }
         },
         second = {
@@ -135,7 +127,7 @@ private fun ColumnScope.LinkForm(flow: PeopleFlow.LinkHandle, busy: Boolean, pan
                 }
                 Button(
                     onClick = viewModel::onProposeLink,
-                    enabled = !busy && flow.channel != null && flow.handle.isNotBlank(),
+                    enabled = !busy && flow.platform.channel != null && flow.handle.isNotBlank(),
                     modifier = Modifier.testTag(PeopleTags.NEXT),
                 ) {
                     Text(stringResource(R.string.people_next))

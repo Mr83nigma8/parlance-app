@@ -19,8 +19,8 @@ import androidx.compose.ui.unit.dp
 import app.parlance.core.model.Provenance
 
 /**
- * The open dialog. One about a person shows only while that person's page is open: opening
- * someone else closes it. What's typed in a dialog stays in memory, never in saved state.
+ * The open dialog, always about the open person: it shows only while their page is open, and
+ * opening someone else closes it. What's typed in a dialog stays in memory, never in saved state.
  */
 @Composable
 internal fun PeopleDialogs(viewModel: PeopleViewModel, openPage: PersonPage?) {
@@ -29,27 +29,9 @@ internal fun PeopleDialogs(viewModel: PeopleViewModel, openPage: PersonPage?) {
     if (personId != null && personId != openPage?.id) return
     val busy = viewModel.busy
     when (dialog) {
-        is PeopleDialog.AddPerson -> {
-            val sameName = dialog.name.isNotBlank() &&
-                (viewModel.list as? ListState.Ready)?.people.orEmpty()
-                    .any { PeopleSearch.fold(it.name) == PeopleSearch.fold(dialog.name) }
-            TextDialog(
-                title = stringResource(R.string.people_add_person),
-                label = stringResource(R.string.people_name_label),
-                value = dialog.name,
-                confirmLabel = stringResource(R.string.people_add),
-                busy = busy,
-                notes = listOfNotNull(
-                    stringResource(R.string.people_add_person_hint),
-                    if (sameName) stringResource(R.string.people_same_name_warning) else null,
-                ),
-                capitalization = KeyboardCapitalization.Words,
-                viewModel = viewModel,
-            )
-        }
         is PeopleDialog.Rename -> TextDialog(
             title = stringResource(R.string.people_edit_name),
-            label = stringResource(R.string.people_name_label),
+            label = stringResource(R.string.people_real_name_label),
             value = dialog.name,
             confirmLabel = stringResource(R.string.people_save),
             busy = busy,

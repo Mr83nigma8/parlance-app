@@ -56,6 +56,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import app.parlance.core.designsystem.adaptive.MaxContentWidth
 import app.parlance.core.designsystem.adaptive.PaneLayout
 import app.parlance.core.designsystem.adaptive.currentPaneLayout
+import app.parlance.core.model.ChannelLink
 import app.parlance.core.model.ChannelLinkId
 import app.parlance.core.model.ConnectionId
 import app.parlance.core.model.FactCategory
@@ -96,6 +97,12 @@ internal object PeopleTags {
     const val CONFIRM = "people_confirm"
     const val CANCEL = "people_cancel"
     const val SWAP = "people_swap"
+    const val ADD_SCREEN = "people_add_screen"
+    const val ADD_NAME = "people_add_name"
+    const val ADD_HANDLE = "people_add_handle"
+    const val ADD_CONFIRM = "people_add_confirm"
+    const val PLATFORM_OTHER = "people_platform_other"
+    const val OTHER_PLATFORM_FIELD = "people_other_platform_field"
 
     fun row(id: ConnectionId) = "people_row_${id.value}"
     fun mergeCandidate(id: ConnectionId) = "people_merge_candidate_${id.value}"
@@ -148,8 +155,22 @@ internal fun PeopleScreen(
     val openPage = (viewModel.page as? PageState.Ready)?.page?.takeIf { it.id == selectedId }
     val flow = viewModel.flow?.takeIf { it.personId == selectedId }
 
+    val adding = viewModel.adding
+
     Column(modifier = modifier.fillMaxSize().safeDrawingPadding()) {
-        if (flow != null && openPage != null) {
+        if (adding != null) {
+            val sameName = adding.name.isNotBlank() &&
+                (viewModel.list as? ListState.Ready)?.people.orEmpty()
+                    .any { PeopleSearch.fold(it.name) == PeopleSearch.fold(adding.name) }
+            AddPersonScreen(
+                form = adding,
+                busy = viewModel.busy,
+                sameName = sameName,
+                paneLayout = paneLayout,
+                viewModel = viewModel,
+                onBack = goBack,
+            )
+        } else if (flow != null && openPage != null) {
             PeopleFlowScreen(flow = flow, page = openPage, viewModel = viewModel, paneLayout = paneLayout, onBack = goBack)
         } else {
             TopBar(title = stringResource(R.string.people_title), onBack = goBack)
@@ -262,7 +283,7 @@ private fun AddPersonButton(busy: Boolean, onClick: () -> Unit) {
     }
 }
 
-/** One person in a list: name, confirmed nickname, apps, and when they were last updated. */
+/** One person in a list: their name with each username and app, confirmed nicknames, and when they last changed. */
 @Composable
 internal fun PersonRowItem(
     row: PersonRow,
@@ -282,13 +303,16 @@ internal fun PersonRowItem(
             .testTag(tag),
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
-        Text(text = row.name, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        val nickname = row.nicknames.firstOrNull()?.let { stringResource(R.string.people_quoted, it) }
-        val platforms = row.channels.map { platformName(it) }.joinToString(", ")
-        val about = listOfNotNull(nickname, platforms.ifEmpty { null }).joinToString(" · ")
-        if (about.isNotEmpty()) {
+        Text(
+            text = personLabel(row.name, row.links),
+            style = MaterialTheme.typography.titleMedium,
+            maxLines = 3,
+            overflow = TextOverflow.Ellipsis,
+        )
+        val nicknames = row.nicknames.map { stringResource(R.string.people_quoted, it) }.joinToString(", ")
+        if (nicknames.isNotEmpty()) {
             Text(
-                text = about,
+                text = nicknames,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 2,
@@ -405,6 +429,26 @@ private fun ProblemBox(problem: VaultProblem, onRetry: () -> Unit) {
         Text(text = stringResource(problem.text), style = MaterialTheme.typography.bodyLarge)
         Button(onClick = onRetry) { Text(stringResource(R.string.people_try_again)) }
     }
+}
+
+/**
+ * A person's name with each confirmed username and its app, such as "Ysolde Marrowick
+ * (starlit.quokka · Lanternly)". A username that is the name itself (someone added by username
+ * only) shows its app alone: "starlit.quokka (Lanternly)".
+ */
+@Composable
+internal fun personLabel(name: String, links: List<ChannelLink>): String {
+    if (links.isEmpty()) return name
+    val nameKey = PeopleSearch.fold(name).removePrefix("@")
+    val parts = links.map { link ->
+        val platform = platformName(link.channel)
+        if (PeopleSearch.fold(link.handle).removePrefix("@") == nameKey) {
+            platform
+        } else {
+            stringResource(R.string.people_link_line, platform, link.handle)
+        }
+    }
+    return stringResource(R.string.people_name_with_links, name, parts.joinToString(", "))
 }
 
 /** "Updated 5 min. ago", "Updated yesterday", "Updated Dec 3": in the phone's language and time zone. */

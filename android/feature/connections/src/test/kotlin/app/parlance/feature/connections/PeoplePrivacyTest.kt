@@ -7,7 +7,8 @@ import app.parlance.core.model.ConnectionId
 import app.parlance.core.model.FactCategory
 import app.parlance.core.model.Provenance
 import app.parlance.feature.connections.TestPeople.FICTIONAL_PHONE
-import app.parlance.feature.connections.TestPeople.HINGE
+import app.parlance.feature.connections.TestPeople.OTHER_CHANNEL
+import app.parlance.feature.connections.TestPeople.OTHER_PLATFORM
 import app.parlance.feature.connections.TestPeople.QUILLARA
 import app.parlance.feature.connections.TestPeople.QUILLARA_HANDLE
 import app.parlance.feature.connections.TestPeople.QUILLARA_HOBBY
@@ -21,7 +22,9 @@ import app.parlance.feature.connections.TestPeople.QUILLARIA_NOTE
 import app.parlance.feature.connections.TestPeople.TYPED_HANDLE
 import app.parlance.feature.connections.TestPeople.TYPED_NOTE
 import app.parlance.feature.connections.TestPeople.TYPED_SEARCH
+import app.parlance.feature.connections.TestPeople.TYPED_REAL_NAME
 import app.parlance.feature.connections.TestPeople.TYPED_SPLIT_NAME
+import app.parlance.feature.connections.TestPeople.TYPED_USERNAME
 import java.io.File
 import java.time.Instant
 import kotlinx.coroutines.runBlocking
@@ -41,7 +44,8 @@ class PeoplePrivacyTest : PeopleTestBase() {
     private val personalTexts = listOf(
         QUILLARA, QUILLARIA, QUILLARA_NICKNAME, QUILLARA_HANDLE, QUILLARIA_HANDLE, QUILLARA_HOBBY,
         QUILLARA_SUGGESTED_FOOD, QUILLARA_IMPORTED_INTEREST, QUILLARIA_NOTE, QUILLARIA_DATE_IDEA,
-        FICTIONAL_PHONE, TYPED_NOTE, TYPED_SEARCH, TYPED_SPLIT_NAME, TYPED_HANDLE,
+        FICTIONAL_PHONE, TYPED_NOTE, TYPED_SEARCH, TYPED_SPLIT_NAME, TYPED_HANDLE, TYPED_USERNAME, TYPED_REAL_NAME,
+        OTHER_PLATFORM, OTHER_CHANNEL.key,
     )
 
     private fun assertSavedStateHoldsOnly(open: ConnectionId) {
@@ -95,12 +99,28 @@ class PeoplePrivacyTest : PeopleTestBase() {
     }
 
     @Test
+    @Config(qualifiers = COVER)
+    fun savedStateHoldsNothingTypedInAddPerson() {
+        people.quillara()
+        showPeople()
+        tap(PeopleTags.ADD_PERSON)
+        waitForTag(PeopleTags.ADD_SCREEN)
+        node(PeopleTags.ADD_NAME).performScrollTo().performTextInput(TYPED_REAL_NAME)
+        tap(PeopleTags.PLATFORM_OTHER)
+        node(PeopleTags.OTHER_PLATFORM_FIELD).performScrollTo().performTextInput(OTHER_PLATFORM)
+        node(PeopleTags.ADD_HANDLE).performScrollTo().performTextInput(TYPED_USERNAME)
+
+        val saved = savedState()
+        personalTexts.forEach { text -> assertFalse("Saved state holds “$text”", saved.mentions(text)) }
+    }
+
+    @Test
     fun theScreensStateShowsOnlyIdsInToString() {
         val quillara = people.quillara()
         val quillaria = people.quillaria()
         val fact = people.fact(quillara, QUILLARA_HOBBY)
         val link = people.links(quillara).single()
-        val row = PersonRow(quillara, QUILLARA, listOf(QUILLARA_NICKNAME), listOf(HINGE), listOf(QUILLARA_HANDLE), Instant.EPOCH)
+        val row = PersonRow(quillara, QUILLARA, listOf(QUILLARA_NICKNAME), listOf(link), Instant.EPOCH)
         val page = PersonPage(quillara, QUILLARA, Instant.EPOCH, people.facts(quillara), people.links(quillara), 0)
         val summary = PersonSummary(quillara, QUILLARA, listOf(QUILLARA_NICKNAME), listOf(link), 4, 0)
         val other = PersonSummary(quillaria, QUILLARIA, emptyList(), people.links(quillaria), 2, 0)
@@ -111,7 +131,8 @@ class PeoplePrivacyTest : PeopleTestBase() {
                 people.vault.proposeSplit(quillara, TYPED_SPLIT_NAME, facts = setOf(fact.id)),
             )
         }
-        val form = PeopleFlow.LinkHandle(quillara, Channel.SMS, FICTIONAL_PHONE)
+        val form = PeopleFlow.LinkHandle(quillara, PlatformChoice(listed = Channel.SMS), FICTIONAL_PHONE)
+        val otherPlatform = PlatformChoice(other = true, otherName = OTHER_PLATFORM)
         val choice = PeopleFlow.ChooseSplit(quillara, setOf(fact.id), emptySet(), TYPED_SPLIT_NAME)
         val states: List<Any> = listOf(
             row,
@@ -119,7 +140,8 @@ class PeoplePrivacyTest : PeopleTestBase() {
             page,
             PageState.Ready(page),
             summary,
-            PeopleDialog.AddPerson(QUILLARA),
+            AddPersonForm(TYPED_REAL_NAME, otherPlatform, TYPED_USERNAME),
+            otherPlatform,
             PeopleDialog.Rename(quillara, QUILLARIA),
             PeopleDialog.AddDetail(quillara, FactCategory.NOTE, TYPED_NOTE),
             PeopleDialog.EditDetail(quillara, fact.id, fact.category, Provenance.USER_ENTERED, QUILLARA_HOBBY, TYPED_NOTE),

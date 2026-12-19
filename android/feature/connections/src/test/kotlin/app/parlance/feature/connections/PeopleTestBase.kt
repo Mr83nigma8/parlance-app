@@ -1,9 +1,12 @@
 package app.parlance.feature.connections
 
 import android.os.Bundle
+import android.os.Looper
+import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasScrollAction
@@ -24,11 +27,14 @@ import app.parlance.core.designsystem.theme.ParlanceTheme
 import app.parlance.core.model.ConnectionId
 import app.parlance.core.vault.ConnectionVault
 import org.junit.Assert.assertEquals
+import org.junit.After
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowLog
 
 /**
  * The People screens on the JVM with Robolectric, on Android 17 (SDK 37), over X Vault's real logic
@@ -86,10 +92,43 @@ abstract class PeopleTestBase {
         composeRule.waitForIdle()
     }
 
-    /** Waits for the vault, which answers from a background thread. */
+    /**
+     * Waits for the vault. Its queries run on Room's background threads and their answers come back
+     * to the main thread as messages. On Robolectric the test itself runs on the main thread, and
+     * Compose's waitUntil only sleeps between checks, so each check first runs the main looper's
+     * waiting messages, as Android's main thread does on its own on the phone.
+     */
     internal fun waitFor(condition: () -> Boolean) {
-        composeRule.waitUntil(timeoutMillis = TIMEOUT_MILLIS) { condition() }
+        try {
+            composeRule.waitUntil(timeoutMillis = TIMEOUT_MILLIS) {
+                shadowOf(Looper.getMainLooper()).idle()
+                condition()
+            }
+        } catch (timeout: ComposeTimeoutException) {
+            throw AssertionError("Waited ${TIMEOUT_MILLIS / 1_000} s with the screens at ${screenState()}${recentWarnings()}", timeout)
+        }
         composeRule.waitForIdle()
+    }
+
+    /** Where the screens are, by state class only: nothing about anyone. */
+    private fun screenState(): String {
+        if (!::model.isInitialized) return "no ViewModel yet"
+        fun name(value: Any?) = value?.let { it::class.simpleName } ?: "none"
+        return "list=${name(model.list)}, page=${name(model.page)}, dialog=${name(model.dialog)}, " +
+            "flow=${name(model.flow)}, adding=${model.adding != null}, busy=${model.busy}, notice=${model.notice}"
+    }
+
+    /** Recent warnings and errors in Android's log, such as SQLite's, to show why a wait failed. */
+    private fun recentWarnings(): String {
+        val lines = ShadowLog.getLogs().filter { it.type >= Log.WARN }.takeLast(MAX_LOG_LINES)
+            .map { "${it.tag}: ${it.msg}" }
+        return if (lines.isEmpty()) "; no warnings in the log" else "; log warnings:\n" + lines.joinToString("\n")
+    }
+
+    @After
+    fun closeTheVault() {
+        // No vault work from this test may carry over into the next one.
+        people.close()
     }
 
     internal fun waitForTag(tag: String) = waitFor { composeRule.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() }
@@ -158,6 +197,7 @@ abstract class PeopleTestBase {
     }
 
     internal companion object {
+        const val MAX_LOG_LINES = 20
         // The Galaxy Z Fold8's screens as window sizes in dp (issue #28).
         const val COVER = "w475dp-h751dp"
         const val INNER = "w739dp-h979dp"

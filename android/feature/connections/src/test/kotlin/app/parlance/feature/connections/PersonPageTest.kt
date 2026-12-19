@@ -38,7 +38,7 @@ class PersonPageTest : PeopleTestBase() {
         open(quillara)
 
         node(PeopleTags.PERSON_NAME).assertTextEquals(QUILLARA)
-        text("Hinge · $QUILLARA_HANDLE").performScrollTo().assertIsDisplayed()
+        text("$QUILLARA_HANDLE · Hinge").performScrollTo().assertIsDisplayed()
         mapOf(
             FactCategory.NICKNAME to "Nickname",
             FactCategory.FAVORITE_FOOD to "Favorite foods",
@@ -165,7 +165,7 @@ class PersonPageTest : PeopleTestBase() {
 
         tap(PeopleTags.DELETE_PERSON)
         text("Delete $QUILLARA?").assertIsDisplayed()
-        composeRule.onNodeWithText("the name, 4 details, 1 linked handle and 0 conversation records", substring = true)
+        composeRule.onNodeWithText("the name, 4 details, 1 linked username and 0 conversation records", substring = true)
             .assertIsDisplayed()
         click(PeopleTags.DIALOG_CANCEL)
         assertEquals("Cancel keeps them", 2, people.everyone().size)

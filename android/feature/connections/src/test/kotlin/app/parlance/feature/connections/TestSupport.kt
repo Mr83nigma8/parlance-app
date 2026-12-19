@@ -13,6 +13,7 @@ import app.parlance.core.model.FactCategory
 import app.parlance.core.model.Provenance
 import app.parlance.core.vault.ConnectionScope
 import app.parlance.core.vault.ConnectionVault
+import app.parlance.core.vault.UnencryptedTestVault
 import app.parlance.core.vault.UnencryptedVaultForTests
 import app.parlance.core.vault.unencryptedVaultForTests
 import java.time.Clock
@@ -54,6 +55,12 @@ internal object TestPeople {
     const val TYPED_SEARCH = "zentrevo"
     const val TYPED_SPLIT_NAME = "Ysolde Marrowick"
     const val TYPED_HANDLE = "@ysolde.marrowick"
+
+    /** Someone added by username only, in an app or site typed in as Other, who later gets a real name. */
+    const val TYPED_USERNAME = "starlit.quokka"
+    const val TYPED_REAL_NAME = "Ottoline Brack"
+    const val OTHER_PLATFORM = "Lanternly"
+    val OTHER_CHANNEL = Channel("lanternly")
 }
 
 /**
@@ -65,12 +72,16 @@ internal object TestPeople {
 internal class PeopleTestVault {
     val clock = StepClock()
     private val context = RuntimeEnvironment.getApplication()
-    val vault: ConnectionVault = unencryptedVaultForTests(
+    private val testVault: UnencryptedTestVault = unencryptedVaultForTests(
         context = context,
         file = context.getDatabasePath("people-test-${UUID.randomUUID()}.db"),
         driver = AndroidSQLiteDriver(),
         clock = clock,
     )
+    val vault: ConnectionVault get() = testVault
+
+    /** Closes the database when the test ends. */
+    fun close() = testVault.close()
 
     fun person(name: String, details: suspend ConnectionScope.() -> Unit = {}): ConnectionId = runBlocking {
         val id = vault.createConnection(name).id

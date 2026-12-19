@@ -41,7 +41,6 @@ class WelcomeScreenLayoutTest {
                 WelcomeScreen(
                     appName = "Parlance",
                     versionName = "0.1.0",
-                    buildNumber = 45,
                     onGetReplyIdeas = {},
                     onOpenPeople = {},
                 )
@@ -54,7 +53,7 @@ class WelcomeScreenLayoutTest {
         composeRule.onNodeWithText("Confidence. Amplified.").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("Get reply ideas").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("People").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("Version 0.1.0 (build 45)").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Version 0.1.0").performScrollTo().assertIsDisplayed()
 
         val window = composeRule.onRoot().getBoundsInRoot()
         val column = composeRule.onNodeWithTag(WelcomeScreenTags.CONTENT).assertIsDisplayed().getBoundsInRoot()

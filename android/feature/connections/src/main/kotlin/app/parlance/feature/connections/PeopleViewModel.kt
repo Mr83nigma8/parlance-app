@@ -75,6 +75,10 @@ class PeopleViewModel @Inject constructor(
     internal var notice: Notice? by mutableStateOf<Notice?>(null)
         private set
 
+    /** Add person, while it's open. What's typed in it stays in memory only. */
+    internal var adding: AddPersonForm? by mutableStateOf<AddPersonForm?>(null)
+        private set
+
     /** A change is being made: its buttons wait until it's done. */
     internal var busy: Boolean by mutableStateOf(false)
         private set
@@ -101,12 +105,14 @@ class PeopleViewModel @Inject constructor(
      * Whether Back closes something inside People: an open step, or the open person when only one
      * pane shows. With two panes the list and the page show together, so Back leaves People.
      */
-    internal fun handlesBack(twoPanes: Boolean): Boolean = flow != null || (!twoPanes && selectedId != null)
+    internal fun handlesBack(twoPanes: Boolean): Boolean =
+        adding != null || flow != null || (!twoPanes && selectedId != null)
 
     /** Back: returns false when there's nothing to close inside People, so the caller leaves it. */
     internal fun onBack(twoPanes: Boolean): Boolean {
         val current = flow
         when {
+            adding != null -> onCloseAddPerson()
             current != null -> stepBack(current)
             !twoPanes && selectedId != null -> select(null)
             else -> return false
@@ -151,8 +157,89 @@ class PeopleViewModel @Inject constructor(
         notice = null
     }
 
+    // Add person
+
     internal fun onAddPerson() {
-        if (!busy) dialog = PeopleDialog.AddPerson()
+        if (!busy) adding = AddPersonForm()
+    }
+
+    internal fun onCloseAddPerson() {
+        if (!busy) adding = null
+    }
+
+    internal fun onAddNameChange(text: String) = editAdding { it.copy(name = text.take(Connection.MAX_NAME_LENGTH), error = null) }
+
+    internal fun onAddHandleChange(text: String) = editAdding { it.copy(handle = text.take(ChannelLink.MAX_HANDLE_LENGTH), error = null) }
+
+    internal fun onAddPlatform(channel: Channel) = editAdding { it.copy(platform = PlatformChoice(listed = channel), error = null) }
+
+    internal fun onAddOtherPlatform() = editAdding { it.copy(platform = it.platform.copy(listed = null, other = true), error = null) }
+
+    internal fun onAddOtherPlatformName(text: String) =
+        editAdding { it.copy(platform = it.platform.copy(otherName = text.take(MAX_PLATFORM_NAME_LENGTH)), error = null) }
+
+    private inline fun editAdding(change: (AddPersonForm) -> AddPersonForm) {
+        val form = adding ?: return
+        if (!busy) adding = change(form)
+    }
+
+    /**
+     * Adds the person: with a real name, a username in an app, or both. A username isn't linked
+     * yet: the new person's page opens on the confirm screen for it, as for any other link. A
+     * username that's already someone's in X Vault is refused before anyone is added.
+     */
+    internal fun onConfirmAddPerson() {
+        val form = adding ?: return
+        if (busy) return
+        val name = form.name.trim()
+        val handle = form.handle.trim()
+        val channel = form.platform.channel
+        if (handle.isNotEmpty() && channel == null) {
+            adding = form.copy(error = LinkError.NO_PLATFORM)
+            return
+        }
+        val withHandle = channel != null && handle.isNotEmpty()
+        if (!withHandle && name.isEmpty()) return
+        if (withHandle && runCatching { ChannelLink.keyOf(handle) }.isFailure) {
+            adding = form.copy(error = LinkError.INVALID)
+            return
+        }
+        busy = true
+        viewModelScope.launch {
+            val result = attempt {
+                if (withHandle && vault.findByChannel(channel!!, handle) != null) {
+                    null // Already someone's: nobody is added.
+                } else {
+                    val person = vault.createConnection(name.ifEmpty { handle })
+                    val proposal = if (withHandle) vault.proposeLink(person.id, channel!!, handle) else null
+                    Triple(person, proposal, if (proposal != null) summaryOf(person.id) else null)
+                }
+            }
+            busy = false
+            val error = result.exceptionOrNull()
+            val added = result.getOrNull()
+            when {
+                error != null -> {
+                    adding = null
+                    showFailure(error)
+                    refreshList()
+                }
+                added == null -> {
+                    adding = form.copy(error = LinkError.TAKEN)
+                }
+                else -> {
+                    val (person, proposal, summary) = added
+                    adding = null
+                    query = ""
+                    select(person.id)
+                    if (proposal != null && summary != null) {
+                        val linkForm = PeopleFlow.LinkHandle(person.id, form.platform, handle)
+                        flow = PeopleFlow.ConfirmLink(person.id, proposal, summary, linkForm)
+                    }
+                    refreshList()
+                }
+            }
+        }
     }
 
     // A person's page
@@ -189,7 +276,6 @@ class PeopleViewModel @Inject constructor(
 
     internal fun onDialogTextChange(text: String) {
         dialog = when (val current = dialog) {
-            is PeopleDialog.AddPerson -> current.copy(name = text.take(Connection.MAX_NAME_LENGTH))
             is PeopleDialog.Rename -> current.copy(name = text.take(Connection.MAX_NAME_LENGTH))
             is PeopleDialog.AddDetail -> current.copy(text = text.take(Fact.MAX_TEXT_LENGTH))
             is PeopleDialog.EditDetail -> current.copy(text = text.take(Fact.MAX_TEXT_LENGTH))
@@ -210,12 +296,6 @@ class PeopleViewModel @Inject constructor(
             return
         }
         when (current) {
-            is PeopleDialog.AddPerson -> if (current.name.isNotBlank()) {
-                change(block = { vault.createConnection(current.name) }) { person ->
-                    query = ""
-                    select(person.id)
-                }
-            }
             is PeopleDialog.Rename -> if (current.name.isNotBlank()) {
                 change(block = { vault.withConnection(current.person) { it.rename(current.name) } }) { dialog = null }
             }
@@ -248,20 +328,28 @@ class PeopleViewModel @Inject constructor(
 
     internal fun onStartLink() = withPage { page -> flow = PeopleFlow.LinkHandle(page.id) }
 
-    internal fun onLinkChannel(channel: Channel) {
+    internal fun onLinkChannel(channel: Channel) = editLink { it.copy(platform = PlatformChoice(listed = channel), error = null) }
+
+    internal fun onLinkOtherPlatform() = editLink { it.copy(platform = it.platform.copy(listed = null, other = true), error = null) }
+
+    internal fun onLinkOtherPlatformName(text: String) =
+        editLink { it.copy(platform = it.platform.copy(otherName = text.take(MAX_PLATFORM_NAME_LENGTH)), error = null) }
+
+    private inline fun editLink(change: (PeopleFlow.LinkHandle) -> PeopleFlow.LinkHandle) {
         val form = flow as? PeopleFlow.LinkHandle ?: return
-        if (!busy) flow = form.copy(channel = channel, error = null)
+        if (!busy) flow = change(form)
     }
 
-    internal fun onLinkHandleChange(text: String) {
-        val form = flow as? PeopleFlow.LinkHandle ?: return
-        if (!busy) flow = form.copy(handle = text.take(ChannelLink.MAX_HANDLE_LENGTH), error = null)
-    }
+    internal fun onLinkHandleChange(text: String) = editLink { it.copy(handle = text.take(ChannelLink.MAX_HANDLE_LENGTH), error = null) }
 
     internal fun onProposeLink() {
         val form = flow as? PeopleFlow.LinkHandle ?: return
-        val channel = form.channel ?: return
         if (busy || form.personId != selectedId) return
+        val channel = form.platform.channel
+        if (channel == null) {
+            flow = form.copy(error = LinkError.NO_PLATFORM)
+            return
+        }
         if (runCatching { ChannelLink.keyOf(form.handle) }.isFailure) {
             flow = form.copy(error = LinkError.INVALID)
             return
@@ -427,12 +515,14 @@ class PeopleViewModel @Inject constructor(
                 vault.withConnection(person.id) { scope ->
                     val facts = scope.facts.all()
                     val links = scope.links.all()
+                    check(facts.all { it.connectionId == person.id } && links.all { it.connectionId == person.id }) {
+                        "A vault request returned another Connection's data."
+                    }
                     PersonRow(
                         id = person.id,
                         name = person.displayName,
                         nicknames = confirmedNicknames(facts),
-                        channels = links.map { it.channel }.distinct(),
-                        handles = links.map { it.handle },
+                        links = links,
                         updatedAt = person.updatedAt,
                     )
                 }
@@ -542,6 +632,7 @@ class PeopleViewModel @Inject constructor(
         /** The saved-state key for the open person's ID: the only thing these screens save. */
         const val KEY_SELECTED = "people_open_person_id"
         const val MAX_QUERY_LENGTH = 100
+        const val MAX_PLATFORM_NAME_LENGTH = 60
     }
 }
 

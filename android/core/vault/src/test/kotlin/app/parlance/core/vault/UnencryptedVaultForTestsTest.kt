@@ -28,8 +28,10 @@ class UnencryptedVaultForTestsTest {
     fun itRunsTheRealVaultLogic() = runTest {
         val context = RuntimeEnvironment.getApplication()
         val file = context.getDatabasePath("vault-for-tests-${UUID.randomUUID()}.db")
-        val vault = unencryptedVaultForTests(context, file, AndroidSQLiteDriver(), MutableClock())
+        unencryptedVaultForTests(context, file, AndroidSQLiteDriver(), MutableClock()).use { vault -> checkTheRealLogic(vault) }
+    }
 
+    private suspend fun checkTheRealLogic(vault: ConnectionVault) {
         val person = vault.createConnection(TestPeople.QUILLARA)
         vault.withConnection(person.id) { it.facts.add(FactCategory.HOBBY, "Invented hobby", Provenance.INFERRED) }
         val proposal = vault.proposeLink(person.id, TestPeople.CHAT_APP, TestPeople.QUILLARA_HANDLE)

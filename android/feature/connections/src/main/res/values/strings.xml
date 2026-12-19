@@ -4,10 +4,10 @@
     <string name="people_title">People</string>
     <string name="people_back">Back</string>
     <string name="people_add_person">Add person</string>
-    <string name="people_search_label">Search by name or handle</string>
+    <string name="people_search_label">Search by name or username</string>
     <string name="people_no_match">No one matches that search.</string>
     <string name="people_empty_title">No one here yet</string>
-    <string name="people_empty_text">X Vault keeps what you know about each person you talk to: their name and nickname, the apps you talk on, their birthday, favorite things, interests, date ideas, events and your own notes.\n\nIt stays on this phone, encrypted. Each person has their own page, and Parlance never mixes two people up, even when their names are alike: an app handle belongs to someone only after you confirm it.</string>
+    <string name="people_empty_text">X Vault keeps what you know about each person you talk to: their name and nickname, the apps you talk on, their birthday, favorite things, interests, date ideas, events and your own notes.\n\nIt stays on this phone, encrypted. Each person has their own page, and Parlance never mixes two people up, even when their names are alike: a username belongs to someone only after you confirm it.</string>
     <string name="people_loading">Opening X Vault</string>
     <string name="people_problem_locked">X Vault is locked: its key can\'t be read on this phone, so nothing can be shown or saved. Nothing was replaced or deleted.</string>
     <string name="people_problem_unavailable">X Vault couldn\'t open. Try again in a moment.</string>
@@ -15,15 +15,18 @@
     <string name="people_choose_someone">Choose someone in the list to see their page, or add a person.</string>
     <string name="people_updated">Updated %1$s</string>
     <string name="people_quoted">“%1$s”</string>
+    <!-- A name with each username and its app, such as "Ysolde (starlit.quokka · Lanternly)". -->
+    <string name="people_name_with_links">%1$s (%2$s)</string>
     <string name="people_platform_sms">Text messages</string>
 
     <!-- A person's page. -->
     <string name="people_edit_name">Edit name</string>
-    <string name="people_links_title">Apps and handles</string>
-    <string name="people_links_empty">No app handle linked yet. Linking one lets Parlance recognize this person in that app.</string>
-    <string name="people_link_handle">Link a handle</string>
+    <string name="people_links_title">Usernames</string>
+    <string name="people_links_empty">No username linked yet. Linking one lets Parlance recognize this person in that app or site.</string>
+    <string name="people_link_handle">Add a username</string>
     <string name="people_unlink">Unlink</string>
-    <string name="people_link_line">%1$s · %2$s</string>
+    <!-- A username and where it is, such as "starlit.quokka · Lanternly". -->
+    <string name="people_link_line">%2$s · %1$s</string>
     <string name="people_add_detail_title">Add a detail</string>
     <string name="people_source_user">Entered by you</string>
     <string name="people_source_imported">Imported</string>
@@ -73,16 +76,21 @@
     <string name="people_hint_other">Anything else</string>
 
     <!-- Dialogs. -->
-    <string name="people_name_label">Name</string>
-    <string name="people_add_person_hint">The name you know them by. You can add a nickname, apps and other details next.</string>
-    <string name="people_same_name_warning">You already have someone with this name. That\'s fine: Parlance keeps them apart. Add a nickname or a handle so you can tell them apart too.</string>
+    <string name="people_real_name_label">Real name</string>
+    <string name="people_add_person_intro">Add their real name, a username and where it is, or both. The rest can come later.</string>
+    <string name="people_add_where">Where do you talk?</string>
+    <string name="people_add_username_hint">Optional if you added a name. Type it exactly as the app or site shows it. You\'ll check it before it\'s linked.</string>
+    <string name="people_platform_other">Other</string>
+    <string name="people_platform_other_label">App or site name</string>
+    <string name="people_platform_other_hint">For an app or a website that isn\'t listed.</string>
+    <string name="people_same_name_warning">You already have someone with this name. That\'s fine: Parlance keeps them apart. Add a nickname or a username so you can tell them apart too.</string>
     <string name="people_add">Add</string>
     <string name="people_save">Save</string>
     <string name="people_cancel">Cancel</string>
     <string name="people_edit_detail_note">Saving your change marks it as entered by you.</string>
     <string name="people_delete_detail_title">Delete this detail?</string>
     <string name="people_delete_detail_text">“%1$s” will be deleted from this page. This can\'t be undone.</string>
-    <string name="people_unlink_title">Unlink this handle?</string>
+    <string name="people_unlink_title">Unlink this username?</string>
     <string name="people_unlink_text">Parlance will stop treating %2$s on %1$s as this person. You can link it again later.</string>
     <string name="people_delete_person_title">Delete %1$s?</string>
     <string name="people_delete_person_text">This permanently deletes %1$s from X Vault on this phone: the name, %2$s, %3$s and %4$s. It can\'t be undone.</string>
@@ -91,8 +99,8 @@
         <item quantity="other">%d details</item>
     </plurals>
     <plurals name="people_handles_count">
-        <item quantity="one">%d linked handle</item>
-        <item quantity="other">%d linked handles</item>
+        <item quantity="one">%d linked username</item>
+        <item quantity="other">%d linked usernames</item>
     </plurals>
     <plurals name="people_conversations_count">
         <item quantity="one">%d conversation record</item>
@@ -100,13 +108,15 @@
     </plurals>
 
     <!-- Linking a handle. -->
-    <string name="people_link_title">Link a handle</string>
-    <string name="people_link_which_app">Which app?</string>
+    <string name="people_link_title">Add a username</string>
+    <string name="people_link_which_app">Where is it?</string>
     <string name="people_link_handle_label">Their username or phone number</string>
-    <string name="people_link_handle_hint">Type it exactly as that app shows it. You\'ll check it before anything is linked.</string>
+    <string name="people_link_handle_hint">Type it exactly as the app or site shows it. You\'ll check it before anything is linked.</string>
     <string name="people_next">Next</string>
-    <string name="people_link_error_here">That handle is already linked to this person.</string>
-    <string name="people_link_error_elsewhere">That handle is already linked to someone else in X Vault. If they\'re the same person, merge them first.</string>
+    <string name="people_link_error_here">That username is already linked to this person.</string>
+    <string name="people_link_error_elsewhere">That username is already linked to someone else in X Vault. If they\'re the same person, merge them first.</string>
+    <string name="people_link_error_taken">That username is already linked to someone in X Vault, so no one was added. Search the list for it to find them.</string>
+    <string name="people_link_error_no_platform">Choose where that username is, or Other for an app or a site that isn\'t listed.</string>
     <string name="people_link_error_invalid">Type a username or phone number with at least one letter or digit.</string>
 
     <!-- Merging and splitting. -->
@@ -116,14 +126,14 @@
     <string name="people_split_title">Split into two</string>
     <string name="people_split_text">Choose what belongs to the other person. Everything you don\'t choose stays with %1$s.</string>
     <string name="people_split_name_label">The other person\'s name</string>
-    <string name="people_split_nothing">There\'s nothing to move yet: add a detail or link a handle first.</string>
+    <string name="people_split_nothing">There\'s nothing to move yet: add a detail or a username first.</string>
 
     <!-- Confirming a link, a merge or a split. -->
-    <string name="people_confirm_link_title">Link this handle?</string>
+    <string name="people_confirm_link_title">Link this username?</string>
     <string name="people_confirm_link_text">From now on, Parlance will treat %2$s on %1$s as %3$s. Only link it if you\'re sure it\'s them.</string>
-    <string name="people_confirm_link">Link handle</string>
+    <string name="people_confirm_link">Link username</string>
     <string name="people_card_person">Person</string>
-    <string name="people_card_handle">Handle</string>
+    <string name="people_card_handle">Username</string>
     <string name="people_confirm_merge_title">Merge these two?</string>
     <string name="people_confirm_merge_text">Everything about %1$s moves to %2$s, and %1$s is removed. Only merge if they\'re the same person.</string>
     <string name="people_card_keep">Stays</string>
@@ -136,15 +146,15 @@
     <string name="people_card_moves">Moves to %1$s</string>
     <string name="people_confirm_split">Split</string>
     <string name="people_card_nothing">Nothing</string>
-    <string name="people_no_handles">No linked handles</string>
+    <string name="people_no_handles">No linked usernames</string>
     <string name="people_detail_line">%1$s: %2$s</string>
 
     <!-- Short messages after a change. They never name anyone. -->
     <string name="people_notice_deleted">Deleted. Nothing about them is left in X Vault.</string>
     <string name="people_notice_merged">Merged into one person.</string>
     <string name="people_notice_split">Split. The other person is now in your list.</string>
-    <string name="people_notice_linked">Handle linked.</string>
-    <string name="people_notice_linked_elsewhere">That handle is already linked to someone else, so nothing changed.</string>
+    <string name="people_notice_linked">Username linked.</string>
+    <string name="people_notice_linked_elsewhere">That username is already linked to someone else, so nothing changed.</string>
     <string name="people_notice_person_gone">That person is no longer in X Vault.</string>
     <string name="people_notice_detail_gone">That detail is no longer on this page.</string>
     <string name="people_notice_expired">That waited more than 10 minutes, so nothing changed. Please start again.</string>
