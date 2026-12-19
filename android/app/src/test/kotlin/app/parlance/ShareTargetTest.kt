@@ -10,8 +10,10 @@ import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.test.core.app.ActivityScenario
+import androidx.test.platform.app.InstrumentationRegistry
 import app.parlance.feature.reply.ReplyScreenTags
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -62,6 +64,23 @@ class ShareTargetTest {
         assertNull(
             ShareIntents.sharedText(Intent(Intent.ACTION_SEND).setType("image/png").putExtra(Intent.EXTRA_TEXT, "hi")),
         )
+    }
+
+    @Test
+    fun sharedTextNeverReachesSavedState() {
+        val share = textShare("Them: Pier tacos at noon?").setClass(context, MainActivity::class.java)
+
+        ActivityScenario.launch<MainActivity>(share).use { scenario ->
+            composeRule.onNodeWithTag(ReplyScreenTags.message(0)).assertTextContains("Pier tacos at noon?")
+
+            val saved = Bundle()
+            scenario.onActivity { InstrumentationRegistry.getInstrumentation().callActivityOnSaveInstanceState(it, saved) }
+
+            // Android copies the opening Intent's extras into saved state unless Parlance drops them.
+            assertFalse("Nothing was saved, so this test checked nothing", saved.isEmpty)
+            assertFalse("Saved state holds the shared chat", saved.mentions("Pier tacos"))
+            scenario.onActivity { assertNull("The activity keeps no copy of the share", it.intent.extras) }
+        }
     }
 
     @Test
@@ -168,6 +187,21 @@ class ShareTargetTest {
             none,
             ShareIntents.sharedPictures(pictureShare(Uri.parse("file:///data/data/app.parlance/files/secret.png"))),
         )
+    }
+
+    @Test
+    fun theActivitysCopyOfAShareHoldsNothingShared() {
+        val share = pictureShare(picture("1")).setDataAndType(picture("1"), "image/png")
+            .putExtra(Intent.EXTRA_TEXT, "Them: Free on Friday?")
+            .apply { clipData = ClipData.newRawUri(null, picture("1")) }
+
+        val kept = ShareIntents.withoutSharedContent(share)
+
+        assertNull(kept.extras)
+        assertNull(kept.clipData)
+        assertNull(kept.data)
+        assertEquals(Intent.ACTION_SEND, kept.action)
+        assertEquals("The share itself is left as it was", listOf(picture("1")), ShareIntents.sharedPictures(share))
     }
 
     @Test

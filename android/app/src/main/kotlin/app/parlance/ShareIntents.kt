@@ -3,6 +3,7 @@ package app.parlance
 import android.content.ContentResolver
 import android.content.Intent
 import android.net.Uri
+import android.os.Bundle
 import androidx.core.content.IntentCompat
 
 /** Reads what another app shared into Parlance through Android's share sheet: text, or pictures. */
@@ -44,6 +45,19 @@ internal object ShareIntents {
             emptyList()
         }
         return shared.filter { it.scheme == ContentResolver.SCHEME_CONTENT }.distinct()
+    }
+
+    /**
+     * A copy of [intent] without anything another app put in it: no extras, ClipData or data. The
+     * activity keeps this copy once the share has been read, because Android copies the activity's
+     * Intent extras into every ViewModel's SavedStateHandle as default arguments, and Android saves
+     * those with the screen's state, which must never hold shared text or pictures' addresses.
+     * Android's permission to read the shared pictures belongs to the activity, so it stays.
+     */
+    fun withoutSharedContent(intent: Intent): Intent = Intent(intent).apply {
+        replaceExtras(null as Bundle?)
+        clipData = null
+        setDataAndType(null, type)
     }
 
     /** EXTRA_STREAM, as one address or a list; some apps send the other form than their action calls for. */

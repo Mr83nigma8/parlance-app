@@ -50,6 +50,11 @@ class MainActivity : ComponentActivity() {
             ShareIntents.sharedText(intent)?.let(sharedConversations::deliver)
             if (sharedPictures.isNotEmpty()) sharedConversations.deliverScreenshots(sharedPictures)
         }
+        // Before any screen's ViewModel exists, which would copy the share into saved state. Every
+        // onCreate, because a recreated activity gets the original Intent back from Android.
+        if (intent?.action == Intent.ACTION_SEND || intent?.action == Intent.ACTION_SEND_MULTIPLE) {
+            setIntent(ShareIntents.withoutSharedContent(intent))
+        }
         // The bubble's chat waits in memory for the reply screen, which takes it when it opens.
         val openedByBubble = intent?.action == ACTION_REPLY_TO_CAPTURE
         val startRoute: NavKey = if (openedByShare || openedByBubble) ReplyRoute else WelcomeRoute
