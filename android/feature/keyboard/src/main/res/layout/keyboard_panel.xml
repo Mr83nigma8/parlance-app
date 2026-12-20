@@ -69,7 +69,16 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
+                android:backgroundTint="@color/keyboard_reply_background"
+                android:textColor="@color/keyboard_text"
                 android:text="@string/keyboard_back" />
         </LinearLayout>
     </app.parlance.feature.keyboard.PanelColumn>
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="2dp"
+        android:layout_gravity="top"
+        android:background="@color/keyboard_outline"
+        android:importantForAccessibility="no" />
 </FrameLayout>

@@ -11,6 +11,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.DpRect
+import androidx.compose.ui.unit.dp
 import app.parlance.core.designsystem.adaptive.MaxContentWidth
 import app.parlance.core.designsystem.theme.ParlanceTheme
 import kotlin.math.abs
@@ -34,8 +35,7 @@ class WelcomeScreenLayoutTest {
     @get:Rule
     val composeRule = createComposeRule()
 
-    /** Shows the screen and checks what every size has in common. Returns the window and the column. */
-    private fun showScreen(): Pair<DpRect, DpRect> {
+    private fun renderScreen() {
         composeRule.setContent {
             ParlanceTheme {
                 WelcomeScreen(
@@ -46,6 +46,22 @@ class WelcomeScreenLayoutTest {
                 )
             }
         }
+    }
+
+    @Test
+    @Config(qualifiers = "w751dp-h475dp")
+    fun bothButtonsFitOnTheSidewaysCoverBeforeScrolling() {
+        renderScreen()
+        val window = composeRule.onRoot().getBoundsInRoot()
+        for (label in listOf("Get reply ideas", "People")) {
+            val button = composeRule.onNodeWithText(label).assertIsDisplayed().getBoundsInRoot()
+            assertTrue(button.top >= window.top && button.bottom <= window.bottom)
+            assertTrue(button.bottom - button.top >= 48.dp)
+        }
+    }
+
+    private fun showScreen(): Pair<DpRect, DpRect> {
+        renderScreen()
         // The screen scrolls, so nothing is cut off on short windows.
         composeRule.onNodeWithTag(WelcomeScreenTags.SCREEN)
             .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange))
