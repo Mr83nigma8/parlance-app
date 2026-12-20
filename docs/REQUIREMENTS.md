@@ -22,7 +22,7 @@ One row per section of the master specification. Status values: **Not started**,
 | 15 | X Discover | A first pass on the phone (blur, lighting, duplicates) over the whole phone library; the owner approves a shortlist before Gemini rates it (X Lab); ratings judge the photo, not looks | In progress: photo-quality engine built and tested in CI; picker, Gemini and screens come later | 2 |
 | 16 | X Studio | Non-destructive on-device edits; AI cleanup on background areas only | In progress: edit engine and reference renderer (#85) built and tested in CI; the fast preview and screens come later | 2 |
 | 17 | X Pose | CameraX with on-device landmarks; consented auto-capture; nothing retained | In progress: pose guidance engine (#83) built and tested in CI; camera, landmarks and overlays come later | 2 |
-| 18 | X Lab | AI photo ratings: Gemini rates the owner's own photos and suggests the best lineup (owner decision, 2026-12-17) | Not started | 2 |
+| 18 | X Lab | AI photo ratings: Gemini rates the owner's own photos and suggests the best lineup (owner decision, 2026-12-17) | In progress: ratings engine built and tested in CI; Gemini prompts and screens come later | 2 |
 | 19 | X Makeover | Combined report and lineup; standalone purchase | In progress: photo lineup planner (#84) and bio and prompt checker (#79) built and tested in CI; Gemini suggestions, the combined report and screens come later | 2 |
 | 20 | X Insights | Versions and results labelled actual, user-reported or estimated | In progress: results engine (#78) built and tested in CI; storage and screens come later | 1 (message results; photo results in 2) |
 | 21 | Monetization | Not needed: personal app, no subscriptions or purchases | Not needed (personal app) | — |
