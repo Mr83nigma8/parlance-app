@@ -420,12 +420,13 @@ class TopicBankTest {
             seed = 44L,
         )
         assertEquals(6, result.size)
-        assertEquals("food", result[0].primaryTag)
+        assertTrue("Expected first prompt to carry 'food', got ${result[0].tags}", "food" in result[0].tags)
         for (i in 1 until result.size) {
-            assertNotEquals(
-                "Consecutive prompts should not share primaryTag",
-                result[i - 1].primaryTag,
-                result[i].primaryTag,
+            val prevTags = result[i - 1].tags.toSet()
+            val currTags = result[i].tags.toSet()
+            assertTrue(
+                "Consecutive prompts should not share any tag: ${prevTags intersect currTags}",
+                (prevTags intersect currTags).isEmpty(),
             )
         }
     }
