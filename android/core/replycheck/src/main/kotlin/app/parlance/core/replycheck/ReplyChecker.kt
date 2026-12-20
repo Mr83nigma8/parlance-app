@@ -21,7 +21,7 @@ object ReplyChecker {
     private val EXCESSIVE_PUNCT_REGEX = Regex("!{3,}|(?=[!?]*!)[!?]{3,}")
 
     private val PRESSURE_PHRASE_REGEX = Regex(
-        "\\b(?:why\\s+(?:aren't|arent|are\\s+not|won't|wont|will\\s+not|didn't|didnt|haven't|havent)\\s+(?:you|u)\\s+(?:answering|replying|responding|texting\\s+back|answered|replied)|why\\s+(?:are|r)\\s+(?:you|u)\\s+ignoring|are\\s+(?:you|u)\\s+(?:ignoring\\s+me|going\\s+to\\s+answer|gonna\\s+answer)|answer\\s+me|reply\\s+to\\s+me|respond\\s+to\\s+me|text\\s+me\\s+back\\s+now|don't\\s+ignore\\s+me|dont\\s+ignore\\s+me|stop\\s+ignoring\\s+me|you\\s+owe\\s+me|u\\s+owe\\s+me|the\\s+least\\s+(?:you|u)\\s+could\\s+do|after\\s+everything\\s+i\\s+did)\\b|\\bhello\\s*[?!]{2,}",
+        "\\b(?:why\\s+(?:aren't|arent|are\\s+not|won't|wont|will\\s+not|didn't|didnt|did\\s+not|haven't|havent|have\\s+not)\\s+(?:you|u)\\s+(?:answering|replying|responding|texting\\s+back|answered|replied|responded|answer|reply|respond|text\\s+back)|why\\s+(?:are|r)\\s+(?:you|u)\\s+ignoring|are\\s+(?:you|u)\\s+(?:ignoring\\s+me|going\\s+to\\s+answer|gonna\\s+answer)|answer\\s+me|reply\\s+to\\s+me|respond\\s+to\\s+me|text\\s+me\\s+back\\s+now|don't\\s+ignore\\s+me|dont\\s+ignore\\s+me|stop\\s+ignoring\\s+me|you\\s+owe\\s+me|u\\s+owe\\s+me|the\\s+least\\s+(?:you|u)\\s+could\\s+do|after\\s+everything\\s+i\\s+did)\\b|\\bhello\\s*[?!]{2,}",
         RegexOption.IGNORE_CASE,
     )
 
