@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- The app's placeholder palette (Parlance Keyboard's accent), until branding (§4). -->
-    <color name="assist_bubble">#FFB9452F</color>
-    <color name="assist_dismiss_target">#FF1B1F3B</color>
+    <!-- Deep bronze keeps the white P legible even at the busy state's 50% opacity. -->
+    <color name="assist_bubble">#FF322200</color>
+    <color name="assist_dismiss_target">#FF242424</color>
     <!-- The chat-area frame (issue #61): the accent for its border, handles and Done; the dimmed
          screen around it; the button bar and its text. -->
     <color name="assist_frame_accent">#FFB9452F</color>

@@ -1,12 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Parlance Keyboard in light mode: the app's placeholder palette (Mist, Ink, Coral), with a
-     darker coral so white button text stays readable. Dark mode is in values-night. -->
 <resources>
-    <color name="keyboard_background">#FFF6F4F1</color>
-    <color name="keyboard_text">#FF1B1F3B</color>
-    <color name="keyboard_secondary_text">#FF575B73</color>
-    <color name="keyboard_warning">#FFA4281B</color>
-    <color name="keyboard_reply_background">#FFFFFFFF</color>
-    <color name="keyboard_accent">#FFB9452F</color>
-    <color name="keyboard_on_accent">#FFFFFFFF</color>
+    <color name="keyboard_background">#FBF7EF</color>
+    <color name="keyboard_text">#191711</color>
+    <color name="keyboard_secondary_text">#5D574D</color>
+    <color name="keyboard_warning">#A52A20</color>
+    <color name="keyboard_reply_background">#EEE7DA</color>
+    <color name="keyboard_accent">#705207</color>
+    <color name="keyboard_on_accent">#FFFFFF</color>
+    <color name="keyboard_outline">#927848</color>
 </resources>
