@@ -42,7 +42,7 @@ object MomentumAnalyzer {
     )
 
     private val PLAN_ACTIVITY_REGEX = Regex(
-        "\\b(?:coffee|drinks?|dinner|lunch|movie|walk|hike|meet(?:\\s+up)?|grab\\s+(?:a\\s+bite|food|coffee|drinks?|dinner|lunch)|see\\s+(?:you|u)\\s+(?:at|on|then|there|tonight|tomorrow)|sounds\\s+like\\s+a\\s+plan|reservation|table\\s+for)\\b",
+        "\\b(?:coffee|drinks?|dinner|lunch|tacos?|sushi|pizza|restaurant|movie|walk|hike|meet(?:\\s+up)?|grab\\s+(?:a\\s+bite|food|coffee|drinks?|dinner|lunch)|see\\s+(?:you|u)\\s+(?:at|on|then|there|tonight|tomorrow)|sounds\\s+like\\s+a\\s+plan|work\\s+for\\s+(?:you|u)|reservation|table\\s+for)\\b",
         RegexOption.IGNORE_CASE,
     )
     private val PLAN_TIME_REGEX = Regex(
@@ -373,7 +373,10 @@ object MomentumAnalyzer {
         val trimmed = text.trim()
         if (trimmed.isEmpty()) return false
         if ('?' in trimmed) return true
-        return QUESTION_SHORTHAND_REGEX.containsMatchIn(trimmed) || IMPLICIT_QUESTION_REGEX.containsMatchIn(trimmed)
+        if (QUESTION_SHORTHAND_REGEX.containsMatchIn(trimmed)) return true
+        return trimmed.split(',', '.', '!', ';', '\n')
+            .map { it.trim() }
+            .any { clause -> clause.isNotEmpty() && IMPLICIT_QUESTION_REGEX.containsMatchIn(clause) }
     }
 
     private fun share(part: Int, total: Int): Double = if (total > 0) part.toDouble() / total else 0.0
