@@ -19,7 +19,7 @@ One row per section of the master specification. Status values: **Not started**,
 | 12 | X Dates | Venues from Google Maps grounding with attribution; no automatic bookings | Not started | 1 |
 | 13 | X Shield | Scam and pressure checks; server-side check-in timers; time-limited location sharing; essentials free | In progress: on-phone checker built and tested in CI; screens and Gemini second opinion come later | 1 |
 | 14 | Photo library | Every photo stored on the phone (full photo access), plus Google Photos albums picked in Google's picker; categories; original and enhanced versions | Not started | 2 |
-| 15 | X Discover | A first pass on the phone (blur, lighting, duplicates) over the whole phone library; the owner approves a shortlist before Gemini rates it (X Lab); ratings judge the photo, not looks | Not started | 2 |
+| 15 | X Discover | A first pass on the phone (blur, lighting, duplicates) over the whole phone library; the owner approves a shortlist before Gemini rates it (X Lab); ratings judge the photo, not looks | In progress: photo-quality engine built and tested in CI; picker, Gemini and screens come later | 2 |
 | 16 | X Studio | Non-destructive on-device edits; AI cleanup on background areas only | Not started | 2 |
 | 17 | X Pose | CameraX with on-device landmarks; consented auto-capture; nothing retained | Not started | 2 |
 | 18 | X Lab | AI photo ratings: Gemini rates the owner's own photos and suggests the best lineup (owner decision, 2026-12-17) | Not started | 2 |
