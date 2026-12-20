@@ -25,6 +25,7 @@ dependencyResolutionManagement {
 rootProject.name = "Parlance"
 include(":app")
 include(":core:common")
+include(":core:dates")
 include(":core:designsystem")
 include(":core:gateway")
 include(":core:model")
