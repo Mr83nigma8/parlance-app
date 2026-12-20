@@ -1,0 +1,8 @@
+<smses>
+  <sms address="TEST DATA A" date="1780000000123" type="1" body="A &amp; B"/>
+  <sms address="TEST DATA A" date="1780000000124" type="2" body="TEST DATA response"/>
+  <mms address="TEST DATA group" date="1780000000125" msg_box="1">
+    <parts><part ct="application/smil"/><part ct="text/plain" text="One"/><part ct="text/plain" text="Two"/></parts>
+    <addrs><addr address="TEST DATA A" type="137"/></addrs>
+  </mms>
+</smses>

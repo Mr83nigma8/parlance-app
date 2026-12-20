@@ -1,0 +1,6 @@
+{"messages":[
+ {"id":1,"type":"message","date_unixtime":"1780000000","from":"TEST DATA Ada","from_id":"u1","text":"One"},
+ {"id":2,"type":"message","date_unixtime":1780000001,"from":"TEST DATA Ada","from_id":"u2","text":["Two ",{"type":"bold","text":"parts"}],"edited":"yes","reply_to_message_id":1,"forwarded_from":"TEST DATA"},
+ {"id":3,"type":"service","date_unixtime":1780000002,"actor":"TEST DATA","action":"join_group"},
+ {"id":4,"type":"message","date_unixtime":"1780000003","from":"TEST DATA Ada","from_id":"u2","photo":"unused","text":""}
+]}
