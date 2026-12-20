@@ -1,0 +1,4 @@
+{"participants":[{"name":"TEST DATA Ada"},{"name":"TEST DATA Pat"}],"messages":[
+ {"sender_name":"TEST DATA Ada","timestamp_ms":1780000000123,"content":"Hi \u00f0\u009f\u0098\u0080"},
+ {"sender_name":"TEST DATA Ada","timestamp_ms":1780000000000,"photos":[{}]}
+]}
