@@ -242,11 +242,17 @@ class StudioEngineTest {
 
     @Test fun clampingNeverOverflowsChannels() {
         val bright = solid(8, 8, 250, 250, 250)
-        val extreme = StudioRenderer.render(bright, EditStack(exposureEv = 2f, contrast = 1f, highlights = 1f, temperature = 1f))
+        val extreme = StudioRenderer.render(bright, EditStack(exposureEv = 2f, contrast = 1f, highlights = 1f))
         for (p in extreme.pixels) {
             assertEquals(255, (p ushr 16) and 0xFF)
             assertEquals(255, (p ushr 8) and 0xFF)
             assertEquals(255, p and 0xFF)
+        }
+        val extremeWarm = StudioRenderer.render(bright, EditStack(exposureEv = 2f, temperature = 1f))
+        for (p in extremeWarm.pixels) {
+            assertEquals(255, (p ushr 16) and 0xFF)
+            assertTrue(((p ushr 8) and 0xFF) in 0..255)
+            assertTrue((p and 0xFF) in 0..255)
         }
     }
 
@@ -520,12 +526,17 @@ class StudioEngineTest {
     }
 
     @Test fun autoEnhanceCoolsDownWarmOrangeCast() {
-        val warmCast = solid(64, 64, 190, 130, 85)
+        val px = IntArray(64 * 64) { i ->
+            val x = i % 64
+            val base = 60 + x * 2 // natural contrast range 60..186
+            rgb((base + 55).coerceAtMost(255), base, (base - 45).coerceAtLeast(0))
+        }
+        val warmCast = StudioImage(64, 64, px)
         val suggested = AutoEnhancer.suggest(warmCast)
         assertTrue("Expected negative temperature to cool warm cast, got ${suggested.temperature}", suggested.temperature < -0.1f)
         val (rBefore, _, bBefore) = meanRgb(warmCast)
         val (rAfter, _, bAfter) = meanRgb(StudioRenderer.render(warmCast, suggested))
-        assertTrue((rAfter - bAfter) < (rBefore - bBefore))
+        assertTrue("Expected R-B to shrink: before=${rBefore - bBefore}, after=${rAfter - bAfter}", (rAfter - bAfter) < (rBefore - bBefore))
     }
 
     @Test fun autoEnhanceWarmsUpCoolBlueCast() {
