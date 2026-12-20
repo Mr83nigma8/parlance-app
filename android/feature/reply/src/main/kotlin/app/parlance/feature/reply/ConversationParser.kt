@@ -7,10 +7,13 @@ import app.parlance.core.gateway.Speaker
 
 /**
  * One message of the conversation, shown as a chat bubble. [speaker] is null while nobody knows
- * who sent it: Gemini works it out, or the owner taps it. [toString] leaves the text out.
+ * who sent it: Gemini works it out, or the owner taps it. [author] is the username shown above it on
+ * the screen it was read from (issue #61), if any, and [nameRun] which of those username lines it
+ * was under, counted from 1 (0 when none), so a username found later names only its own messages.
+ * [toString] leaves the text and the author out.
  */
-data class ChatBubble(val speaker: Speaker?, val text: String) {
-    override fun toString(): String = "ChatBubble(speaker=$speaker, ${text.length} characters)"
+data class ChatBubble(val speaker: Speaker?, val text: String, val author: String? = null, val nameRun: Int = 0) {
+    override fun toString(): String = "ChatBubble(speaker=$speaker, ${text.length} characters, author=${author != null})"
 }
 
 /** Where the bubbles' senders came from. All of them are guesses that a tap fixes. */
@@ -101,19 +104,22 @@ object ConversationParser {
 
     /**
      * A conversation read from the screen when the bubble was tapped, as bubbles. A message whose
-     * sender Parlance couldn't guess goes with the message before it (the other person's at the
-     * start), as unlabelled pasted lines do. Each message stays on one line.
+     * sender Parlance couldn't guess from its place goes with the message before it (the other
+     * person's at the start), as unlabelled pasted lines do; one Parlance can't tell at all (a website
+     * that shows everyone on the same side, issue #61) has no sender yet. Each message stays on one line.
      */
     fun fromCapture(messages: List<CapturedMessage>): List<ChatBubble> {
-        var speaker = Speaker.THEM
+        var previous = Speaker.THEM
         return messages.mapNotNull { message ->
             val text = message.text.lines().map { it.trim() }.filter { it.isNotEmpty() }.joinToString(" ")
             if (text.isEmpty()) return@mapNotNull null
-            speaker = when (message.sender) {
+            val speaker = when (message.sender) {
                 CapturedSender.ME -> Speaker.ME
                 CapturedSender.THEM -> Speaker.THEM
-                CapturedSender.NOT_SURE -> speaker
+                CapturedSender.NOT_SURE -> previous
+                CapturedSender.UNKNOWN -> null
             }
+            if (speaker != null) previous = speaker
             ChatBubble(speaker, text)
         }
     }

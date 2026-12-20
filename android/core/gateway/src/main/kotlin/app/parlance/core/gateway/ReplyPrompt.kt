@@ -8,8 +8,16 @@ import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
 
-/** What goes to Gemini for one request: the rules, and the chat quoted as data. [toString] shows neither. */
-internal class ModelPrompt(val systemInstruction: String, val conversation: String, val count: Int) {
+/**
+ * What goes to Gemini for one request: the rules, and the chat quoted as data. [toString] shows
+ * neither. [allowsNonMessages]: the answer may say a line isn't a message (issue #61).
+ */
+internal class ModelPrompt(
+    val systemInstruction: String,
+    val conversation: String,
+    val count: Int,
+    val allowsNonMessages: Boolean = false,
+) {
     override fun toString(): String = "ModelPrompt(count=$count)"
 }
 

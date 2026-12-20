@@ -61,7 +61,7 @@ class SettingsScreenTest {
     private val assist = FakeAssistSetup()
 
     private fun showScreen(): SettingsViewModel {
-        val viewModel = SettingsViewModel(keyStore, cap, tester, keyboards, assist)
+        val viewModel = SettingsViewModel(keyStore, cap, tester, keyboards, assist, FakeMyUsernames())
         composeRule.setContent {
             ParlanceTheme {
                 SettingsScreen(onBack = {}, viewModel = viewModel)

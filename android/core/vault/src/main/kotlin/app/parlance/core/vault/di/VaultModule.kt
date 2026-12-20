@@ -11,7 +11,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import javax.inject.Singleton
 
-/** Provides the vault to the app. No screen uses it yet. */
+/** Provides the vault to the app. The People screens use it (`:feature:connections`, issue #56). */
 @Module
 @InstallIn(SingletonComponent::class)
 object VaultModule {

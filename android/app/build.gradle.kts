@@ -71,11 +71,13 @@ dependencies {
     implementation(project(":core:common"))
     implementation(project(":core:designsystem"))
     implementation(project(":core:gateway"))
-    // X Vault: Hilt picks up its module. No screen uses it yet.
+    // X Vault: Hilt picks up its module. The People screens use it.
     implementation(project(":core:vault"))
     // Parlance Assist: its reader, bubble and screenshot backup join the app's manifest, and hand the
     // chat they read to the reply screen.
     implementation(project(":feature:assist"))
+    // X Vault's People screens (issue #56).
+    implementation(project(":feature:connections"))
     // Parlance Keyboard: its service joins the app's manifest and reads the app's reply handoff.
     implementation(project(":feature:keyboard"))
     implementation(project(":feature:reply"))

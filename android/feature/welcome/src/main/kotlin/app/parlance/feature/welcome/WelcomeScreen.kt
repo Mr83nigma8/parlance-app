@@ -12,6 +12,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -37,14 +38,16 @@ object WelcomeScreenTags {
  * Placeholder first screen for the project skeleton. Onboarding replaces it.
  *
  * @param appName the installed app's name.
- * @param versionName the app's version, shown under the button.
+ * @param versionName the app's version, shown under the buttons.
  * @param onGetReplyIdeas opens the reply screen.
+ * @param onOpenPeople opens People, X Vault's list of people.
  */
 @Composable
 fun WelcomeScreen(
     appName: String,
     versionName: String,
     onGetReplyIdeas: () -> Unit,
+    onOpenPeople: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     // Centered in the window and no wider than MaxContentWidth on wide windows such as the Fold8's
@@ -57,12 +60,17 @@ fun WelcomeScreen(
             .testTag(WelcomeScreenTags.SCREEN),
         contentAlignment = Alignment.Center,
     ) {
-        WelcomeContent(appName, versionName, onGetReplyIdeas)
+        WelcomeContent(appName, versionName, onGetReplyIdeas, onOpenPeople)
     }
 }
 
 @Composable
-private fun WelcomeContent(appName: String, versionName: String, onGetReplyIdeas: () -> Unit) {
+private fun WelcomeContent(
+    appName: String,
+    versionName: String,
+    onGetReplyIdeas: () -> Unit,
+    onOpenPeople: () -> Unit,
+) {
     Column(
         modifier = Modifier
             .widthIn(max = MaxContentWidth)
@@ -81,8 +89,11 @@ private fun WelcomeContent(appName: String, versionName: String, onGetReplyIdeas
             style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.primary,
         )
-        Button(onClick = onGetReplyIdeas, modifier = Modifier.padding(vertical = 12.dp)) {
+        Button(onClick = onGetReplyIdeas, modifier = Modifier.padding(top = 12.dp)) {
             Text(stringResource(R.string.welcome_get_reply_ideas))
+        }
+        OutlinedButton(onClick = onOpenPeople, modifier = Modifier.padding(bottom = 12.dp)) {
+            Text(stringResource(R.string.welcome_people))
         }
         Text(
             text = stringResource(R.string.welcome_version, versionName),
@@ -101,6 +112,7 @@ private fun WelcomeScreenPreview() {
             appName = "Parlance",
             versionName = "0.1.0",
             onGetReplyIdeas = {},
+            onOpenPeople = {},
         )
     }
 }

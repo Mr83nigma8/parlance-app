@@ -76,7 +76,7 @@ class ReplyScreenTest {
     private var settingsOpened = 0
 
     private fun showScreen(replies: ReplyRepository = repository, lifecycle: HandMovedLifecycle? = null): ReplyViewModel {
-        val viewModel = ReplyViewModel(replies, FakeChatReader(), handoff, inbox, ConversationHandoff(), keyboards, FakeScreenshotPreparer())
+        val viewModel = ReplyViewModel(replies, FakeChatReader(), handoff, inbox, ConversationHandoff(), keyboards, FakeScreenshotPreparer(), FakeMyUsernames(), FakeChatAreaFrames())
         composeRule.setContent {
             context = LocalContext.current
             CompositionLocalProvider(LocalLifecycleOwner provides (lifecycle ?: LocalLifecycleOwner.current)) {

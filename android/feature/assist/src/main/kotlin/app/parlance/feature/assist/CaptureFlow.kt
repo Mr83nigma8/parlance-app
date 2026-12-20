@@ -4,6 +4,8 @@ import app.parlance.core.common.CaptureMethod
 import app.parlance.core.common.CapturedConversation
 import app.parlance.core.common.CapturedMessage
 import app.parlance.core.common.CapturedSender
+import app.parlance.core.common.ChatSource
+import app.parlance.core.common.Usernames
 
 /** What screen reading found when the bubble was tapped. Lives in memory only; [toString] leaves text out. */
 sealed interface ScreenReading {
@@ -44,21 +46,32 @@ object CaptureFlow {
      * apps hide their text from it), the screenshot backup is next. With no other app on screen
      * there's nothing to read, so nothing more happens.
      */
-    fun afterScreenReading(reading: ScreenReading): NextStep = when (reading) {
+    fun afterScreenReading(reading: ScreenReading, source: ChatSource? = null): NextStep = when (reading) {
         ScreenReading.NoOtherApp -> NextStep.NoChatOnScreen
         ScreenReading.ReaderOff, ScreenReading.Failed -> NextStep.TryScreenshot
         is ScreenReading.Found ->
-            conversationOf(reading.lines, CaptureMethod.SCREEN_READING)?.let { NextStep.Reply(it) } ?: NextStep.TryScreenshot
+            conversationOf(reading.lines, CaptureMethod.SCREEN_READING, source)?.let { NextStep.Reply(it) } ?: NextStep.TryScreenshot
     }
 
     /**
      * The chat messages among [lines], in order, with their sender guesses; null if there are none.
-     * Times, read receipts, button labels and text outside the conversation are left out.
+     * Times, read receipts, button labels, the page's own text and text outside the conversation are
+     * left out. Usernames found among the messages go with them (see [ChatAuthors]), for the reply
+     * screen's That's me and That's them (issue #61).
+     *
+     * In a web browser ([source]), a site that shows everyone's messages on the same side says nothing
+     * about who sent them, so when no message sits on the other side, every sender is left unknown for
+     * Gemini or a tap to decide.
      */
-    fun conversationOf(lines: List<ChatLine>, method: CaptureMethod): CapturedConversation? {
-        val messages = lines.filter { it.kind == LineKind.MESSAGE && it.text.isNotBlank() }
-            .map { CapturedMessage(it.text, it.sender.toCaptured()) }
-        return if (messages.isEmpty()) null else CapturedConversation(messages, method)
+    fun conversationOf(lines: List<ChatLine>, method: CaptureMethod, source: ChatSource? = null): CapturedConversation? {
+        val kept = lines.filter { it.kind == LineKind.MESSAGE && it.text.isNotBlank() }
+        if (kept.isEmpty()) return null
+        val names = ChatAuthors.namesIn(lines)
+        val said = kept.filter { line -> names.none { Usernames.same(it, line.text) } }
+        val oneSided = source != null && BrowserSites.isBrowser(source.app) &&
+            !(said.any { it.sender == Sender.ME } && said.any { it.sender == Sender.THEM })
+        val messages = kept.map { CapturedMessage(it.text, if (oneSided) CapturedSender.UNKNOWN else it.sender.toCaptured()) }
+        return CapturedConversation(messages, method, source, names)
     }
 
     private fun Sender.toCaptured(): CapturedSender = when (this) {

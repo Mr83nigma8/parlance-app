@@ -5,8 +5,15 @@ enum class CapturedSender {
     ME,
     THEM,
 
-    /** Centered or full-width text, which isn't on either side of the conversation. */
+    /** Centered or full-width text, which isn't on either side of the conversation: it goes with the message before it. */
     NOT_SURE,
+
+    /**
+     * Parlance can't tell at all, such as on a website that shows everyone's messages on the same side
+     * (issue #61). The reply screen shows it as "Not sure yet": Gemini works it out when the owner asks,
+     * or a tap decides.
+     */
+    UNKNOWN,
 }
 
 /** How Parlance read the conversation. */
@@ -23,9 +30,22 @@ data class CapturedMessage(val text: String, val sender: CapturedSender) {
     override fun toString(): String = "CapturedMessage(sender=$sender, ${text.length} characters)"
 }
 
-/** The conversation that was on screen when the bubble was tapped. [toString] leaves the text out. */
-data class CapturedConversation(val messages: List<CapturedMessage>, val method: CaptureMethod) {
-    override fun toString(): String = "CapturedConversation(${messages.size} messages, method=$method)"
+/**
+ * The conversation that was on screen when the bubble was tapped. [toString] leaves the text, the
+ * source and the names out.
+ *
+ * @property source the app, and in a browser the website, it was read from (issue #61), when known.
+ * @property names usernames Parlance found among the messages, in order: each on a line of its own
+ *   above the messages it names, or written before them as "name: message". The reply screen offers
+ *   them as "That's me" and "That's them".
+ */
+data class CapturedConversation(
+    val messages: List<CapturedMessage>,
+    val method: CaptureMethod,
+    val source: ChatSource? = null,
+    val names: List<String> = emptyList(),
+) {
+    override fun toString(): String = "CapturedConversation(${messages.size} messages, method=$method, ${names.size} names)"
 }
 
 /**

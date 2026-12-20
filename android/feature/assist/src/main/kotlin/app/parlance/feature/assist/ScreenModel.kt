@@ -14,6 +14,9 @@ data class Box(val left: Int, val top: Int, val right: Int, val bottom: Int) {
     fun contains(other: Box): Boolean =
         other.left >= left && other.top >= top && other.right <= right && other.bottom <= bottom
 
+    /** True if the point ([x], [y]) is inside the box. */
+    fun containsPoint(x: Int, y: Int): Boolean = x >= left && x < right && y >= top && y < bottom
+
     fun intersects(other: Box): Boolean =
         left < other.right && other.left < right && top < other.bottom && other.top < bottom
 
@@ -75,7 +78,7 @@ enum class LineKind {
     /** A time, date, read receipt or button label: left out of the chat. */
     LABEL,
 
-    /** Text outside the conversation, such as the app's title bar: left out of the chat. */
+    /** Text outside the conversation, such as the app's title bar or anything outside the chat area's frame: left out of the chat. */
     OUTSIDE,
 }
 

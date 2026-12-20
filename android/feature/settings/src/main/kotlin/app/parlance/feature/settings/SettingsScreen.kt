@@ -42,6 +42,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import app.parlance.core.common.OwnUsername
 import app.parlance.core.designsystem.adaptive.AdaptivePanes
 import app.parlance.core.designsystem.adaptive.PaneLayout
 import app.parlance.core.designsystem.adaptive.currentPaneLayout
@@ -101,6 +102,21 @@ object SettingsScreenTags {
     const val OPEN_APP_INFO = "settings_open_app_info"
     const val APPEAR_ON_TOP_STATUS = "settings_appear_on_top_status"
     const val OPEN_APPEAR_ON_TOP = "settings_open_appear_on_top"
+
+    /** My usernames (issue #61): the owner's username on each site or app. */
+    const val USERNAMES = "settings_usernames"
+    const val USERNAMES_PROBLEM = "settings_usernames_problem"
+    const val PLATFORM_INPUT = "settings_platform_input"
+    const val USERNAME_INPUT = "settings_username_input"
+    const val SAVE_USERNAME = "settings_save_username"
+    const val CANCEL_USERNAME_EDIT = "settings_cancel_username_edit"
+
+    /** Saved username [index]. */
+    fun username(index: Int): String = "settings_username_$index"
+
+    fun editUsername(index: Int): String = "settings_edit_username_$index"
+
+    fun removeUsername(index: Int): String = "settings_remove_username_$index"
 }
 
 /** The gear button that opens Settings, for other screens' top bars. */
@@ -158,6 +174,12 @@ fun SettingsScreen(
             onOpenScreenReading = { openScreenReadingSettings(context) },
             onOpenAppInfo = { openAppInfo(context) },
             onOpenAppearOnTop = { openAppearOnTopSettings(context) },
+            onPlatformInputChange = viewModel::onPlatformInputChange,
+            onUsernameInputChange = viewModel::onUsernameInputChange,
+            onSaveUsername = viewModel::onSaveUsername,
+            onEditUsername = viewModel::onEditUsername,
+            onCancelUsernameEdit = viewModel::onCancelUsernameEdit,
+            onRemoveUsername = viewModel::onRemoveUsername,
         ),
         paneLayout = currentPaneLayout(),
         modifier = modifier,
@@ -184,6 +206,12 @@ private class SettingsActions(
     val onOpenScreenReading: () -> Unit,
     val onOpenAppInfo: () -> Unit,
     val onOpenAppearOnTop: () -> Unit,
+    val onPlatformInputChange: (String) -> Unit,
+    val onUsernameInputChange: (String) -> Unit,
+    val onSaveUsername: () -> Unit,
+    val onEditUsername: (Int) -> Unit,
+    val onCancelUsernameEdit: () -> Unit,
+    val onRemoveUsername: (Int) -> Unit,
 )
 
 @Composable
@@ -210,6 +238,7 @@ private fun SettingsContent(
                     LimitSection(state, actions)
                     KeyboardSection(state.keyboard, actions)
                     AssistSection(state.assist, actions)
+                    UsernamesSection(state.usernames, actions)
                     PrivacySection()
                 }
             },
@@ -527,6 +556,112 @@ private fun AssistSection(assist: AssistSettings, actions: SettingsActions) {
             Text(stringResource(R.string.settings_assist_top_steps), style = MaterialTheme.typography.bodyMedium)
             OutlinedButton(onClick = actions.onOpenAppearOnTop, modifier = Modifier.testTag(SettingsScreenTags.OPEN_APPEAR_ON_TOP)) {
                 Text(stringResource(R.string.settings_assist_open_top))
+            }
+        }
+    }
+}
+
+/**
+ * My usernames (issue #61): the owner's username on each site or app, kept encrypted on the phone.
+ * The reader and Gemini's sorting use them to tell which messages are his; the reply screen's
+ * That's me adds one, and here he adds, changes or removes them.
+ */
+@Composable
+private fun UsernamesSection(usernames: UsernamesSettings, actions: SettingsActions) {
+    Column(
+        modifier = Modifier.testTag(SettingsScreenTags.USERNAMES),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text(stringResource(R.string.settings_usernames_title), style = MaterialTheme.typography.titleMedium)
+        Text(stringResource(R.string.settings_usernames_explainer), style = MaterialTheme.typography.bodyMedium)
+        val saved = usernames.saved
+        if (usernames.unreadable) {
+            Text(
+                text = stringResource(R.string.settings_usernames_unreadable),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.testTag(SettingsScreenTags.USERNAMES_PROBLEM),
+            )
+        } else if (saved != null) {
+            SavedUsernames(saved, actions)
+            UsernameForm(usernames, actions)
+        }
+    }
+}
+
+@Composable
+private fun SavedUsernames(saved: List<OwnUsername>, actions: SettingsActions) {
+    if (saved.isEmpty()) {
+        Text(
+            text = stringResource(R.string.settings_usernames_none),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+    saved.forEachIndexed { index, entry ->
+        Row(
+            modifier = Modifier.fillMaxWidth().testTag(SettingsScreenTags.username(index)),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(entry.username, style = MaterialTheme.typography.bodyLarge)
+                Text(
+                    text = entry.platform,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            TextButton(onClick = { actions.onEditUsername(index) }, modifier = Modifier.testTag(SettingsScreenTags.editUsername(index))) {
+                Text(stringResource(R.string.settings_usernames_edit))
+            }
+            TextButton(onClick = { actions.onRemoveUsername(index) }, modifier = Modifier.testTag(SettingsScreenTags.removeUsername(index))) {
+                Text(stringResource(R.string.settings_usernames_remove))
+            }
+        }
+    }
+}
+
+@Composable
+private fun UsernameForm(usernames: UsernamesSettings, actions: SettingsActions) {
+    val editing = usernames.editing != null
+    Text(
+        text = stringResource(if (editing) R.string.settings_usernames_change_title else R.string.settings_usernames_add_title),
+        style = MaterialTheme.typography.titleSmall,
+    )
+    OutlinedTextField(
+        value = usernames.platformInput,
+        onValueChange = actions.onPlatformInputChange,
+        label = { Text(stringResource(R.string.settings_usernames_platform)) },
+        placeholder = { Text(stringResource(R.string.settings_usernames_platform_hint)) },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+        modifier = Modifier.fillMaxWidth().testTag(SettingsScreenTags.PLATFORM_INPUT),
+    )
+    OutlinedTextField(
+        value = usernames.usernameInput,
+        onValueChange = actions.onUsernameInputChange,
+        label = { Text(stringResource(R.string.settings_usernames_username)) },
+        singleLine = true,
+        // A username isn't a word to learn or correct.
+        keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Ascii, imeAction = ImeAction.Done),
+        isError = usernames.inputInvalid,
+        modifier = Modifier.fillMaxWidth().testTag(SettingsScreenTags.USERNAME_INPUT),
+    )
+    if (usernames.inputInvalid || usernames.saveFailed) {
+        Text(
+            text = stringResource(if (usernames.inputInvalid) R.string.settings_usernames_invalid else R.string.settings_usernames_save_failed),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.error,
+            modifier = Modifier.testTag(SettingsScreenTags.USERNAMES_PROBLEM),
+        )
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Button(onClick = actions.onSaveUsername, enabled = usernames.canSave, modifier = Modifier.testTag(SettingsScreenTags.SAVE_USERNAME)) {
+            Text(stringResource(if (editing) R.string.settings_usernames_save else R.string.settings_usernames_add))
+        }
+        if (editing) {
+            TextButton(onClick = actions.onCancelUsernameEdit, modifier = Modifier.testTag(SettingsScreenTags.CANCEL_USERNAME_EDIT)) {
+                Text(stringResource(R.string.settings_usernames_cancel))
             }
         }
     }

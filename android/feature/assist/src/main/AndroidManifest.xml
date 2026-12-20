@@ -12,6 +12,15 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
 
+    <!-- Apps' names, such as a dating app's, for My usernames in Settings (issue #61). Android 11 and
+         later show Parlance only the apps it asks about: here, apps on the home screen. -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+    </queries>
+
     <application>
         <!-- Asks Android's own screen-sharing question each time. It has no task affinity, so it
              opens in a task of its own and never brings Parlance's other screens into the picture. -->

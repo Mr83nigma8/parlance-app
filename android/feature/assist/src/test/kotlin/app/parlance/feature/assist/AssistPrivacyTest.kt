@@ -68,11 +68,23 @@ class AssistPrivacyTest {
     }
 
     @Test
-    fun onlyTheBubbleSwitchIsStored() {
+    fun onlyTheBubbleSwitchAndChatAreasAreStored() {
         val storage = Regex("""getSharedPreferences|FileOutputStream|openFileOutput|\.edit\(|DataStore|openOrCreateDatabase|\bRoom\b""")
-        assertEquals(listOf("BubblePrefs.kt"), filesMentioning(storage))
-        val writes = Regex("""\.put\w+\(([^)]*)\)""").findAll(sources.getValue("BubblePrefs.kt")).map { it.groupValues[1] }.toList()
-        assertEquals(listOf("HIDDEN, hidden"), writes)
+        assertEquals(listOf("BubblePrefs.kt", "ChatFrameStore.kt"), filesMentioning(storage))
+        fun writes(file: String) = Regex("""\.put\w+\(([^)]*\)?)\)""").findAll(sources.getValue(file)).map { it.groupValues[1] }.toList()
+        assertEquals(listOf("HIDDEN, hidden"), writes("BubblePrefs.kt"))
+        // A chat area: its key (the screen, and the app's package or the website's domain) and the rectangle (issue #61).
+        assertEquals(listOf("key.storageName, frame.encode()"), writes("ChatFrameStore.kt"))
+    }
+
+    @Test
+    fun aBrowsersAddressBarGivesOnlyTheWebsitesDomain() {
+        // The address bar is the one box the reader looks into, and only through BrowserSites.siteOf.
+        val service = sources.getValue("AssistAccessibilityService.kt")
+        val reads = Regex("""\w+\.text\b[^\n]*""").findAll(service).map { it.value.trim() }.toList()
+        assertEquals(1, reads.size)
+        assertTrue(reads.single(), reads.single().startsWith("bar.text?.let { BrowserSites.siteOf("))
+        assertTrue("Never while it's being typed in", "if (bar.isPassword || bar.isFocused) continue" in service)
     }
 
     @Test
@@ -85,7 +97,9 @@ class AssistPrivacyTest {
             listOf("ScreenCaptureService.kt: EXTRA_RESULT_CODE, resultCode", "ScreenCaptureService.kt: EXTRA_CONSENT, consent"),
             extras,
         )
-        assertEquals(emptyList<String>(), filesMentioning(Regex("""onSaveInstanceState|Bundle\(|ClipboardManager|setPrimaryClip|putString""")))
+        assertEquals(emptyList<String>(), filesMentioning(Regex("""onSaveInstanceState|Bundle\(|ClipboardManager|setPrimaryClip""")))
+        // Only a chat area's key and rectangle are ever written as text (see above).
+        assertEquals(listOf("ChatFrameStore.kt"), filesMentioning(Regex("""putString""")))
     }
 
     @Test

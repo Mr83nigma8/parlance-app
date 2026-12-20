@@ -27,9 +27,10 @@ import kotlin.math.roundToInt
 /**
  * The floating bubble over other apps (Android's "Appear on top" permission), ported from the
  * prototype (`prototypes/assist-capture`).
- * Tap it: read the screen. Drag it: it settles on the nearer edge. Drop it on the ✕ that
- * appears at the bottom: it hides. Every fold, unfold, rotation or display-size change puts
- * it back fully on screen, on the same edge at the same relative height. Main thread only.
+ * Tap it: read the screen. Touch and hold it: choose the chat area (issue #61). Drag it: it
+ * settles on the nearer edge. Drop it on the ✕ that appears at the bottom: it hides. Every fold,
+ * unfold, rotation or display-size change puts it back fully on screen, on the same edge at the
+ * same relative height. Main thread only.
  */
 @SuppressLint("StaticFieldLeak") // Holds the app's own overlay window context, never an activity.
 object BubbleController {
@@ -193,6 +194,11 @@ object BubbleController {
         alpha = IDLE_ALPHA
         contentDescription = ctx.getString(R.string.assist_bubble_description)
         setOnClickListener { AssistReader.readFromBubble(ctx) }
+        // Also TalkBack's double-tap and hold.
+        setOnLongClickListener {
+            AssistReader.adjustFromBubble(ctx)
+            true
+        }
         setOnTouchListener(DragHandler())
     }
 
@@ -201,6 +207,15 @@ object BubbleController {
         private var downY = 0f
         private var startX = 0
         private var startY = 0
+        private var held = false
+        private var touched: View? = null
+        private val hold = Runnable {
+            val view = touched
+            if (view != null && !dragging) {
+                held = true
+                view.performLongClick()
+            }
+        }
 
         override fun onTouch(view: View, event: MotionEvent): Boolean {
             val params = bubbleParams ?: return false
@@ -211,19 +226,35 @@ object BubbleController {
                     startX = params.x
                     startY = params.y
                     dragging = false
+                    held = false
+                    touched = view
+                    main.postDelayed(hold, ViewConfiguration.getLongPressTimeout().toLong())
                 }
                 MotionEvent.ACTION_MOVE -> {
+                    if (held) return true
                     val dx = event.rawX - downX
                     val dy = event.rawY - downY
                     if (!dragging && hypot(dx, dy) > ViewConfiguration.get(view.context).scaledTouchSlop) {
+                        main.removeCallbacks(hold)
                         dragging = true
                         dragArea = windowContext?.let { ScreenAreas.safeArea(it) }
                         showTarget()
                     }
                     if (dragging) moveTo(view, startX + dx.roundToInt(), startY + dy.roundToInt())
                 }
-                MotionEvent.ACTION_UP -> if (dragging) drop(view) else view.performClick()
-                MotionEvent.ACTION_CANCEL -> if (dragging) settle()
+                MotionEvent.ACTION_UP -> {
+                    main.removeCallbacks(hold)
+                    touched = null
+                    when {
+                        dragging -> drop(view)
+                        !held -> view.performClick()
+                    }
+                }
+                MotionEvent.ACTION_CANCEL -> {
+                    main.removeCallbacks(hold)
+                    touched = null
+                    if (dragging) settle()
+                }
             }
             return true
         }

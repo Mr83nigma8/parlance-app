@@ -16,6 +16,8 @@ import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import app.parlance.R
+import app.parlance.feature.connections.PeopleRoute
+import app.parlance.feature.connections.PeopleScreen
 import app.parlance.feature.reply.ReplyRoute
 import app.parlance.feature.reply.ReplyScreen
 import app.parlance.feature.settings.OpenSettingsButton
@@ -70,6 +72,9 @@ fun ParlanceNavHost(
                             onGetReplyIdeas = {
                                 if (backStack.lastOrNull() != ReplyRoute) backStack.add(ReplyRoute)
                             },
+                            onOpenPeople = {
+                                if (backStack.lastOrNull() != PeopleRoute) backStack.add(PeopleRoute)
+                            },
                         )
                         OpenSettingsButton(
                             onClick = openSettings,
@@ -84,6 +89,11 @@ fun ParlanceNavHost(
 
                 SettingsRoute -> NavEntry(key) {
                     SettingsScreen(onBack = goBack)
+                }
+                // X Vault's people (issue #56). Its ViewModel, with every name and detail it read,
+                // is cleared when People leaves the back stack.
+                PeopleRoute -> NavEntry(key) {
+                    PeopleScreen(onBack = goBack)
                 }
 
                 else -> error("Unknown route: $key")

@@ -60,6 +60,8 @@ class SharedScreenshotsViewModelTest {
         captured,
         FakeKeyboardSetup(),
         pictures,
+        FakeMyUsernames(),
+        FakeChatAreaFrames(),
     )
 
     @Test

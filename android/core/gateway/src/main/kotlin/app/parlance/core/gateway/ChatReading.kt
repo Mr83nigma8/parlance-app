@@ -50,9 +50,17 @@ class ScreenshotReading private constructor(val screenshots: List<List<ChatImage
     }
 }
 
-/** A message whose sender may not be known yet: [speaker] is null until it's worked out. [toString] leaves the text out. */
-data class ChatLine(val speaker: Speaker?, val text: String) {
-    override fun toString(): String = "ChatLine(speaker=$speaker, ${text.length} characters)"
+/**
+ * A message whose sender may not be known yet: [speaker] is null until it's worked out. [toString]
+ * leaves the text and the author out.
+ *
+ * @property author the username shown with it on the screen (issue #61), if any.
+ * @property fromScreen it was read from another app's screen rather than typed or pasted, so it may
+ *   turn out not to be a message at all: a username on its own line, or the page's own text.
+ */
+data class ChatLine(val speaker: Speaker?, val text: String, val author: String? = null, val fromScreen: Boolean = false) {
+    override fun toString(): String =
+        "ChatLine(speaker=$speaker, ${text.length} characters, author=${author != null}, fromScreen=$fromScreen)"
 }
 
 /**
@@ -61,10 +69,21 @@ data class ChatLine(val speaker: Speaker?, val text: String) {
  *
  * @property firstIndex where [lines] start in the conversation the request was built from.
  * @property lines the messages, in order, with their full text.
- * @property names people's names to hide from Gemini.
+ * @property names people's names and usernames to hide from Gemini.
+ * @property ownNames the owner's own usernames (issue #61). Gemini sees each as an owner
+ *   placeholder, never the name itself, and is told that's the user.
  */
-class PreparedSortRequest internal constructor(val firstIndex: Int, val lines: List<ChatLine>, val names: List<String>) {
-    override fun toString(): String = "PreparedSortRequest(from=$firstIndex, ${lines.size} messages, ${names.size} names)"
+class PreparedSortRequest internal constructor(
+    val firstIndex: Int,
+    val lines: List<ChatLine>,
+    val names: List<String>,
+    val ownNames: List<String> = emptyList(),
+) {
+    /** Some lines read from the screen have no sender yet, so Gemini may say they aren't messages. */
+    val mayHoldNonMessages: Boolean get() = lines.any { it.fromScreen && it.speaker == null }
+
+    override fun toString(): String =
+        "PreparedSortRequest(from=$firstIndex, ${lines.size} messages, ${names.size} names, ${ownNames.size} own names)"
 }
 
 /** Builds the request that works out who sent each message of pasted text. */
@@ -75,9 +94,9 @@ object SenderSortRequestBuilder {
      * [ReplyLimits.MAX_CONVERSATION_BYTES] once each is cut to
      * [ChatReadLimits.MAX_SORT_MESSAGE_LENGTH] characters. That's never fewer messages than a
      * reply request holds, so every message a reply uses gets a sender. Null when none of them is
-     * waiting for one.
+     * waiting for one. [ownNames] are the owner's usernames, cleaned like [names].
      */
-    fun build(lines: List<ChatLine>, names: List<String> = emptyList()): PreparedSortRequest? {
+    fun build(lines: List<ChatLine>, names: List<String> = emptyList(), ownNames: List<String> = emptyList()): PreparedSortRequest? {
         if (lines.isEmpty()) return null
         var first = maxOf(0, lines.size - ChatReadLimits.MAX_SORT_MESSAGES)
         val sizes = lines.map { utf8Size(GeminiJson.encodeToString(MessageDto.serializer(), it.quoted())) }
@@ -88,13 +107,23 @@ object SenderSortRequestBuilder {
         }
         val window = lines.subList(first, lines.size)
         if (window.none { it.speaker == null }) return null
-        return PreparedSortRequest(first, window.toList(), cleanNames(names))
+        val own = cleanNames(ownNames)
+        // An owner's username is hidden as the owner, not as another person.
+        val others = cleanNames(names.filter { name -> own.none { it.equals(name.trimForGateway(), ignoreCase = true) } })
+        return PreparedSortRequest(first, window.toList(), others, own)
     }
 }
 
-/** The message as it's quoted to work out senders: trimmed, cut short, and "unknown" when its sender isn't known. */
+/**
+ * The message as it's quoted to work out senders: trimmed, cut short, "unknown" when its sender isn't
+ * known, and with the username shown with it, if any.
+ */
 internal fun ChatLine.quoted(): MessageDto =
-    MessageDto(speaker?.wireName ?: UNKNOWN_SENDER, text.trimForGateway().cutTo(ChatReadLimits.MAX_SORT_MESSAGE_LENGTH))
+    MessageDto(
+        from = speaker?.wireName ?: UNKNOWN_SENDER,
+        text = text.trimForGateway().cutTo(ChatReadLimits.MAX_SORT_MESSAGE_LENGTH),
+        author = author?.trimForGateway()?.cutTo(ReplyLimits.MAX_NAME_LENGTH)?.takeIf { it.isNotEmpty() },
+    )
 
 internal const val UNKNOWN_SENDER = "unknown"
 
@@ -151,8 +180,13 @@ sealed interface ChatReadOutcome {
 
 /** What came back from working out who sent each message. */
 sealed interface SenderSortOutcome {
-    /** Who sent each message of the request, in its order. Known senders are as they were. */
-    data class Sorted(val speakers: List<Speaker>) : SenderSortOutcome
+    /**
+     * Who sent each message of the request, in its order. Known senders are as they were. Null means
+     * Gemini says the line isn't a message (issue #61): for a line read from the screen, its index is
+     * in [names] when it's only a username, which names the messages below it, and otherwise it's the
+     * page's own text. A typed line is never dropped: null leaves it undecided.
+     */
+    data class Sorted(val speakers: List<Speaker?>, val names: Set<Int> = emptySet()) : SenderSortOutcome
 
     data class Failed(val problem: GeminiProblem) : SenderSortOutcome
 }
