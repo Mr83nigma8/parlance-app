@@ -104,17 +104,19 @@ class PoseCoachEngine(
         while (history.size > MAX_WINDOW_SAMPLES) history.removeFirst()
 
         val smoothed = applySmoothing(raw)
-        val rawCandidates = evaluateCandidates(smoothed, frame.cameraFacing, preset)
+        val rawFrameDefects = evaluateCandidates(raw, frame.cameraFacing, preset)
+        val smoothedCandidates = evaluateCandidates(smoothed, frame.cameraFacing, preset)
 
-        // Update ready streak strictly from raw candidates (must pass all checks for readyFrames).
-        if (smoothed.subjectVisible && rawCandidates.isEmpty()) {
+        // Ready signal requires both the current raw frame and the smoothed pose to pass, so a
+        // sudden movement out of frame drops isReady immediately rather than lingering via smoothing.
+        if (raw.subjectVisible && rawFrameDefects.isEmpty() && smoothedCandidates.isEmpty()) {
             readyStreak++
         } else {
             readyStreak = 0
         }
 
-        // Apply hysteresis so brief single-frame jitter does not flicker instructions.
-        val candidateMap = rawCandidates.associateBy { it.type }
+        // Apply hysteresis to smoothed candidates so brief single-frame jitter does not flicker instructions.
+        val candidateMap = smoothedCandidates.associateBy { it.type }
         for (type in PoseInstructionType.entries) {
             val candidate = candidateMap[type]
             if (candidate != null) {
