@@ -292,7 +292,7 @@ class FollowUpPlannerTest {
                 msg(Sender.ME, "TEST DATA Same here, I also like checking out small trail towns.", hoursAgo = 12),
                 msg(Sender.THEM, "TEST DATA Oh nice, any favorite bakery stops along the way?", hoursAgo = 10),
                 msg(Sender.ME, "TEST DATA There is a great maple scone place by the river.", hoursAgo = 8),
-                msg(Sender.THEM, "TEST DATA That sounds delicious, I am definitely adding it to my list.", hoursAgo = 2),
+                msg(Sender.THEM, "TEST DATA That sounds delicious, I am definitely adding it to my list.", hoursAgo = 6),
             ),
         )
         val newMatchThread = ConversationThread(
@@ -617,7 +617,7 @@ class FollowUpPlannerTest {
         assertEquals(FollowUpReason.THEIR_QUESTION_UNANSWERED, entry.reason)
         assertTrue(entry.shouldSuggestFollowUp)
         assertNotNull(entry.checkInLaterAt)
-        assertEquals(listOf("p-test-recovered"), plan.suggestedFollowUps.map { it.personId })
+        assertEquals(listOf("p-test-dt-recovered"), plan.suggestedFollowUps.map { it.personId })
     }
 
     @Test
