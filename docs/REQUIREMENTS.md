@@ -24,7 +24,7 @@ One row per section of the master specification. Status values: **Not started**,
 | 17 | X Pose | CameraX with on-device landmarks; consented auto-capture; nothing retained | Not started | 2 |
 | 18 | X Lab | AI photo ratings: Gemini rates the owner's own photos and suggests the best lineup (owner decision, 2026-12-17) | Not started | 2 |
 | 19 | X Makeover | Combined report and lineup; standalone purchase | Not started | 2 |
-| 20 | X Insights | Versions and results labelled actual, user-reported or estimated | Not started | 1 (message results; photo results in 2) |
+| 20 | X Insights | Versions and results labelled actual, user-reported or estimated | In progress: results engine built and tested in CI. Storage and screens come later. | 1 (message results; photo results in 2) |
 | 21 | Monetization | Not needed: personal app, no subscriptions or purchases | Not needed (personal app) | — |
 | 22 | Rewarded ads | Not needed: personal app, no ads | Not needed (personal app) | — |
 | 23 | X Points | Not needed: personal app | Not needed (personal app) | — |
