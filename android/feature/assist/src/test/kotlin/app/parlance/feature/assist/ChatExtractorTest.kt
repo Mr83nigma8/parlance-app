@@ -1,6 +1,8 @@
 package app.parlance.feature.assist
 
 import app.parlance.core.common.CaptureMethod
+import app.parlance.core.common.CapturedSender
+import app.parlance.core.common.ChatSource
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -231,5 +233,66 @@ class ChatExtractorTest {
         for (described in descriptions) {
             assertFalse(described, described.contains("private"))
         }
+    }
+
+    /**
+     * An invented web page like a dating site's chat (issue #61): a menu, an upgrade banner and a list
+     * of who's online around a conversation that sits in no list of its own, with usernames, times, a
+     * safety notice and typing dots among the messages.
+     */
+    private val datingPage = node(
+        0, 0, 1248, 1972,
+        children = listOf(
+            node(0, 60, 300, 140, text = "Menu"),
+            node(320, 60, 520, 140, text = "NEW"),
+            node(0, 160, 1248, 260, text = "Upgrade to Lifetime! 9 days left"),
+            node(
+                900, 280, 1248, 1800, list = true,
+                children = listOf(node(920, 400, 1240, 460, text = "Online now: 214"), node(920, 480, 1240, 540, text = "Velvet_Fox")),
+            ),
+            node(40, 420, 300, 470, text = "MOONL1GHT"),
+            node(40, 480, 500, 520, text = "Nov 3, 2026 - 2 days, 5 hours."),
+            node(40, 530, 640, 590, text = "Hey you, love the profile pic"),
+            node(40, 620, 300, 670, text = "NightOwl_88"),
+            node(40, 680, 500, 720, text = "Nov 3, 2026 - 1 day, 3 hours."),
+            node(40, 730, 500, 790, text = "Thanks! Yours too"),
+            node(40, 1500, 860, 1600, text = "At NightOwl, we will never ask for sensitive information like your bank details or password."),
+            node(40, 1620, 120, 1660, text = "..."),
+            node(0, 1800, 1248, 1900, sensitive = true, editable = true),
+        ),
+    )
+
+    /** The chat area the owner framed: the conversation, left of the list of who's online. */
+    private val chatArea = Box(0, 400, 900, 1700)
+
+    @Test
+    fun withoutAFrameTheWrongListIsReadAsTheChat() {
+        // What the owner saw on a website before frames: the page's own text came in as the chat.
+        assertEquals(listOf("Online now: 214", "Velvet_Fox"), ChatExtractor.extract(datingPage).messageTexts())
+        assertEquals(Box(900, 280, 1248, 1800), ChatExtractor.conversationArea(datingPage))
+    }
+
+    @Test
+    fun aChatAreaFrameKeepsOnlyWhatIsInsideItWithoutThePagesText() {
+        val framed = ChatExtractor.extract(datingPage, chatArea = chatArea)
+
+        assertEquals(listOf("MOONL1GHT", "Hey you, love the profile pic", "NightOwl_88", "Thanks! Yours too"), framed.messageTexts())
+        for (outside in listOf("Menu", "NEW", "Upgrade to Lifetime! 9 days left", "Online now: 214", "Velvet_Fox")) {
+            assertEquals(outside, LineKind.OUTSIDE, framed.kindOf(outside))
+        }
+        for (label in listOf("Nov 3, 2026 - 2 days, 5 hours.", "...", "At NightOwl, we will never ask for sensitive information like your bank details or password.")) {
+            assertEquals(label, LineKind.LABEL, framed.kindOf(label))
+        }
+    }
+
+    @Test
+    fun onAWebsiteTheUsernamesAreFoundAndOneSidedGuessesAreLeftOpen() {
+        val source = ChatSource("com.android.chrome", "nightowl-social.example")
+
+        val conversation = CaptureFlow.conversationOf(ChatExtractor.extract(datingPage, chatArea = chatArea).lines, CaptureMethod.SCREEN_READING, source)!!
+
+        assertEquals(listOf("MOONL1GHT", "NightOwl_88"), conversation.names)
+        assertEquals(List(4) { CapturedSender.UNKNOWN }, conversation.messages.map { it.sender })
+        assertEquals(source, conversation.source)
     }
 }

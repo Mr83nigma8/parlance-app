@@ -7,11 +7,19 @@
     <!-- The floating bubble. -->
     <string name="assist_bubble_letter">P</string>
     <string name="assist_bubble_busy">…</string>
-    <string name="assist_bubble_description">Parlance bubble. Tap to read the chat on screen and get reply ideas. Drag to move.</string>
+    <string name="assist_bubble_description">Parlance bubble. Tap to read the chat on screen and get reply ideas. Touch and hold to choose the chat area. Drag to move.</string>
     <string name="assist_dismiss_target">✕</string>
     <string name="assist_dismiss_target_description">Drop the bubble here to turn it off</string>
     <string name="assist_bubble_hidden_toast">Bubble turned off. Turn it on again in Parlance\'s Settings.</string>
     <string name="assist_no_chat_on_screen">Open a chat in another app, then tap the bubble.</string>
+
+    <!-- The chat-area frame (issue #61). -->
+    <string name="assist_frame_hint">Drag the frame and its corners so it covers only the messages, then tap Done. Parlance remembers it for this app or website.</string>
+    <string name="assist_frame_done">Done</string>
+    <string name="assist_frame_whole_screen">Whole screen</string>
+    <string name="assist_frame_cancel">Cancel</string>
+    <string name="assist_frame_description">Chat area. Drag its corners and sides so it covers only the messages.</string>
+    <string name="assist_frame_needs_screen_reading">Turn on screen reading in Parlance\'s Settings to choose the chat area.</string>
 
     <!-- The screenshot backup. -->
     <string name="assist_capture_channel">Screenshot reading</string>

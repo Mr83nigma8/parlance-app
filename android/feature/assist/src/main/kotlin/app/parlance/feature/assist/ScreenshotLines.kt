@@ -15,7 +15,8 @@ object ScreenshotLines {
 
     /**
      * Each block becomes one message (its wrapped lines joined with spaces), except lines that
-     * are only a time or status, which become left-out labels. Text whose middle is in the
+     * are only a time or status, and the page's own text such as a banner or notice, which become
+     * left-out labels. Text whose middle is in the
      * status bar band ([topBar] pixels) or navigation bar band ([bottomBar]) is left out too.
      * Senders are guessed from the position across the whole picture ([image]).
      */
@@ -32,7 +33,8 @@ object ScreenshotLines {
             for (line in block.lines) {
                 val text = TextCleanup.normalize(line.text)
                 if (text.isEmpty()) continue
-                if (TextCleanup.labelKind(text) == TextCleanup.LabelKind.TIME_OR_STATUS) {
+                val kind = TextCleanup.labelKind(text)
+                if (kind == TextCleanup.LabelKind.TIME_OR_STATUS || kind == TextCleanup.LabelKind.PAGE) {
                     items += Item(text, line.bounds, label = true)
                 } else {
                     content += text to line.bounds
@@ -40,7 +42,9 @@ object ScreenshotLines {
             }
             if (content.isNotEmpty()) {
                 val bounds = content.map { it.second }.reduce { a, b -> a.union(b) }
-                items += Item(content.joinToString(" ") { it.first }, bounds, label = false)
+                val joined = content.joinToString(" ") { it.first }
+                // A notice or banner often wraps over several lines of one block (issue #61).
+                items += Item(joined, bounds, label = TextCleanup.labelKind(joined) == TextCleanup.LabelKind.PAGE)
             }
         }
         return LineOrdering.order(items, rtl) { it.bounds }.map { item ->

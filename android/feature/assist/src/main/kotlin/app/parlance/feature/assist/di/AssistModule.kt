@@ -1,8 +1,10 @@
 package app.parlance.feature.assist.di
 
 import android.content.Context
+import app.parlance.core.common.ChatAreaFrames
 import app.parlance.core.common.ConversationHandoff
 import app.parlance.feature.assist.AndroidAssistSetup
+import app.parlance.feature.assist.AssistReader
 import app.parlance.feature.assist.AssistSetup
 import app.parlance.feature.assist.ReplyScreenLauncher
 import dagger.Module
@@ -13,7 +15,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import javax.inject.Singleton
 
-/** Screen reading and the bubble, for Settings. */
+/** Screen reading and the bubble, for Settings, and the chat-area frame, for the reply screen. */
 @Module
 @InstallIn(SingletonComponent::class)
 object AssistModule {
@@ -21,6 +23,11 @@ object AssistModule {
     @Provides
     @Singleton
     fun provideAssistSetup(@ApplicationContext context: Context): AssistSetup = AndroidAssistSetup(context)
+
+    /** The reply screen's Adjust chat area (issue #61): the frame over the app the chat came from. */
+    @Provides
+    fun provideChatAreaFrames(@ApplicationContext context: Context): ChatAreaFrames =
+        ChatAreaFrames { source -> AssistReader.adjustChatArea(context, source) }
 }
 
 /**

@@ -8,8 +8,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.parlance.core.common.ChatAreaFrames
+import app.parlance.core.common.ChatSource
 import app.parlance.core.common.ConversationHandoff
+import app.parlance.core.common.MyUsernames
+import app.parlance.core.common.OwnUsername
 import app.parlance.core.common.ReplyHandoff
+import app.parlance.core.common.Usernames
 import app.parlance.core.gateway.ChatLine
 import app.parlance.core.gateway.ChatReadLimits
 import app.parlance.core.gateway.ChatReadOutcome
@@ -31,6 +36,7 @@ import app.parlance.feature.keyboard.KeyboardSetup
 import app.parlance.feature.keyboard.readiness
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
@@ -55,6 +61,22 @@ sealed interface ChatNotice {
 
     /** Gemini found no chat messages in the screenshots. */
     data object NothingFound : ChatNotice
+}
+
+/** A username found in a chat read from the screen (issue #61), and who it is: null until the owner says. [toString] leaves the name out. */
+data class NameChip(val name: String, val role: Speaker?) {
+    override fun toString(): String = "NameChip(role=$role)"
+}
+
+/** What became of the owner's username after That's me (issue #61). */
+sealed interface UsernameNote {
+    /** Saved, encrypted, as his username on [platform]. [toString] leaves the platform out. */
+    data class Saved(val platform: String) : UsernameNote {
+        override fun toString(): String = "Saved"
+    }
+
+    /** It couldn't be saved: he can add it in Settings. */
+    data object NotSaved : UsernameNote
 }
 
 /** Pictures that weren't added: [unreadable] couldn't be opened, [overLimit] didn't fit one reading. */
@@ -90,6 +112,11 @@ data class ReplyUiState(
     val canRemoveMessages: Boolean = true,
     /** The removal that Undo would reverse, by number, or null when there's nothing to undo. */
     val undoableRemoval: Int? = null,
+    /** Usernames found in the chat read from the screen, with who each is (issue #61). */
+    val names: List<NameChip> = emptyList(),
+    val usernameNote: UsernameNote? = null,
+    /** The chat was read from another app's screen, so its chat area can be adjusted (issue #61). */
+    val canAdjustChatArea: Boolean = false,
 ) {
     val canClear: Boolean
         get() = conversationText.isNotEmpty() || namesText.isNotEmpty() || messages.isNotEmpty() ||
@@ -99,8 +126,8 @@ data class ReplyUiState(
     val canSend: Boolean get() = work == null
 
     override fun toString(): String =
-        "ReplyUiState(${messages.size} messages, ${screenshots.size} screenshots, goal=$goal, tone=$tone, " +
-            "work=$work, outcome=$outcome)"
+        "ReplyUiState(${messages.size} messages, ${screenshots.size} screenshots, ${names.size} names, goal=$goal, " +
+            "tone=$tone, work=$work, outcome=$outcome)"
 }
 
 /**
@@ -113,6 +140,11 @@ data class ReplyUiState(
  * Gemini reads screenshots with their senders, and works out who sent each unlabelled line, but
  * only when the owner taps. Lines labelled by hand keep their labels. Every sender is fixed with a
  * tap, and reply ideas use the fixed conversation.
+ *
+ * A chat read from a website's screen (issue #61) can hold usernames: they're shown as chips, That's
+ * me or That's them labels every message under one, and That's me saves it, encrypted, as the
+ * owner's username there, so next time his messages are labelled by themselves. Working out senders
+ * also drops lines the page put there, such as banners and menus.
  */
 @HiltViewModel
 class ReplyViewModel @Inject constructor(
@@ -123,6 +155,8 @@ class ReplyViewModel @Inject constructor(
     capturedConversations: ConversationHandoff,
     private val keyboardSetup: KeyboardSetup,
     private val screenshotPreparer: ScreenshotPreparer,
+    private val myUsernames: MyUsernames,
+    private val chatAreas: ChatAreaFrames,
 ) : ViewModel() {
 
     /** The chat read from the screen or from screenshots. */
@@ -159,6 +193,25 @@ class ReplyViewModel @Inject constructor(
     private var beforeRemoval by mutableStateOf<BeforeRemoval?>(null)
     private var removals = 0
 
+    /** The app or website the chat was read from (issue #61). */
+    private var chatSource by mutableStateOf<ChatSource?>(null)
+
+    /** Usernames found in the chat, as it writes them, in order. */
+    private var chatNames by mutableStateOf<List<String>>(emptyList())
+
+    /** Who each username is, by [Usernames.key]: marked with a tap, known from Settings, or worked out. */
+    private var nameRoles by mutableStateOf<Map<String, Speaker>>(emptyMap())
+
+    /** Usernames the owner marked, or that Settings knows as his, by [Usernames.key]; the rest are guesses. */
+    private var settledNames by mutableStateOf<Set<String>>(emptySet())
+
+    /** The owner's usernames from Settings, once read. */
+    private var ownUsernames by mutableStateOf<List<OwnUsername>>(emptyList())
+
+    /** Usernames saved as the owner's from this chat, by [Usernames.key], so That's them can take one back. */
+    private var savedHere by mutableStateOf<Set<String>>(emptySet())
+    private var usernameNote by mutableStateOf<UsernameNote?>(null)
+
     private val parsed by derivedStateOf { ConversationParser.parse(conversationText) }
 
     /** The text field's lines with their senders: labels first, then decisions, else not known yet. */
@@ -180,9 +233,20 @@ class ReplyViewModel @Inject constructor(
 
     private val names by derivedStateOf { namesText.split(',') }
 
-    /** The request that works out the missing senders, or null when every sender a reply needs is known. */
+    /** Names hidden from Gemini: those typed in Names to hide, and the usernames found in the chat. */
+    private val hiddenNames by derivedStateOf { names + chatNames }
+
+    /**
+     * The request that works out the missing senders, or null when every sender a reply needs is known.
+     * Lines read from the screen may turn out not to be messages; the owner's usernames are hidden as his.
+     */
     private val sortRequest by derivedStateOf {
-        SenderSortRequestBuilder.build(messages.map { ChatLine(it.speaker, it.text) }, names)
+        SenderSortRequestBuilder.build(
+            lines = readChat.map { ChatLine(it.speaker, it.text, author = it.author, fromScreen = true) } +
+                typedLines.map { ChatLine(it.speaker, it.text) },
+            names = hiddenNames,
+            ownNames = ownUsernames.map { it.username },
+        )
     }
 
     /** Messages with a sender, as a reply request. Any without one are older than a reply uses. */
@@ -191,7 +255,7 @@ class ReplyViewModel @Inject constructor(
             messages = messages.mapNotNull { message -> message.speaker?.let { ConversationMessage(it, message.text) } },
             goal = goal,
             tone = tone,
-            names = names,
+            names = hiddenNames,
         )
     }
 
@@ -219,6 +283,9 @@ class ReplyViewModel @Inject constructor(
             pickNote = pickNote,
             canRemoveMessages = canRemoveMessages,
             undoableRemoval = beforeRemoval?.id,
+            names = chatNames.map { NameChip(it, nameRoles[Usernames.key(it)]) },
+            usernameNote = usernameNote,
+            canAdjustChatArea = chatSource != null && (origin == ChatOrigin.SCREEN_READING || origin == ChatOrigin.ASSIST_SCREENSHOT),
         )
     }
 
@@ -239,8 +306,13 @@ class ReplyViewModel @Inject constructor(
             // if they'd been picked with Add screenshots, and nothing is sent until Read is tapped.
             sharedScreenshots.isNotEmpty() -> addScreenshots(sharedScreenshots)
             captured != null -> {
-                readChat = ConversationParser.fromCapture(captured.messages).takeLast(MAX_MESSAGES)
+                // Usernames on lines of their own leave the chat and name the messages below them (issue #61).
+                val found = captured.names.filter { it.isNotBlank() }
+                readChat = ChatNames.attribute(ConversationParser.fromCapture(captured.messages), found).takeLast(MAX_MESSAGES)
+                chatNames = ChatNames.inUse(found, readChat)
+                chatSource = captured.source
                 origin = captured.method.toOrigin()
+                loadOwnUsernames()
             }
         }
     }
@@ -289,6 +361,7 @@ class ReplyViewModel @Inject constructor(
     fun onSwapSpeakers() {
         settleRemoval()
         readChat = readChat.map { it.switched() }
+        nameRoles = nameRoles.mapValues { (_, speaker) -> speaker.other }
         if (parsed.labelled) {
             conversationText = ConversationParser.labelled(typedLines.map { it.switched() })
             decidedLines = emptyMap()
@@ -349,6 +422,140 @@ class ReplyViewModel @Inject constructor(
         beforeRemoval = null
     }
 
+    /**
+     * That's me or That's them on found username [index] (issue #61): every message under it gets that
+     * sender. That's me also saves it, encrypted, as the owner's username on this app or website;
+     * That's them takes back one saved from this chat by mistake. With his username known and one
+     * other name left, that one is the other person's.
+     */
+    fun onMarkName(index: Int, speaker: Speaker) {
+        val name = chatNames.getOrNull(index) ?: return
+        settleRemoval()
+        settledNames = settledNames + Usernames.key(name)
+        mark(name, speaker)
+        if (speaker == Speaker.ME) {
+            rememberAsMine(name)
+        } else if (Usernames.key(name) in savedHere) {
+            forgetAsMine(name)
+        }
+        inferTheOtherPerson()
+    }
+
+    /**
+     * Adjust chat area (issue #61): shows the chat-area frame over the app this chat was read from.
+     * True once it shows, and the screen then closes so the app is under the frame.
+     */
+    fun onAdjustChatArea(): Boolean {
+        val source = chatSource ?: return false
+        return chatAreas.adjust(source)
+    }
+
+    private fun mark(name: String, speaker: Speaker) {
+        nameRoles = nameRoles + (Usernames.key(name) to speaker)
+        readChat = readChat.map { if (Usernames.same(it.author, name)) it.copy(speaker = speaker) else it }
+    }
+
+    /**
+     * One username left that nobody has settled is worked out, as a guess a tap fixes: the other
+     * person's when the owner's own is among the rest; with just two names, the opposite of the other.
+     */
+    private fun inferTheOtherPerson() {
+        val open = chatNames.filter { Usernames.key(it) !in settledNames }
+        if (open.size != 1) return
+        val settled = chatNames.filter { Usernames.key(it) in settledNames }
+        val role = when {
+            settled.any { nameRoles[Usernames.key(it)] == Speaker.ME } -> Speaker.THEM
+            settled.size == 1 && nameRoles[Usernames.key(settled.single())] == Speaker.THEM -> Speaker.ME
+            else -> return
+        }
+        mark(open.single(), role)
+    }
+
+    /** Reads the owner's usernames from Settings, then labels his messages with them. */
+    private fun loadOwnUsernames() {
+        if (readChat.isEmpty()) return
+        viewModelScope.launch {
+            val loaded = try {
+                myUsernames.load()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (unreadable: Exception) {
+                null
+            }
+            ownUsernames = loaded.orEmpty()
+            applyOwnUsernames()
+        }
+    }
+
+    /**
+     * The owner's usernames label his messages: a line that's only one of them names the messages below
+     * it, even when the reading didn't spot it as a name, and his names are marked as his.
+     */
+    private fun applyOwnUsernames() {
+        val mine = ownUsernames.map { it.username }
+        if (mine.isEmpty() || readChat.isEmpty()) return
+        val unseen = mine.mapNotNull { own ->
+            readChat.firstOrNull { Usernames.same(it.text, own) }?.text?.trim()
+                ?.takeIf { written -> chatNames.none { Usernames.same(it, written) } }
+        }
+        if (unseen.isNotEmpty()) {
+            readChat = ChatNames.attribute(readChat, unseen)
+            chatNames = ChatNames.inUse(chatNames + unseen, readChat)
+        }
+        for (name in chatNames) {
+            val key = Usernames.key(name)
+            if (key !in settledNames && mine.any { Usernames.same(it, name) }) {
+                settledNames = settledNames + key
+                mark(name, Speaker.ME)
+            }
+        }
+        inferTheOtherPerson()
+    }
+
+    /** Saves [name] as the owner's username where this chat was read, unless it's saved already. */
+    private fun rememberAsMine(name: String) {
+        val platform = chatSource?.platform ?: return
+        if (ownUsernames.any { Usernames.same(it.username, name) }) return
+        val username = OwnUsername(platform, name.trim())
+        viewModelScope.launch {
+            val saved = try {
+                val stored = myUsernames.load()
+                // Saved ones that can't be read are never written over.
+                stored != null && myUsernames.save(stored + username)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failed: Exception) {
+                false
+            }
+            if (saved) {
+                ownUsernames = ownUsernames + username
+                savedHere = savedHere + Usernames.key(name)
+                usernameNote = UsernameNote.Saved(platform)
+            } else {
+                usernameNote = UsernameNote.NotSaved
+            }
+        }
+    }
+
+    /** Takes back [name], saved as the owner's from this chat a moment ago. */
+    private fun forgetAsMine(name: String) {
+        val platform = chatSource?.platform ?: return
+        val isIt = { entry: OwnUsername -> entry.platform == platform && Usernames.same(entry.username, name) }
+        savedHere = savedHere - Usernames.key(name)
+        ownUsernames = ownUsernames.filterNot(isIt)
+        usernameNote = null
+        viewModelScope.launch {
+            try {
+                val stored = myUsernames.load() ?: return@launch
+                myUsernames.save(stored.filterNot(isIt))
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failed: Exception) {
+                // It stays saved; Settings can remove it.
+            }
+        }
+    }
+
     /** Asks Gemini who sent each message that has no sender yet. Sends the text only, and counts toward the daily cap. */
     fun onSortSenders() {
         val sorting = sortRequest ?: return
@@ -367,19 +574,48 @@ class ReplyViewModel @Inject constructor(
         return when (val result = chatReader.sortSenders(sorting)) {
             is SenderSortOutcome.Failed -> result.problem
             is SenderSortOutcome.Sorted -> {
-                val firstLine = readChat.size
+                val read = readChat
+                val firstLine = read.size
                 val lines = typedLines
                 val decided = decidedLines.toMutableMap()
+                val readSpeakers = HashMap<Int, Speaker>()
+                val notMessages = HashSet<Int>()
+                val nameLines = ArrayList<String>()
                 result.speakers.forEachIndexed { offset, speaker ->
                     val sent = sorting.lines[offset]
-                    val line = sorting.firstIndex + offset - firstLine
+                    if (sent.speaker != null) return@forEachIndexed
+                    val index = sorting.firstIndex + offset
+                    if (index < firstLine) {
+                        // A line read from the screen (issue #61), still waiting and holding the text Gemini saw.
+                        val bubble = read.getOrNull(index)
+                        if (bubble == null || bubble.speaker != null || bubble.text != sent.text) return@forEachIndexed
+                        when {
+                            offset in result.names -> nameLines += bubble.text.trim()
+                            speaker == null -> notMessages += index
+                            else -> readSpeakers[index] = speaker
+                        }
+                        return@forEachIndexed
+                    }
+                    val line = index - firstLine
                     // Only lines still waiting, and still holding the text Gemini saw.
-                    if (sent.speaker == null && lines.getOrNull(line)?.let { it.speaker == null && it.text == sent.text } == true) {
+                    if (speaker != null && lines.getOrNull(line)?.let { it.speaker == null && it.text == sent.text } == true) {
                         decided[line] = ChatBubble(speaker, sent.text)
                     }
                 }
                 decidedLines = decided
                 linesSortedByGemini = true
+                if (readSpeakers.isNotEmpty() || notMessages.isNotEmpty() || nameLines.isNotEmpty()) {
+                    // The page's own text leaves the chat; a username names the messages below it.
+                    readChat = read.mapIndexedNotNull { index, bubble ->
+                        if (index in notMessages) null else readSpeakers[index]?.let { bubble.copy(speaker = it) } ?: bubble
+                    }
+                    val newNames = nameLines.distinctBy { Usernames.key(it) }.filter { line -> chatNames.none { Usernames.same(it, line) } }
+                    if (newNames.isNotEmpty()) {
+                        readChat = ChatNames.attribute(readChat, newNames)
+                        chatNames = ChatNames.inUse(chatNames + newNames, readChat)
+                        applyOwnUsernames()
+                    }
+                }
                 null
             }
         }
@@ -459,6 +695,10 @@ class ReplyViewModel @Inject constructor(
             when (val result = chatReader.readScreenshots(reading)) {
                 is ChatReadOutcome.Read -> {
                     readChat = result.messages.map { ChatBubble(it.speaker, it.text) }.takeLast(MAX_MESSAGES)
+                    // Usernames found on the screen belonged to the chat this reading replaces.
+                    chatNames = emptyList()
+                    nameRoles = emptyMap()
+                    settledNames = emptySet()
                     origin = ChatOrigin.SCREENSHOTS
                     screenshotsRead = true
                     // Ideas for the chat read before don't fit this one.
@@ -563,6 +803,12 @@ class ReplyViewModel @Inject constructor(
     private fun forgetConversation() {
         readChat = emptyList()
         origin = null
+        chatSource = null
+        chatNames = emptyList()
+        nameRoles = emptyMap()
+        settledNames = emptySet()
+        savedHere = emptySet()
+        usernameNote = null
         conversationText = ""
         decidedLines = emptyMap()
         linesSortedByGemini = false

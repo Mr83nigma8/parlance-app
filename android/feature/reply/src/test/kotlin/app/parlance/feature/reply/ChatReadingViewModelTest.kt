@@ -60,6 +60,8 @@ class ChatReadingViewModelTest {
         ConversationHandoff(),
         FakeKeyboardSetup(),
         pictures,
+        FakeMyUsernames(),
+        FakeChatAreaFrames(),
     )
 
     private fun speakers(viewModel: ReplyViewModel) = viewModel.state.messages.map { it.speaker }

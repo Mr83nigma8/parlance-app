@@ -19,9 +19,12 @@ internal val GeminiJson: Json = Json {
  */
 internal val SuggestionsJson: Json = Json { ignoreUnknownKeys = false }
 
-/** One message as it's quoted to Gemini, the way the gateway quoted it. */
+/**
+ * One message as it's quoted to Gemini, the way the gateway quoted it. [author], the username shown
+ * with a message read from the screen (issue #61), is left out when there's none.
+ */
 @Serializable
-internal class MessageDto(val from: String, val text: String)
+internal class MessageDto(val from: String, val text: String, val author: String? = null)
 
 // The body of models.generateContent (https://ai.google.dev/api/generate-content).
 

@@ -85,4 +85,21 @@
     <string name="settings_privacy_screenshots">Screenshots you add on the reply screen go to Gemini only when you tap Read screenshots. Parlance sends smaller copies without the photo\'s details, such as where it was taken, but it can\'t hide names in a screenshot the way it hides typed names: Gemini sees what\'s on the screen, names and pictures included. Leave out any screenshot you\'d rather not send.</string>
     <string name="settings_privacy_paid_tier">Your key is on Gemini\'s paid tier, so Google doesn\'t use your messages to improve its products. Google keeps them for a limited time only to check for misuse, as its Gemini API terms describe.</string>
     <string name="settings_privacy_billing">See what you\'ve spent at aistudio.google.com/billing.</string>
+    <!-- My usernames (issue #61). -->
+    <string name="settings_usernames_title">My usernames</string>
+    <string name="settings_usernames_explainer">Your username on each site or app you chat on, so Parlance knows which messages are yours when it reads them from the screen. Kept encrypted on this phone. Gemini sees a stand-in instead of them, and they\'re never logged. Tapping That\'s me on a reading adds one here.</string>
+    <string name="settings_usernames_none">None yet.</string>
+    <string name="settings_usernames_unreadable">Your saved usernames can\'t be read on this phone any more. They\'re kept as they are; reading still works without them.</string>
+    <string name="settings_usernames_edit">Change</string>
+    <string name="settings_usernames_remove">Remove</string>
+    <string name="settings_usernames_add_title">Add a username</string>
+    <string name="settings_usernames_change_title">Change this username</string>
+    <string name="settings_usernames_platform">Site or app</string>
+    <string name="settings_usernames_platform_hint">For example, a website\'s name or address</string>
+    <string name="settings_usernames_username">Your username there</string>
+    <string name="settings_usernames_invalid">Use at most 40 characters for each.</string>
+    <string name="settings_usernames_save_failed">That couldn\'t be saved. Try again.</string>
+    <string name="settings_usernames_add">Add</string>
+    <string name="settings_usernames_save">Save</string>
+    <string name="settings_usernames_cancel">Cancel</string>
 </resources>

@@ -311,4 +311,54 @@ class ChatReaderTest {
         assertEquals(SenderSortOutcome.Failed(GeminiProblem.DailyLimitReached(1)), sort(request))
         assertEquals(1, server.requestCount)
     }
+
+    // Lines read from a website's screen (issue #61). Every line and name here is invented test data.
+
+    private val readFromScreen = listOf(
+        ChatLine(null, "MOONL1GHT", fromScreen = true),
+        ChatLine(null, "Hey you, love the profile pic", author = "MOONL1GHT", fromScreen = true),
+        ChatLine(Speaker.ME, "Thanks! Yours too", author = "NightOwl_88", fromScreen = true),
+        ChatLine(null, "Members online: 214", fromScreen = true),
+        ChatLine(null, "So what brings you here?"),
+    )
+
+    @Test
+    fun linesReadFromTheScreenMayBeNamesOrThePagesOwnTextAndTheOwnersNameIsHidden() {
+        respond(200, answer("""{"senders":["name","them","them","other","other"]}"""))
+        val request = SenderSortRequestBuilder.build(readFromScreen, names = listOf("MOONL1GHT"), ownNames = listOf("NightOwl_88"))!!
+
+        val outcome = sort(request)
+
+        val json = sentJson()
+        val quoted = json["contents"]!!.jsonArray.single().jsonObject["parts"]!!.jsonArray[0].jsonObject["text"]!!.jsonPrimitive.content
+        assertTrue(quoted, """{"from":"unknown","text":"Hey you, love the profile pic","author":"[[PERSON_1]]"}""" in quoted)
+        assertTrue(quoted, """{"from":"me","text":"Thanks! Yours too","author":"[[OWNER_1]]"}""" in quoted)
+        assertFalse("The owner's username was sent", "NightOwl_88" in json.toString())
+        assertFalse("A username was sent", "MOONL1GHT" in json.toString())
+        val rules = json["systemInstruction"]!!.jsonObject["parts"]!!.jsonArray[0].jsonObject["text"]!!.jsonPrimitive.content
+        assertTrue("[[OWNER_1]]" in rules)
+        assertTrue("\"$NAME_LINE\"" in rules && "\"$NOT_A_MESSAGE\"" in rules)
+        val schema = json["generationConfig"]!!.jsonObject["responseFormat"]!!.jsonObject["text"]!!.jsonObject["schema"]
+        assertEquals(SortPrompt.schema(5, allowNonMessages = true), schema)
+        val choices = SortPrompt.schema(5, allowNonMessages = true)["properties"]!!.jsonObject["senders"]!!.jsonObject["items"]!!
+            .jsonObject["enum"]!!.jsonArray.map { it.jsonPrimitive.content }
+        assertEquals(listOf("me", "them", NAME_LINE, NOT_A_MESSAGE), choices)
+
+        // The username and the page's own text aren't messages; the known sender stays; the typed line
+        // that Gemini called the page's text is left undecided rather than dropped.
+        assertEquals(SenderSortOutcome.Sorted(listOf(null, Speaker.THEM, Speaker.ME, null, null), names = setOf(0)), outcome)
+    }
+
+    @Test
+    fun pastedTextAloneCanNeverComeBackAsANameOrThePagesText() {
+        val request = SenderSortRequestBuilder.build(pasted)!!
+        assertFalse(request.mayHoldNonMessages)
+        val rules = SortPrompt.build(pasted, "testnonce").systemInstruction
+        assertFalse("\"$NOT_A_MESSAGE\"" in rules || "\"$NAME_LINE\"" in rules)
+
+        respond(200, answer("""{"senders":["them","me","other"]}"""))
+        assertEquals(SenderSortOutcome.Failed(GeminiProblem.Unavailable), sort(request))
+        assertEquals(listOf("me", "them"), SortPrompt.schema(3)["properties"]!!.jsonObject["senders"]!!.jsonObject["items"]!!
+            .jsonObject["enum"]!!.jsonArray.map { it.jsonPrimitive.content })
+    }
 }

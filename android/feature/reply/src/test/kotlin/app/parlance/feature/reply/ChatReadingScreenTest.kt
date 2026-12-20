@@ -78,6 +78,8 @@ class ChatReadingScreenTest {
             ConversationHandoff(),
             FakeKeyboardSetup(),
             FakeScreenshotPreparer(),
+            FakeMyUsernames(),
+            FakeChatAreaFrames(),
         )
         composeRule.setContent {
             ParlanceTheme {

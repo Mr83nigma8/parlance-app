@@ -44,6 +44,18 @@
     <string name="reply_capture_screen">Read from your screen. Me and Them are guesses: tap a message under Who said what to switch it.</string>
     <string name="reply_capture_screenshot">Read from a screenshot. Me and Them are guesses: tap a message under Who said what to switch it.</string>
     <string name="reply_capture_read_screenshot">Wrong or missing? Read a screenshot instead</string>
+    <!-- The chat-area frame (issue #61). -->
+    <string name="reply_adjust_chat_area_hint">Picked up text from around the chat? Frame just the messages, and Parlance reads only those here from now on.</string>
+    <string name="reply_adjust_chat_area">Adjust chat area</string>
+    <!-- Who's who (issue #61): usernames found in the chat. -->
+    <string name="reply_who_title">Who\'s who</string>
+    <string name="reply_who_hint">Usernames Parlance found in this chat. Tap one choice for each, and every message under that name gets its sender.</string>
+    <string name="reply_name_mine">That\'s me</string>
+    <string name="reply_name_theirs">That\'s them</string>
+    <string name="reply_username_saved">Saved as your username on %1$s, so next time your messages are known. Change it in Settings.</string>
+    <string name="reply_username_not_saved">Your username couldn\'t be saved. You can add it in Settings, under My usernames.</string>
+    <!-- A bubble's sender with the username it was shown under, such as "Them · Velvet_Fox". -->
+    <string name="reply_speaker_with_author">%1$s · %2$s</string>
     <!-- Read with Gemini (issue #51). -->
     <string name="reply_capture_screenshots">Read from your screenshots by Gemini. Me and Them are guesses: tap a message under Who said what to switch it.</string>
     <string name="reply_capture_sorted">Gemini worked out who sent each message. Me and Them are guesses: tap a message under Who said what to switch it.</string>

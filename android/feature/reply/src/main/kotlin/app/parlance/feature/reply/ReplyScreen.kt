@@ -1,6 +1,7 @@
 package app.parlance.feature.reply
 
 import android.content.ActivityNotFoundException
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -115,6 +116,21 @@ object ReplyScreenTags {
     /** Under that note: read one screenshot instead, when screen reading got the chat wrong. */
     const val READ_SCREENSHOT = "reply_read_screenshot"
 
+    /** Under that note: show the chat-area frame over the app the chat came from (issue #61). */
+    const val ADJUST_CHAT_AREA = "reply_adjust_chat_area"
+
+    /** Usernames found in the chat, each with That's me and That's them (issue #61). */
+    const val WHO_IS_WHO = "reply_who_is_who"
+
+    /** Says the owner's username was saved, or couldn't be. */
+    const val USERNAME_NOTE = "reply_username_note"
+
+    /** That's me, for found username [index]. */
+    fun nameMine(index: Int): String = "reply_name_mine_$index"
+
+    /** That's them, for found username [index]. */
+    fun nameTheirs(index: Int): String = "reply_name_theirs_$index"
+
     /** Opens Android's photo picker for up to 10 screenshots (issue #51). */
     const val ADD_SCREENSHOTS = "reply_add_screenshots"
 
@@ -185,6 +201,8 @@ object ReplyScreenTags {
  *
  * A chat read from the screen with Parlance's bubble arrives with a note that Me and Them are
  * guesses. [onReadScreenshotInstead], when given, offers to read one screenshot of it instead.
+ * **Adjust chat area** shows the chat-area frame over the app it came from and closes this screen,
+ * and usernames found in it are offered as That's me and That's them (issue #61).
  */
 @Composable
 fun ReplyScreen(
@@ -195,6 +213,7 @@ fun ReplyScreen(
     viewModel: ReplyViewModel = hiltViewModel(),
 ) {
     val context = LocalContext.current
+    val activity = LocalActivity.current
     val clipLabel = stringResource(R.string.reply_clip_label)
     // Android's photo picker: the owner chooses the pictures, and Parlance gets only those.
     val pickScreenshots = rememberLauncherForActivityResult(
@@ -240,6 +259,9 @@ fun ReplyScreen(
         onUseWithKeyboard = viewModel::onUseWithKeyboard,
         onOpenKeyboardList = { openKeyboardList(context) },
         onReadScreenshotInstead = onReadScreenshotInstead,
+        // The frame goes over the chat app, so this screen closes once it shows.
+        onAdjustChatArea = { if (viewModel.onAdjustChatArea()) activity?.finish() },
+        onMarkName = viewModel::onMarkName,
         paneLayout = currentPaneLayout(),
         modifier = modifier,
     )
@@ -270,6 +292,8 @@ private fun ReplyContent(
     onUseWithKeyboard: (Int) -> Unit,
     onOpenKeyboardList: () -> Unit,
     onReadScreenshotInstead: (() -> Unit)?,
+    onAdjustChatArea: () -> Unit,
+    onMarkName: (Int, Speaker) -> Unit,
     paneLayout: PaneLayout,
     modifier: Modifier = Modifier,
 ) {
@@ -289,7 +313,10 @@ private fun ReplyContent(
             spacing = 16.dp,
             first = {
                 Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    state.origin?.let { origin -> CaptureNote(origin, onReadScreenshotInstead) }
+                    state.origin?.let { origin ->
+                        CaptureNote(origin, onReadScreenshotInstead, onAdjustChatArea.takeIf { state.canAdjustChatArea })
+                    }
+                    if (state.names.isNotEmpty()) WhoIsWho(state, onMarkName)
                     ConversationInput(
                         text = state.conversationText,
                         hasMessages = state.messages.isNotEmpty(),
@@ -402,7 +429,7 @@ private fun TopBar(canClear: Boolean, onBack: () -> Unit, onOpenSettings: () -> 
  * them, and after screen reading offer a screenshot instead.
  */
 @Composable
-private fun CaptureNote(origin: ChatOrigin, onReadScreenshotInstead: (() -> Unit)?) {
+private fun CaptureNote(origin: ChatOrigin, onReadScreenshotInstead: (() -> Unit)?, onAdjustChatArea: (() -> Unit)?) {
     Column(
         modifier = Modifier.fillMaxWidth().testTag(ReplyScreenTags.CAPTURE_NOTE),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -422,6 +449,74 @@ private fun CaptureNote(origin: ChatOrigin, onReadScreenshotInstead: (() -> Unit
             OutlinedButton(onClick = onReadScreenshotInstead, modifier = Modifier.testTag(ReplyScreenTags.READ_SCREENSHOT)) {
                 Text(stringResource(R.string.reply_capture_read_screenshot))
             }
+        }
+        if (onAdjustChatArea != null) {
+            Text(
+                text = stringResource(R.string.reply_adjust_chat_area_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            OutlinedButton(onClick = onAdjustChatArea, modifier = Modifier.testTag(ReplyScreenTags.ADJUST_CHAT_AREA)) {
+                Text(stringResource(R.string.reply_adjust_chat_area))
+            }
+        }
+    }
+}
+
+/**
+ * Who's who (issue #61): the usernames found in the chat, each with That's me and That's them. One
+ * tap labels every message under that name; That's me also saves it as the owner's username there.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun WhoIsWho(state: ReplyUiState, onMarkName: (Int, Speaker) -> Unit) {
+    Column(
+        modifier = Modifier.fillMaxWidth().testTag(ReplyScreenTags.WHO_IS_WHO),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Text(text = stringResource(R.string.reply_who_title), style = MaterialTheme.typography.titleMedium)
+        Text(
+            text = stringResource(R.string.reply_who_hint),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        state.names.forEachIndexed { index, chip ->
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text(
+                    text = chip.name,
+                    style = MaterialTheme.typography.titleSmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.align(Alignment.CenterVertically).widthIn(max = 200.dp),
+                )
+                FilterChip(
+                    selected = chip.role == Speaker.ME,
+                    onClick = { onMarkName(index, Speaker.ME) },
+                    label = { Text(stringResource(R.string.reply_name_mine)) },
+                    modifier = Modifier.testTag(ReplyScreenTags.nameMine(index)),
+                )
+                FilterChip(
+                    selected = chip.role == Speaker.THEM,
+                    onClick = { onMarkName(index, Speaker.THEM) },
+                    label = { Text(stringResource(R.string.reply_name_theirs)) },
+                    modifier = Modifier.testTag(ReplyScreenTags.nameTheirs(index)),
+                )
+            }
+        }
+        state.usernameNote?.let { note ->
+            Text(
+                text = when (note) {
+                    is UsernameNote.Saved -> stringResource(R.string.reply_username_saved, note.platform)
+                    UsernameNote.NotSaved -> stringResource(R.string.reply_username_not_saved)
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = if (note == UsernameNote.NotSaved) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.testTag(ReplyScreenTags.USERNAME_NOTE),
+            )
         }
     }
 }
@@ -718,14 +813,16 @@ private fun Bubble(index: Int, message: ChatBubble, canRemove: Boolean, onSwitch
                 .padding(horizontal = 12.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
+            val who = stringResource(
+                when (speaker) {
+                    Speaker.ME -> R.string.reply_speaker_me
+                    Speaker.THEM -> R.string.reply_speaker_them
+                    null -> R.string.reply_speaker_unknown
+                },
+            )
             Text(
-                text = stringResource(
-                    when (speaker) {
-                        Speaker.ME -> R.string.reply_speaker_me
-                        Speaker.THEM -> R.string.reply_speaker_them
-                        null -> R.string.reply_speaker_unknown
-                    },
-                ),
+                // With the username it was shown under, when the chat came from a website (issue #61).
+                text = message.author?.let { stringResource(R.string.reply_speaker_with_author, who, it) } ?: who,
                 style = MaterialTheme.typography.labelSmall,
                 color = if (speaker == Speaker.ME) colors.onPrimaryContainer else colors.onSurfaceVariant,
             )

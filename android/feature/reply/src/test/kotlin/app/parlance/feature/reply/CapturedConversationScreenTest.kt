@@ -67,6 +67,8 @@ class CapturedConversationScreenTest {
             captures,
             FakeKeyboardSetup(),
             FakeScreenshotPreparer(),
+            FakeMyUsernames(),
+            FakeChatAreaFrames(),
         )
         composeRule.setContent {
             ParlanceTheme {
