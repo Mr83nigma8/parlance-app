@@ -30,6 +30,7 @@ class WelcomeScreenTest {
                     appName = "Parlance",
                     versionName = "0.1.0",
                     onGetReplyIdeas = {},
+                    onOpenPeople = {},
                 )
             }
         }
@@ -50,12 +51,30 @@ class WelcomeScreenTest {
                     appName = "Parlance",
                     versionName = "0.1.0",
                     onGetReplyIdeas = { opened++ },
+                    onOpenPeople = {},
                 )
             }
         }
 
         composeRule.onNodeWithText("Get reply ideas").assertIsDisplayed().performClick()
 
+        assertEquals(1, opened)
+    }
+
+    @Test
+    fun thePeopleButtonOpensPeople() {
+        var opened = 0
+        composeRule.setContent {
+            ParlanceTheme {
+                WelcomeScreen(
+                    appName = "Parlance",
+                    versionName = "0.1.0",
+                    onGetReplyIdeas = {},
+                    onOpenPeople = { opened++ },
+                )
+            }
+        }
+        composeRule.onNodeWithText("People").assertIsDisplayed().performClick()
         assertEquals(1, opened)
     }
 }

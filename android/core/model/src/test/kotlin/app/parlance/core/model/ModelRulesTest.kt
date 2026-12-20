@@ -88,4 +88,16 @@ class ModelRulesTest {
         assertNull(Provenance.fromKey("confirmed"))
         assertNull(FactCategory.fromKey("NOTE"))
     }
+
+    @Test
+    fun storedCategoryKeysNeverChange() {
+        // These keys are in the owner's vault: renaming one would hide his details under Other.
+        assertEquals(
+            listOf(
+                "note", "nickname", "birthday", "favorite", "interest", "activity", "date_idea", "event",
+                "preference", "goal", "other", "favorite_color", "favorite_food", "hobby",
+            ),
+            FactCategory.entries.map { it.key },
+        )
+    }
 }
