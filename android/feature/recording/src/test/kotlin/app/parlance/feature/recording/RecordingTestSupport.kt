@@ -1,8 +1,10 @@
 package app.parlance.feature.recording
 
+import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Looper
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.sqlite.driver.AndroidSQLiteDriver
 import app.parlance.core.common.ConversationHandoff
 import app.parlance.core.gateway.CapRecord
@@ -33,7 +35,9 @@ internal val TEST_VIDEO: Uri = Uri.parse("content://test.recordings/1")
 
 /** TEST ONLY: generated frames, whose bytes name them so tests can see which were sent. */
 internal fun testFrames(count: Int): List<RecordedFrame> =
-    List(count) { RecordedFrame(ChatImage("image/jpeg", "TEST-FRAME-$it".toByteArray()), ImageBitmap(9, 16), gapBefore = it == 1) }
+    List(count) { RecordedFrame(ChatImage("image/jpeg", "TEST-FRAME-$it".toByteArray()), thumbnail(), gapBefore = it == 1) }
+
+private fun thumbnail(): ImageBitmap = Bitmap.createBitmap(9, 16, Bitmap.Config.ARGB_8888).asImageBitmap()
 
 internal fun ScreenshotReading.frameNumbers(): List<Int> =
     screenshots.map { String(it.single().bytes).substringAfterLast('-').toInt() }
