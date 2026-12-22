@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="recording_title">Screen recording</string>
+    <string name="recording_back">Back</string>
+    <string name="recording_cancel">Cancel</string>
+
+    <!-- Choosing a video. -->
+    <string name="recording_pick">Add a screen recording of a chat or a profile. Parlance picks the clear pictures in it, and you choose what to do with them.</string>
+    <string name="recording_pick_person">Add a screen recording of %1$s\'s profile or your chat with them, to suggest details for their page.</string>
+    <string name="recording_tips">Record up to 3 minutes. Scroll slowly, and stop for about a second on each screen.</string>
+    <string name="recording_choose">Choose a recording</string>
+    <string name="recording_privacy">The video stays on your phone, and Parlance never uses its sound. Nothing goes to Gemini until you\'ve checked the pictures.</string>
+
+    <!-- Working. -->
+    <string name="recording_finding">Finding clear pictures: %1$d%%</string>
+    <string name="recording_finding_note">This happens on your phone and can take a minute or two for a long recording. Keep Parlance open.</string>
+    <string name="recording_reading">Gemini is reading: part %1$d of %2$d</string>
+
+    <!-- Checking the pictures. -->
+    <string name="recording_review">%1$d of %2$d pictures ticked</string>
+    <string name="recording_review_note">Untick any you don\'t want to use.</string>
+    <plurals name="recording_left_out">
+        <item quantity="one">%1$d more picture didn\'t fit. For everything, record a shorter part.</item>
+        <item quantity="other">%1$d more pictures didn\'t fit. For everything, record shorter parts.</item>
+    </plurals>
+    <plurals name="recording_requests">
+        <item quantity="one">Reading them uses %1$d Gemini request. You have %2$d left today.</item>
+        <item quantity="other">Reading them uses %1$d Gemini requests. You have %2$d left today.</item>
+    </plurals>
+    <string name="recording_read_chat">Read the chat</string>
+    <string name="recording_build_profile">Suggest details for a person</string>
+    <string name="recording_suggest_for">Suggest details for %1$s</string>
+    <string name="recording_save_to_gallery">Save as screenshots</string>
+    <string name="recording_start_over">Choose another recording</string>
+    <string name="recording_review_privacy">Reading sends the ticked pictures to Gemini. Parlance can\'t hide the names in them. Screenshots you save go to your gallery, where Google Photos may back them up.</string>
+    <string name="recording_frame">Picture %1$d</string>
+    <string name="recording_gap">Something may be missing before this one.</string>
+
+    <!-- A chat was read. -->
+    <plurals name="recording_chat_ready">
+        <item quantity="one">Read %1$d message</item>
+        <item quantity="other">Read %1$d messages</item>
+    </plurals>
+    <string name="recording_chat_gaps">Something may be missing or repeated in these places:</string>
+    <string name="recording_chat_gap_after">After “%1$s”</string>
+    <plurals name="recording_chat_unsure">
+        <item quantity="one">For %1$d message, it isn\'t clear who sent it. Tap it on the next screen to set that.</item>
+        <item quantity="other">For %1$d messages, it isn\'t clear who sent them. Tap them on the next screen to set that.</item>
+    </plurals>
+    <string name="recording_use_chat">Use this chat</string>
+
+    <!-- Details for a person. -->
+    <string name="recording_choose_person">Who is this about?</string>
+    <string name="recording_no_people">Add the person in People first, then come back to this recording.</string>
+    <string name="recording_details_title">Details for %1$s</string>
+    <string name="recording_details_note">Check each one against its picture. Only what you save is kept.</string>
+    <string name="recording_detail_from">From picture %1$s</string>
+    <string name="recording_detail_differs">This is different from what you\'ve saved.</string>
+    <string name="recording_detail_saved">Saved to %1$s</string>
+    <string name="recording_platform">App or website</string>
+    <string name="recording_needs_platform">Type the app or website this username is for.</string>
+    <string name="recording_taken">That username is already linked in People.</string>
+    <string name="recording_not_saved">That couldn\'t be saved. Try again.</string>
+    <string name="recording_link_to">Link to %1$s</string>
+    <string name="recording_use_name">Use as their name</string>
+    <string name="recording_replace">Replace</string>
+    <string name="recording_save_detail">Save</string>
+    <string name="recording_dismiss">Not this one</string>
+    <string name="recording_done">Done</string>
+    <string name="recording_kind_name">Name</string>
+    <string name="recording_kind_username">Username</string>
+    <string name="recording_kind_age">Age</string>
+    <string name="recording_kind_birthday">Birthday</string>
+    <string name="recording_kind_bio">Bio</string>
+    <string name="recording_kind_interest">Interest</string>
+    <string name="recording_kind_hobby">Hobby</string>
+    <string name="recording_kind_favorite">Favorite</string>
+    <string name="recording_kind_preference">Preference</string>
+    <string name="recording_kind_goal">Goal</string>
+
+    <!-- What happened. -->
+    <string name="recording_too_long">That recording is longer than 3 minutes. Record a shorter one, or trim it in Gallery.</string>
+    <string name="recording_nothing_clear">No clear pictures in that one. Record it again, stopping for about a second on each screen.</string>
+    <string name="recording_unreadable">Parlance couldn\'t open that video.</string>
+    <string name="recording_no_picker">This phone has no photo picker. Share the recording to Parlance from Gallery instead.</string>
+    <string name="recording_no_messages">Gemini found no chat messages in those pictures.</string>
+    <string name="recording_no_details">Gemini found no details about the person in those pictures.</string>
+    <string name="recording_nothing_new">Everything in those pictures is already on their page.</string>
+    <string name="recording_under_18">This profile shows an age under 18, so Parlance won\'t suggest details from it.</string>
+    <string name="recording_vault_unavailable">Parlance couldn\'t open People. Try again.</string>
+    <plurals name="recording_saved">
+        <item quantity="one">Saved %1$d screenshot to your gallery, in Parlance.</item>
+        <item quantity="other">Saved %1$d screenshots to your gallery, in Parlance.</item>
+    </plurals>
+    <string name="recording_saved_some">Saved %1$d of %2$d screenshots. The rest couldn\'t be saved.</string>
+    <string name="recording_open_settings">Open Settings</string>
+    <string name="recording_problem_no_key">Add your Gemini API key in Settings first.</string>
+    <string name="recording_problem_key_unreadable">Parlance can\'t read your saved Gemini key. Open Settings and paste your key again.</string>
+    <string name="recording_problem_key_rejected">Gemini didn\'t accept your API key. Open Settings to test it, or paste it again.</string>
+    <string name="recording_problem_daily_limit">You\'ve used today\'s limit of %1$d requests. What\'s been read so far is kept while this screen is open. You can raise the limit in Settings.</string>
+    <string name="recording_problem_quota">Gemini says your key is out of quota or credit, or billing isn\'t set up for it. Check aistudio.google.com/billing, or try again later.</string>
+    <string name="recording_problem_no_connection">Couldn\'t reach Gemini. Check your internet connection and try again.</string>
+    <string name="recording_problem_needs_update">Gemini refused Parlance\'s request, so Parlance needs an update. Tell Claude what happened.</string>
+    <string name="recording_problem_blocked">Gemini\'s safety filters wouldn\'t read these pictures. Untick any that might be the reason and try again.</string>
+    <string name="recording_problem_unavailable">Gemini couldn\'t read them right now. Try again in a moment.</string>
+</resources>

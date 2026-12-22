@@ -23,6 +23,9 @@ enum class CaptureMethod {
 
     /** One screenshot, read with text recognition on the phone. */
     SCREENSHOT,
+
+    /** Gemini read frames of a screen recording that the owner approved (issue #118). */
+    RECORDING,
 }
 
 /** One message read from another app's screen. [toString] leaves the text out, so a stray log line can't leak a chat. */
@@ -78,6 +81,15 @@ class ConversationHandoff(
         clear()
         return conversation
     }
+
+    /**
+     * Like [take], but only for a chat read from a screen recording. A reply screen that's already
+     * open asks for it when it shows again, and must leave a chat read by the bubble alone: that one
+     * is for the new reply screen the bubble opens.
+     */
+    @Synchronized
+    fun takeRecording(): CapturedConversation? =
+        if (pending?.method == CaptureMethod.RECORDING) take() else null
 
     /** True while a conversation is waiting and hasn't expired. */
     @Synchronized

@@ -11,6 +11,7 @@ import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
+import app.parlance.feature.recording.RecordingTags
 import app.parlance.feature.reply.ReplyScreenTags
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -117,7 +118,8 @@ class ShareTargetTest {
 
     @Test
     fun parlanceIsntOfferedForOtherTypes() {
-        for (type in listOf("video/mp4", "application/pdf", "audio/mpeg")) {
+        assertEquals("Several videos", emptyList<String>(), targetsFor(picturesShare(listOf(picture("1")), type = "video/mp4")))
+        for (type in listOf("application/pdf", "audio/mpeg")) {
             assertEquals(type, emptyList<String>(), targetsFor(pictureShare(picture("1"), type = type)))
             assertEquals(type, emptyList<String>(), targetsFor(picturesShare(listOf(picture("1")), type = type)))
         }
@@ -212,5 +214,32 @@ class ShareTargetTest {
         val mixedList = Intent(Intent.ACTION_SEND_MULTIPLE).setType("image/*")
             .putParcelableArrayListExtra(Intent.EXTRA_STREAM, arrayListOf<Parcelable>(picture("1"), Bundle(), picture("2")))
         assertEquals(listOf(picture("1"), picture("2")), ShareIntents.sharedPictures(mixedList))
+    }
+
+    @Test
+    fun parlanceIsOfferedForOneScreenRecording() {
+        assertEquals(listOf(MainActivity::class.java.name), targetsFor(pictureShare(picture("1"), type = "video/mp4")))
+    }
+
+    @Test
+    fun readsOneSharedVideosAddress() {
+        assertEquals(picture("1"), ShareIntents.sharedVideo(pictureShare(picture("1"), type = "video/mp4")))
+        assertNull("Pictures aren't videos", ShareIntents.sharedVideo(pictureShare(picture("1"))))
+        assertNull(ShareIntents.sharedVideo(pictureShare(Uri.parse("file:///data/data/app.parlance/files/x.mp4"), type = "video/mp4")))
+        assertNull(ShareIntents.sharedVideo(Intent(Intent.ACTION_SEND).setType("video/mp4")))
+        assertNull(ShareIntents.sharedVideo(null))
+    }
+
+    @Test
+    fun aSharedVideoOpensTheRecordingScreenAndItsAddressIsNeverSaved() {
+        val share = pictureShare(Uri.parse("content://test.recordings/CANARY"), type = "video/mp4").setClass(context, MainActivity::class.java)
+
+        ActivityScenario.launch<MainActivity>(share).use { scenario ->
+            composeRule.onNodeWithTag(RecordingTags.BACK).assertExists()
+            val saved = Bundle()
+            scenario.onActivity { InstrumentationRegistry.getInstrumentation().callActivityOnSaveInstanceState(it, saved) }
+            assertFalse(saved.isEmpty)
+            assertFalse("Saved state holds the video's address", saved.mentions("CANARY"))
+        }
     }
 }

@@ -53,6 +53,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import app.parlance.core.designsystem.adaptive.MaxContentWidth
 import app.parlance.core.designsystem.adaptive.PaneLayout
 import app.parlance.core.designsystem.adaptive.currentPaneLayout
@@ -76,6 +77,9 @@ internal object PeopleTags {
     const val LOADING = "people_loading"
     const val PROBLEM = "people_problem"
     const val NOTICE = "people_notice"
+    /** Opens the screen recording screen for the open person (issue #118). */
+    const val ADD_RECORDING = "people_add_recording"
+
     const val PERSON_PAGE = "people_person_page"
     const val PERSON_NAME = "people_person_name"
     const val EDIT_NAME = "people_edit_name"
@@ -125,14 +129,22 @@ internal object PeopleTags {
  * page to the list. Folding or unfolding keeps the open person, the search and anything typed.
  *
  * @param onBack leaves People.
+ * @param onAddRecording opens the screen recording screen for one person (issue #118).
  */
 @Composable
 fun PeopleScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    onAddRecording: ((ConnectionId) -> Unit)? = null,
     viewModel: PeopleViewModel = hiltViewModel(),
 ) {
-    PeopleScreen(viewModel = viewModel, onBack = onBack, paneLayout = currentPaneLayout(), modifier = modifier)
+    PeopleScreen(
+        viewModel = viewModel,
+        onBack = onBack,
+        paneLayout = currentPaneLayout(),
+        modifier = modifier,
+        onAddRecording = onAddRecording,
+    )
 }
 
 /** The People screens for [paneLayout]; tests pass the layout to fold and unfold. */
@@ -142,7 +154,19 @@ internal fun PeopleScreen(
     onBack: () -> Unit,
     paneLayout: PaneLayout,
     modifier: Modifier = Modifier,
+    onAddRecording: ((ConnectionId) -> Unit)? = null,
 ) {
+    // Back from the recording screen, which may have added details: show them.
+    LifecycleResumeEffect(viewModel) {
+        viewModel.onScreenResumed()
+        onPauseOrDispose {}
+    }
+    val addRecording: ((ConnectionId) -> Unit)? = onAddRecording?.let { open ->
+        { id ->
+            viewModel.onLeavingToRecord()
+            open(id)
+        }
+    }
     val twoPanes = paneLayout == PaneLayout.TWO_PANE
     BackHandler(enabled = viewModel.handlesBack(twoPanes)) { viewModel.onBack(twoPanes) }
     val goBack = { if (!viewModel.onBack(twoPanes)) onBack() }
@@ -181,6 +205,7 @@ internal fun PeopleScreen(
                 listState = listState,
                 pageScroll = pageScroll,
                 openPage = openPage,
+                onAddRecording = addRecording,
             )
         }
     }
@@ -194,6 +219,7 @@ private fun ListAndDetail(
     listState: LazyListState,
     pageScroll: ScrollState,
     openPage: PersonPage?,
+    onAddRecording: ((ConnectionId) -> Unit)?,
 ) {
     val selectedId = viewModel.selectedId
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
@@ -208,7 +234,7 @@ private fun ListAndDetail(
             if (twoPanes) VerticalDivider()
             if (twoPanes || selectedId != null) {
                 Box(modifier = Modifier.weight(1f).fillMaxHeight().testTag(PeopleTags.DETAIL_PANE)) {
-                    DetailPane(viewModel = viewModel, openPage = openPage, pageScroll = pageScroll)
+                    DetailPane(viewModel = viewModel, openPage = openPage, pageScroll = pageScroll, onAddRecording = onAddRecording)
                 }
             }
         }
@@ -350,7 +376,12 @@ private fun EmptyVault(busy: Boolean, onAddPerson: () -> Unit) {
 }
 
 @Composable
-private fun DetailPane(viewModel: PeopleViewModel, openPage: PersonPage?, pageScroll: ScrollState) {
+private fun DetailPane(
+    viewModel: PeopleViewModel,
+    openPage: PersonPage?,
+    pageScroll: ScrollState,
+    onAddRecording: ((ConnectionId) -> Unit)?,
+) {
     val selectedId = viewModel.selectedId
     val page = viewModel.page
     when {
@@ -366,6 +397,7 @@ private fun DetailPane(viewModel: PeopleViewModel, openPage: PersonPage?, pageSc
             canMerge = viewModel.peopleCount > 1,
             scrollState = pageScroll,
             viewModel = viewModel,
+            onAddRecording = onAddRecording,
         )
         page is PageState.Problem && page.id == selectedId -> ProblemBox(page.problem, viewModel::onRetry)
         else -> LoadingBox()

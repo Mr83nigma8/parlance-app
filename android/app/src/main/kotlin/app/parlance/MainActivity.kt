@@ -13,6 +13,8 @@ import androidx.compose.ui.Modifier
 import androidx.navigation3.runtime.NavKey
 import app.parlance.core.designsystem.theme.ParlanceTheme
 import app.parlance.feature.assist.AssistReader
+import app.parlance.feature.recording.RecordingInbox
+import app.parlance.feature.recording.RecordingRoute
 import app.parlance.feature.reply.ReplyRoute
 import app.parlance.feature.reply.SharedConversationInbox
 import app.parlance.feature.welcome.WelcomeRoute
@@ -36,6 +38,9 @@ class MainActivity : ComponentActivity() {
     @Inject
     lateinit var sharedConversations: SharedConversationInbox
 
+    @Inject
+    lateinit var sharedRecordings: RecordingInbox
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
@@ -46,7 +51,10 @@ class MainActivity : ComponentActivity() {
         // memory as soon as it opens, while Android's permission to read them lasts (issue #57).
         val sharedPictures = ShareIntents.sharedPictures(intent)
         val openedByShare = ShareIntents.isTextShare(intent) || sharedPictures.isNotEmpty()
+        // A shared video opens the recording screen, which reads it in place (issue #118).
+        val sharedVideo = ShareIntents.sharedVideo(intent)
         if (savedInstanceState == null) {
+            sharedVideo?.let(sharedRecordings::deliver)
             ShareIntents.sharedText(intent)?.let(sharedConversations::deliver)
             if (sharedPictures.isNotEmpty()) sharedConversations.deliverScreenshots(sharedPictures)
         }
@@ -57,7 +65,11 @@ class MainActivity : ComponentActivity() {
         }
         // The bubble's chat waits in memory for the reply screen, which takes it when it opens.
         val openedByBubble = intent?.action == ACTION_REPLY_TO_CAPTURE
-        val startRoute: NavKey = if (openedByShare || openedByBubble) ReplyRoute else WelcomeRoute
+        val startRoute: NavKey = when {
+            sharedVideo != null -> RecordingRoute()
+            openedByShare || openedByBubble -> ReplyRoute
+            else -> WelcomeRoute
+        }
         setContent {
             ParlanceTheme {
                 Surface(modifier = Modifier.fillMaxSize()) {

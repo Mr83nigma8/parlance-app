@@ -174,6 +174,9 @@ object ReplyScreenTags {
     /** Opens Android's photo picker for up to 10 screenshots (issue #51). */
     const val ADD_SCREENSHOTS = "reply_add_screenshots"
 
+    /** Opens the screen recording screen (issue #118). */
+    const val ADD_RECORDING = "reply_add_recording"
+
     /** The picked screenshots' thumbnails. */
     const val SCREENSHOTS = "reply_screenshots"
 
@@ -250,6 +253,7 @@ fun ReplyScreen(
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
     onReadScreenshotInstead: (() -> Unit)? = null,
+    onAddRecording: (() -> Unit)? = null,
     viewModel: ReplyViewModel = hiltViewModel(),
 ) {
     val context = LocalContext.current
@@ -281,6 +285,7 @@ fun ReplyScreen(
                 viewModel.onPickerMissing()
             }
         },
+        onAddRecording = onAddRecording,
         onRemoveScreenshot = viewModel::onRemoveScreenshot,
         onReadScreenshots = viewModel::onReadScreenshots,
         onSwitchSpeaker = viewModel::onSwitchSpeaker,
@@ -335,6 +340,7 @@ private fun ReplyContent(
     onNamesChange: (String) -> Unit,
     onPaste: () -> Unit,
     onAddScreenshots: () -> Unit,
+    onAddRecording: (() -> Unit)?,
     onRemoveScreenshot: (Int) -> Unit,
     onReadScreenshots: () -> Unit,
     onSwitchSpeaker: (Int) -> Unit,
@@ -429,6 +435,8 @@ private fun ReplyContent(
                         onChange = onConversationChange,
                         onPaste = onPaste,
                         onAddScreenshots = onAddScreenshots,
+                        canAddRecording = state.canSend,
+                        onAddRecording = onAddRecording,
                     )
                     if (state.screenshots.isNotEmpty() || state.pickNote != null) {
                         ScreenshotStrip(state, onRemoveScreenshot, onReadScreenshots)
@@ -574,6 +582,7 @@ private fun CaptureNote(origin: ChatOrigin, onReadScreenshotInstead: (() -> Unit
                     ChatOrigin.SCREEN_READING -> R.string.reply_capture_screen
                     ChatOrigin.ASSIST_SCREENSHOT -> R.string.reply_capture_screenshot
                     ChatOrigin.SCREENSHOTS -> R.string.reply_capture_screenshots
+                    ChatOrigin.RECORDING -> R.string.reply_capture_recording
                     ChatOrigin.SORTED_TEXT -> R.string.reply_capture_sorted
                 },
             ),
@@ -664,6 +673,8 @@ private fun ConversationInput(
     onChange: (String) -> Unit,
     onPaste: () -> Unit,
     onAddScreenshots: () -> Unit,
+    canAddRecording: Boolean,
+    onAddRecording: (() -> Unit)?,
 ) {
     // With a chat already read from the screen or screenshots, the field is for adding to it.
     val adding = hasMessages && text.isEmpty()
@@ -688,6 +699,15 @@ private fun ConversationInput(
                 modifier = Modifier.testTag(ReplyScreenTags.ADD_SCREENSHOTS),
             ) {
                 Text(stringResource(R.string.reply_add_screenshots))
+            }
+            if (onAddRecording != null) {
+                OutlinedButton(
+                    onClick = onAddRecording,
+                    enabled = canAddRecording,
+                    modifier = Modifier.testTag(ReplyScreenTags.ADD_RECORDING),
+                ) {
+                    Text(stringResource(R.string.reply_add_recording))
+                }
             }
         }
     }

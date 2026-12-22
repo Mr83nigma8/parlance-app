@@ -18,6 +18,8 @@ import androidx.navigation3.ui.NavDisplay
 import app.parlance.R
 import app.parlance.feature.connections.PeopleRoute
 import app.parlance.feature.connections.PeopleScreen
+import app.parlance.feature.recording.RecordingRoute
+import app.parlance.feature.recording.RecordingScreen
 import app.parlance.feature.reply.ReplyRoute
 import app.parlance.feature.reply.ReplyScreen
 import app.parlance.feature.settings.OpenSettingsButton
@@ -30,8 +32,8 @@ import app.parlance.feature.welcome.WelcomeScreen
  * The app's screens. Each feature module provides its route key and screen; this maps keys to screens.
  *
  * @param versionName the app's version, shown on the welcome screen.
- * @param startRoute the first screen: the welcome screen, or the reply screen when text was shared in
- *   or the bubble read a chat.
+ * @param startRoute the first screen: the welcome screen, the reply screen when text was shared in
+ *   or the bubble read a chat, or the recording screen when a video was shared in.
  * @param onExit closes this window, for Back on the first screen.
  * @param onReadScreenshotInstead closes this window and reads one screenshot of the chat that the
  *   bubble read, when screen reading got it wrong.
@@ -49,6 +51,21 @@ fun ParlanceNavHost(
     }
     val openSettings: () -> Unit = {
         if (backStack.lastOrNull() != SettingsRoute) backStack.add(SettingsRoute)
+    }
+
+    val openRecording: (RecordingRoute) -> Unit = { route ->
+        if (backStack.lastOrNull() !is RecordingRoute) backStack.add(route)
+    }
+    // The chat read from a recording waits in memory. Go back to the reply screen it was opened
+    // from, or open one in the recording screen's place.
+    val openRecordedChat: () -> Unit = {
+        val last = backStack.lastIndex
+        if (backStack.getOrNull(last - 1) == ReplyRoute) {
+            backStack.removeAt(last)
+        } else {
+            backStack.add(ReplyRoute)
+            backStack.removeAt(last)
+        }
     }
 
     NavDisplay(
@@ -84,7 +101,12 @@ fun ParlanceNavHost(
                 }
 
                 ReplyRoute -> NavEntry(key) {
-                    ReplyScreen(onBack = goBack, onOpenSettings = openSettings, onReadScreenshotInstead = onReadScreenshotInstead)
+                    ReplyScreen(
+                        onBack = goBack,
+                        onOpenSettings = openSettings,
+                        onReadScreenshotInstead = onReadScreenshotInstead,
+                        onAddRecording = { openRecording(RecordingRoute()) },
+                    )
                 }
 
                 SettingsRoute -> NavEntry(key) {
@@ -93,7 +115,16 @@ fun ParlanceNavHost(
                 // X Vault's people (issue #56). Its ViewModel, with every name and detail it read,
                 // is cleared when People leaves the back stack.
                 PeopleRoute -> NavEntry(key) {
-                    PeopleScreen(onBack = goBack)
+                    PeopleScreen(onBack = goBack, onAddRecording = { openRecording(RecordingRoute(it.value)) })
+                }
+                // Screen recordings (issue #118). Leaving it forgets the frames.
+                is RecordingRoute -> NavEntry(key) {
+                    RecordingScreen(
+                        personId = key.personId,
+                        onBack = goBack,
+                        onChatReady = openRecordedChat,
+                        onOpenSettings = openSettings,
+                    )
                 }
 
                 else -> error("Unknown route: $key")

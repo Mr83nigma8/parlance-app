@@ -8,6 +8,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.parlance.core.common.CapturedConversation
 import app.parlance.core.common.ChatAreaFrames
 import app.parlance.core.common.ChatSource
 import app.parlance.core.common.ConversationHandoff
@@ -189,7 +190,7 @@ class ReplyViewModel @Inject constructor(
     private val chatReader: ChatReader,
     private val keyboardHandoff: ReplyHandoff,
     sharedConversations: SharedConversationInbox,
-    capturedConversations: ConversationHandoff,
+    private val capturedConversations: ConversationHandoff,
     private val keyboardSetup: KeyboardSetup,
     private val screenshotPreparer: ScreenshotPreparer,
     private val myUsernames: MyUsernames,
@@ -1316,12 +1317,33 @@ class ReplyViewModel @Inject constructor(
      */
     fun onScreenResumed() {
         keyboardReadiness = keyboardSetup.readiness()
+        capturedConversations.takeRecording()?.let(::showRecordedChat)
         val chosen = selectedPerson?.id ?: return
         viewModelScope.launch {
             readPersonSnapshot(chosen).getOrNull()?.let { fresh ->
                 if (selectedPerson?.id == chosen) selectedPerson = fresh
             }
         }
+    }
+
+    /** A chat read from a screen recording (issue #118) replaces the chat read before. The text field and the person stay. */
+    private fun showRecordedChat(recorded: CapturedConversation) {
+        job?.cancel()
+        job = null
+        work = null
+        sortingForIdeas = false
+        settleRemoval()
+        readChat = ConversationParser.fromCapture(recorded.messages).takeLast(MAX_MESSAGES)
+        chatSource = null
+        chatNames = emptyList()
+        nameRoles = emptyMap()
+        settledNames = emptySet()
+        origin = ChatOrigin.RECORDING
+        chatNotice = null
+        // Ideas for the chat read before don't fit this one.
+        outcome = null
+        copiedIndex = null
+        savedForKeyboardIndex = null
     }
 
     /** Forgets the conversation, the chosen person, screenshots, names, suggestions and any reply waiting for the keyboard. */

@@ -12,6 +12,8 @@
     <string name="reply_conversation_placeholder">Paste or type the chat here</string>
     <string name="reply_paste">Paste</string>
     <string name="reply_add_screenshots">Add screenshots</string>
+    <string name="reply_add_recording">Add recording</string>
+    <string name="reply_capture_recording">Read from your screen recording by Gemini. Me and Them are guesses: tap a message under Who said what to switch it.</string>
     <string name="reply_screenshot_number">Screenshot %d</string>
     <string name="reply_remove_screenshot">Leave out screenshot %d</string>
     <plurals name="reply_read_screenshots">

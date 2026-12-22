@@ -3,6 +3,7 @@ package app.parlance.core.gateway
 import java.util.Base64
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.delay
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -42,7 +43,7 @@ class GeminiService internal constructor(
     clientFactory: () -> OkHttpClient,
     private val nonce: () -> String = ReplyPrompt::newNonce,
     pause: suspend (Long) -> Unit = { delay(it) },
-) : ReplyRepository, GeminiKeyTester, ChatReader {
+) : ReplyRepository, GeminiKeyTester, ChatReader, ProfileReader {
 
     private val http = GeminiHttp(config, clientFactory, pause)
 
@@ -84,7 +85,8 @@ class GeminiService internal constructor(
                 StoredKey.Unreadable -> return ChatReadOutcome.Failed(GeminiProblem.KeyUnreadable)
             }
             if (!cap.tryUse()) return ChatReadOutcome.Failed(GeminiProblem.DailyLimitReached(cap.status().limit))
-            when (val result = http.generateContent(key, screenshotsRequestBody(reading), SCREENSHOT_CALL_TIMEOUT_SECONDS)) {
+            val body = screenshotsRequestBody(reading, ScreenshotPrompt.systemInstruction, ScreenshotPrompt.REQUEST, ScreenshotPrompt.schema)
+            when (val result = http.generateContent(key, body, SCREENSHOT_CALL_TIMEOUT_SECONDS)) {
                 is CallResult.Answered -> readMessages(result.body)
                 is CallResult.Failed -> ChatReadOutcome.Failed(result.failure.toProblem())
             }
@@ -92,6 +94,26 @@ class GeminiService internal constructor(
             throw cancelled
         } catch (unexpected: Exception) {
             ChatReadOutcome.Failed(GeminiProblem.Unavailable)
+        }
+    }
+
+    override suspend fun readProfile(reading: ScreenshotReading): ProfileReadOutcome {
+        return try {
+            val key = when (val stored = keys.storedKey()) {
+                is StoredKey.Present -> stored.key
+                StoredKey.Missing -> return ProfileReadOutcome.Failed(GeminiProblem.NoKey)
+                StoredKey.Unreadable -> return ProfileReadOutcome.Failed(GeminiProblem.KeyUnreadable)
+            }
+            if (!cap.tryUse()) return ProfileReadOutcome.Failed(GeminiProblem.DailyLimitReached(cap.status().limit))
+            val body = screenshotsRequestBody(reading, ProfilePrompt.systemInstruction, ProfilePrompt.REQUEST, ProfilePrompt.schema)
+            when (val result = http.generateContent(key, body, SCREENSHOT_CALL_TIMEOUT_SECONDS)) {
+                is CallResult.Answered -> readDetails(result.body, reading.screenshots.size)
+                is CallResult.Failed -> ProfileReadOutcome.Failed(result.failure.toProblem())
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (unexpected: Exception) {
+            ProfileReadOutcome.Failed(GeminiProblem.Unavailable)
         }
     }
 
@@ -157,7 +179,7 @@ class GeminiService internal constructor(
      * Every picture inline (base64, with its type), each after a label saying which screenshot it
      * is, then the request in words. Pictures are JPEGs made on the phone, so they carry no metadata.
      */
-    private fun screenshotsRequestBody(reading: ScreenshotReading): String {
+    private fun screenshotsRequestBody(reading: ScreenshotReading, rules: String, request: String, schema: JsonObject): String {
         val parts = ArrayList<PartDto>()
         val encoder = Base64.getEncoder()
         reading.screenshots.forEachIndexed { index, pictures ->
@@ -166,16 +188,16 @@ class GeminiService internal constructor(
                 parts += PartDto(inlineData = InlineDataDto(picture.mimeType, encoder.encodeToString(picture.bytes)))
             }
         }
-        parts += textPart(ScreenshotPrompt.REQUEST)
+        parts += textPart(request)
         return GeminiJson.encodeToString(
             GenerateContentRequestDto.serializer(),
             GenerateContentRequestDto(
-                systemInstruction = ContentDto(listOf(textPart(ScreenshotPrompt.systemInstruction))),
+                systemInstruction = ContentDto(listOf(textPart(rules))),
                 contents = listOf(ContentDto(parts, role = "user")),
                 generationConfig = GenerationConfigDto(
                     maxOutputTokens = config.readMaxOutputTokens,
                     thinkingConfig = ThinkingConfigDto(config.thinkingLevel),
-                    responseFormat = ResponseFormatDto(TextFormatDto(JSON_MIME_TYPE, ScreenshotPrompt.schema)),
+                    responseFormat = ResponseFormatDto(TextFormatDto(JSON_MIME_TYPE, schema)),
                     mediaResolution = config.screenshotResolution,
                 ),
                 store = false,
@@ -325,6 +347,33 @@ private fun readMessages(body: String): ChatReadOutcome {
     }
     val merged = dropRepeatedRuns(messages).takeLast(ChatReadLimits.MAX_READ_MESSAGES)
     return if (merged.isEmpty()) ChatReadOutcome.NothingFound else ChatReadOutcome.Read(merged)
+}
+
+/**
+ * The details read from [screenshots] pictures of a profile, parsed strictly: an unknown kind makes
+ * the whole answer unusable. Blank or overlong details, and ones that name a picture that wasn't
+ * sent, are dropped, because the owner couldn't check them against their picture.
+ */
+private fun readDetails(body: String, screenshots: Int): ProfileReadOutcome {
+    val answer = when (val read = modelAnswer(body)) {
+        is ModelAnswer.Written -> read
+        ModelAnswer.Blocked -> return ProfileReadOutcome.Failed(GeminiProblem.Blocked)
+        ModelAnswer.Unreadable -> return ProfileReadOutcome.Failed(GeminiProblem.Unavailable)
+    }
+    val written = try {
+        SuggestionsJson.decodeFromString(ModelProfileDto.serializer(), answer.text)
+    } catch (malformed: IllegalArgumentException) {
+        return ProfileReadOutcome.Failed(if (answer.safetyStop) GeminiProblem.Blocked else GeminiProblem.Unavailable)
+    }
+    val details = ArrayList<ProfileDetail>()
+    for (item in written.details) {
+        val kind = ProfileDetailKind.entries.firstOrNull { it.wireName == item.kind }
+            ?: return ProfileReadOutcome.Failed(GeminiProblem.Unavailable)
+        val text = item.text.trimForGateway()
+        if (text.isEmpty() || text.length > MAX_PROFILE_DETAIL_LENGTH || item.screenshot !in 1..screenshots) continue
+        details += ProfileDetail(kind, text, item.screenshot - 1, item.platform?.trimForGateway()?.takeIf { it.isNotEmpty() })
+    }
+    return if (details.isEmpty()) ProfileReadOutcome.NothingFound else ProfileReadOutcome.Read(details)
 }
 
 /**

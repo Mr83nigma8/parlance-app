@@ -80,6 +80,8 @@ dependencies {
     implementation(project(":feature:connections"))
     // Parlance Keyboard: its service joins the app's manifest and reads the app's reply handoff.
     implementation(project(":feature:keyboard"))
+    // Screen recordings: frames for a chat, a profile or the gallery (issue #118).
+    implementation(project(":feature:recording"))
     implementation(project(":feature:reply"))
     implementation(project(":feature:settings"))
     implementation(project(":feature:welcome"))

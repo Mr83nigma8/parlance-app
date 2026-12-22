@@ -128,6 +128,13 @@ internal class ModelMessagesDto(val messages: List<ModelMessageDto>)
 @Serializable
 internal class ModelMessageDto(val sender: String, val text: String)
 
+/** The details Gemini read from screenshots of one person's profile (issue #118). */
+@Serializable
+internal class ModelProfileDto(val details: List<ModelProfileDetailDto>)
+
+@Serializable
+internal class ModelProfileDetailDto(val kind: String, val text: String, val screenshot: Int, val platform: String? = null)
+
 /** Who sent each quoted message, in the same order. */
 @Serializable
 internal class ModelSendersDto(val senders: List<String>)
