@@ -48,13 +48,16 @@ internal object ScreenshotPrompt {
             "Screenshot ${screenshot + 1} of $screenshots, part ${part + 1} of $parts (top to bottom):"
         }
 
-    /** The response schema (a JSON Schema): the messages with who sent each. The answer is still parsed strictly. */
+    /**
+     * The response schema (a JSON Schema): the messages with who sent each. The answer is still parsed
+     * strictly. No maxItems: Gemini refuses a schema with a long array limit (HTTP 400, "too many
+     * states for serving"), so the phone keeps the latest [ChatReadLimits.MAX_READ_MESSAGES] itself.
+     */
     val schema: JsonObject = buildJsonObject {
         put("type", "object")
         putJsonObject("properties") {
             putJsonObject("messages") {
                 put("type", "array")
-                put("maxItems", ChatReadLimits.MAX_READ_MESSAGES)
                 putJsonObject("items") {
                     put("type", "object")
                     putJsonObject("properties") {
@@ -118,7 +121,8 @@ internal object SortPrompt {
             WHO_IS_WHO,
             "The chat is quoted between <$tag> and </$tag> as a JSON list of messages, oldest first. A message's " +
                 "\"from\" is \"me\" or \"them\" when it's known, and \"unknown\" when it isn't.",
-            "Answer with one sender for every message, in the same order: \"me\" or \"them\". Keep every known sender " +
+            "The chat has ${lines.size} messages. Answer with exactly ${lines.size} senders, one for every message, " +
+                "in the same order: \"me\" or \"them\". Keep every known sender " +
                 "as it is. Decide each unknown one from the conversation: who asks and who answers, who is being " +
                 "addressed, and any names, times or labels the app copied with the messages.",
         )
@@ -147,16 +151,15 @@ internal object SortPrompt {
     }
 
     /**
-     * The response schema for [count] messages: exactly one sender for each, or, when
-     * [allowNonMessages], [NAME_LINE] or [NOT_A_MESSAGE] for a line that isn't a message.
+     * The response schema: a list of senders, or, when [allowNonMessages], [NAME_LINE] or
+     * [NOT_A_MESSAGE] for a line that isn't a message. The number of messages is in the rules, not
+     * here, because Gemini refuses a schema with a long array limit; the phone checks the count.
      */
-    fun schema(count: Int, allowNonMessages: Boolean = false): JsonObject = buildJsonObject {
+    fun schema(allowNonMessages: Boolean = false): JsonObject = buildJsonObject {
         put("type", "object")
         putJsonObject("properties") {
             putJsonObject("senders") {
                 put("type", "array")
-                put("minItems", count)
-                put("maxItems", count)
                 putJsonObject("items") {
                     put("type", "string")
                     putJsonArray("enum") {
