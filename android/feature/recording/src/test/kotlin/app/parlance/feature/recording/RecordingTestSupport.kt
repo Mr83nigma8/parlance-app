@@ -18,6 +18,7 @@ import app.parlance.core.gateway.ScreenshotReading
 import app.parlance.core.gateway.SenderSortOutcome
 import app.parlance.core.model.ConnectionId
 import app.parlance.core.model.Fact
+import app.parlance.core.vault.ConnectionVault
 import app.parlance.core.vault.UnencryptedTestVault
 import app.parlance.core.vault.UnencryptedVaultForTests
 import app.parlance.core.vault.unencryptedVaultForTests
@@ -55,12 +56,13 @@ internal class RecordingTestWorld : AutoCloseable {
     private var record: CapRecord? = null
 
     private val context = RuntimeEnvironment.getApplication()
-    val vault: UnencryptedTestVault = unencryptedVaultForTests(
+    private val testVault: UnencryptedTestVault = unencryptedVaultForTests(
         context = context,
         file = context.getDatabasePath("recording-test-${UUID.randomUUID()}.db"),
         driver = AndroidSQLiteDriver(),
         clock = Clock.systemUTC(),
     )
+    val vault: ConnectionVault get() = testVault
 
     fun viewModel() = RecordingViewModel(
         recordingFrames = object : RecordingFrames {
@@ -106,7 +108,7 @@ internal class RecordingTestWorld : AutoCloseable {
 
     fun nameOf(id: ConnectionId): String = runBlocking { vault.withConnection(id) { it.connection().displayName } }
 
-    override fun close() = vault.close()
+    override fun close() = testVault.close()
 }
 
 /** Waits for the vault's background threads, running the main looper's messages meanwhile. */
