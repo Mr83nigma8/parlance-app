@@ -61,9 +61,11 @@ class GeminiService internal constructor(
                 tone = request.tone,
                 count = request.count,
                 nonce = nonce(),
+                profileFacts = request.profileFacts.map { it.copy(text = masker.mask(it.text)) },
+                askForLearnedFacts = request.askForLearnedFacts,
             )
             when (val result = http.generateContent(key, suggestionsRequestBody(prompt))) {
-                is CallResult.Answered -> readSuggestions(result.body, masker, request.count)
+                is CallResult.Answered -> readSuggestions(result.body, masker, request)
                 is CallResult.Failed -> result.failure.toReplyOutcome()
             }
         } catch (cancelled: CancellationException) {
@@ -143,7 +145,9 @@ class GeminiService internal constructor(
             generationConfig = GenerationConfigDto(
                 maxOutputTokens = config.maxOutputTokens,
                 thinkingConfig = ThinkingConfigDto(config.thinkingLevel),
-                responseFormat = ResponseFormatDto(TextFormatDto(JSON_MIME_TYPE, ReplyPrompt.suggestionsSchema(prompt.count))),
+                responseFormat = ResponseFormatDto(
+                    TextFormatDto(JSON_MIME_TYPE, ReplyPrompt.suggestionsSchema(prompt.count, prompt.includeLearnedFacts)),
+                ),
             ),
             store = false,
         ),
@@ -248,8 +252,8 @@ private fun modelAnswer(body: String): ModelAnswer {
     return ModelAnswer.Written(text, safetyStop = candidate.finishReason in SAFETY_STOPS)
 }
 
-/** Usable suggestions from a successful answer, or what went wrong. */
-private fun readSuggestions(body: String, masker: Masker, count: Int): ReplyOutcome {
+/** Usable suggestions (and optional unconfirmed learned facts) from a successful answer, or what went wrong. */
+private fun readSuggestions(body: String, masker: Masker, request: PreparedReplyRequest): ReplyOutcome {
     val answer = when (val read = modelAnswer(body)) {
         is ModelAnswer.Written -> read
         ModelAnswer.Blocked -> return ReplyOutcome.Blocked
@@ -260,8 +264,40 @@ private fun readSuggestions(body: String, masker: Masker, count: Int): ReplyOutc
     } catch (malformed: IllegalArgumentException) {
         return if (answer.safetyStop) ReplyOutcome.Blocked else ReplyOutcome.Unavailable
     }
-    val usable = usableSuggestions(written.suggestions, masker, count)
-    return if (usable.isEmpty()) ReplyOutcome.Unavailable else ReplyOutcome.Suggestions(usable)
+    val usable = usableSuggestions(written.suggestions, masker, request.count)
+    if (usable.isEmpty()) return ReplyOutcome.Unavailable
+    val learned = if (request.askForLearnedFacts) {
+        usableLearnedFacts(written.learnedFacts, masker, request.profileFacts)
+    } else {
+        emptyList()
+    }
+    return ReplyOutcome.Suggestions(usable, learned)
+}
+
+/**
+ * Learned facts from Gemini: unmasked, trimmed, checked against allowed categories and length
+ * limits, with unresolved placeholders and duplicates of existing profile facts dropped.
+ */
+internal fun usableLearnedFacts(
+    written: List<ModelLearnedFactDto>,
+    masker: Masker,
+    existingProfile: List<ProfileFact>,
+): List<SuggestedFact> {
+    val seen = existingProfile.map { it.text.trimForGateway().lowercase() }.toHashSet()
+    val usable = ArrayList<SuggestedFact>()
+    for (item in written) {
+        val category = item.category.trimForGateway().lowercase()
+        if (category !in ReplyLimits.ALLOWED_FACT_CATEGORIES) continue
+        val text = masker.unmask(item.text).trimForGateway()
+        if (text.isEmpty() || text.length > ReplyLimits.MAX_LEARNED_FACT_LENGTH || masker.hasUnresolvedPlaceholder(text)) {
+            continue
+        }
+        val key = text.lowercase()
+        if (!seen.add(key)) continue
+        usable += SuggestedFact(category, text)
+        if (usable.size == ReplyLimits.MAX_LEARNED_FACTS) break
+    }
+    return usable
 }
 
 /**

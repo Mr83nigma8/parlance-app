@@ -46,10 +46,25 @@ data class ReplySuggestion(val text: String, val why: String?) {
     override fun toString(): String = "ReplySuggestion(${text.length} characters, explained=${why != null})"
 }
 
+/** One confirmed detail from a person's X Vault profile (issue #62). [toString] leaves the text out. */
+data class ProfileFact(val category: String, val text: String) {
+    override fun toString(): String = "ProfileFact(category=$category, ${text.length} characters)"
+}
+
+/** A detail Gemini noticed in the chat that may be saved as an unconfirmed suggestion (issue #62). [toString] leaves the text out. */
+data class SuggestedFact(val category: String, val text: String) {
+    override fun toString(): String = "SuggestedFact(category=$category, ${text.length} characters)"
+}
+
 /** What came back from asking for reply suggestions. */
 sealed interface ReplyOutcome {
-    /** Between one and [ReplyLimits.MAX_SUGGESTIONS] usable suggestions from Gemini. */
-    data class Suggestions(val suggestions: List<ReplySuggestion>) : ReplyOutcome
+    /** Between one and [ReplyLimits.MAX_SUGGESTIONS] usable suggestions from Gemini, plus optional unconfirmed profile suggestions. */
+    data class Suggestions(
+        val suggestions: List<ReplySuggestion>,
+        val learnedFacts: List<SuggestedFact> = emptyList(),
+    ) : ReplyOutcome {
+        override fun toString(): String = "Suggestions(${suggestions.size} suggestions, ${learnedFacts.size} learned)"
+    }
 
     /** No Gemini API key is saved in Settings yet. Nothing was sent. */
     data object NoKey : ReplyOutcome

@@ -25,4 +25,31 @@ object ReplyLimits {
     /** Characters in a usable suggestion, and in its explanation, after names are put back. */
     const val MAX_SUGGESTION_LENGTH = 500
     const val MAX_WHY_LENGTH = 280
+
+    /** Confirmed profile details sent to Gemini as context for one person (issue #62). */
+    const val MAX_PROFILE_FACTS = 40
+    const val MAX_PROFILE_FACT_LENGTH = 300
+    const val MAX_PROFILE_BYTES = 16 * 1024
+
+    /** New details Gemini may suggest saving after a chat (issue #62). Stored unconfirmed. */
+    const val MAX_LEARNED_FACTS = 5
+    const val MAX_LEARNED_FACT_LENGTH = 200
+
+    /** Stored FactCategory keys accepted for profile context and learned suggestions. */
+    val ALLOWED_FACT_CATEGORIES: Set<String> = setOf(
+        "note",
+        "nickname",
+        "birthday",
+        "favorite",
+        "favorite_color",
+        "favorite_food",
+        "interest",
+        "hobby",
+        "activity",
+        "date_idea",
+        "event",
+        "preference",
+        "goal",
+        "other",
+    )
 }

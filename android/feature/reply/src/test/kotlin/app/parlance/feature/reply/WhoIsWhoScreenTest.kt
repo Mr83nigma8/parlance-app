@@ -69,6 +69,7 @@ class WhoIsWhoScreenTest {
             FakeScreenshotPreparer(),
             usernames,
             frames,
+            EmptyTestVault(),
         )
         composeRule.setContent {
             ParlanceTheme {

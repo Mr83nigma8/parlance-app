@@ -68,6 +68,7 @@ class RemoveMessageViewModelTest {
         FakeScreenshotPreparer(),
         FakeMyUsernames(),
         FakeChatAreaFrames(),
+        EmptyTestVault(),
     )
 
     /** Picks and reads two screenshots, which the fake reads as three messages, "Today" among them. */

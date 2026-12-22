@@ -81,6 +81,7 @@ class ReplyScreenLayoutTest {
             FakeScreenshotPreparer(),
             FakeMyUsernames(),
             FakeChatAreaFrames(),
+            EmptyTestVault(),
         )
         composeRule.setContent {
             ParlanceTheme {

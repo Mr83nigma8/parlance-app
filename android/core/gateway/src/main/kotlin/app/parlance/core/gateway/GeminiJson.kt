@@ -107,10 +107,19 @@ internal class ErrorStatusDto(val status: String? = null, val details: List<Json
 // What the model writes, as the response schema asks.
 
 @Serializable
-internal class ModelSuggestionsDto(val suggestions: List<ModelSuggestionDto>)
+internal class ProfileFactDto(val category: String, val text: String)
+
+@Serializable
+internal class ModelSuggestionsDto(
+    val suggestions: List<ModelSuggestionDto>,
+    val learnedFacts: List<ModelLearnedFactDto> = emptyList(),
+)
 
 @Serializable
 internal class ModelSuggestionDto(val text: String, val why: String? = null)
+
+@Serializable
+internal class ModelLearnedFactDto(val category: String, val text: String)
 
 /** The messages Gemini read from screenshots, oldest first. */
 @Serializable

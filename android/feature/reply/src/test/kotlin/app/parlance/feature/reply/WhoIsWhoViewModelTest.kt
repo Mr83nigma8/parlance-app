@@ -66,6 +66,7 @@ class WhoIsWhoViewModelTest {
         FakeScreenshotPreparer(),
         usernames,
         frames,
+        EmptyTestVault(),
     )
 
     private fun unknown(text: String) = CapturedMessage(text, CapturedSender.UNKNOWN)
