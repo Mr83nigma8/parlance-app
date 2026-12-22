@@ -40,7 +40,11 @@ internal class MediaStoreGallerySaver(private val context: Context) : GallerySav
             true
         } catch (failed: Exception) {
             // Nothing half-written stays behind.
-            runCatching { resolver.delete(uri, null, null) }
+            try {
+                resolver.delete(uri, null, null)
+            } catch (alreadyGone: RuntimeException) {
+                // Then there's nothing to tidy up.
+            }
             false
         }
     }

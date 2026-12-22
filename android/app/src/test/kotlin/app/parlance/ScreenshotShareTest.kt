@@ -178,10 +178,10 @@ class ScreenshotShareTest {
 
     @Test
     @Config(qualifiers = COVER)
-    fun aVideoIsNeverOpened() {
+    fun anUnsupportedFileIsNeverOpened() {
         var opened = false
-        val video = serve(
-            Uri.parse("content://$AUTHORITY/clip.mp4"),
+        val voiceNote = serve(
+            Uri.parse("content://$AUTHORITY/note.m4a"),
             object : InputStream() {
                 override fun read(): Int {
                     opened = true
@@ -190,12 +190,12 @@ class ScreenshotShareTest {
             },
         )
 
-        // Parlance isn't offered for videos (ShareTargetTest), so only an app naming it could send one.
-        ActivityScenario.launch<MainActivity>(shareOne(video, type = "video/mp4")).use {
+        // Parlance isn't offered for sound files (ShareTargetTest), so only an app naming it could send one.
+        ActivityScenario.launch<MainActivity>(shareOne(voiceNote, type = "audio/mp4")).use {
             composeRule.onNodeWithText("Get reply ideas").assertIsDisplayed()
             composeRule.onNodeWithTag(ReplyScreenTags.CONVERSATION).assertDoesNotExist()
         }
-        assertFalse("The video was read", opened)
+        assertFalse("The file was read", opened)
     }
 
     @Test
