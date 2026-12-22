@@ -37,7 +37,93 @@
     <string name="reply_read_problem_blocked">Gemini\'s safety filters wouldn\'t read this conversation.</string>
     <string name="reply_read_problem_unavailable">Gemini couldn\'t read the chat right now. Try again in a moment.</string>
     <string name="reply_names_label">Names to hide (optional)</string>
-    <string name="reply_names_hint">Separate names with commas. Gemini sees placeholders instead, and the real names come back in your reply ideas.</string>
+    <string name="reply_names_hint">Up to 10 names, 60 characters each. Separate with commas. Gemini sees placeholders instead, and the real names come back in your reply ideas.</string>
+    <plurals name="reply_names_too_long">
+        <item quantity="one">%d name is over 60 characters and won\'t be hidden.</item>
+        <item quantity="other">%d names are over 60 characters and won\'t be hidden.</item>
+    </plurals>
+    <plurals name="reply_names_over_limit">
+        <item quantity="one">Only the first 10 names are hidden, so %d extra name was left out.</item>
+        <item quantity="other">Only the first 10 names are hidden, so %d extra names were left out.</item>
+    </plurals>
+
+    <!-- Who is this? & X Vault profiles on the reply screen (issue #62). -->
+    <string name="reply_person_prompt">Who is this?</string>
+    <string name="reply_person_choose">Choose person</string>
+    <string name="reply_person_change">Change</string>
+    <string name="reply_person_clear">Clear</string>
+    <string name="reply_person_none">Don\'t use a profile</string>
+    <string name="reply_person_new">New person</string>
+    <string name="reply_person_search_label">Search by name, nickname or username</string>
+    <string name="reply_person_empty">No one is in People yet. Add a person here or in People to give Parlance context for replies.</string>
+    <string name="reply_person_no_matches">No one in People matches that search.</string>
+    <string name="reply_person_loading">Opening X Vault…</string>
+    <string name="reply_person_retry">Try again</string>
+    <string name="reply_person_vault_locked">X Vault is locked on this phone, so profiles can\'t be read right now.</string>
+    <string name="reply_person_vault_unavailable">X Vault couldn\'t open right now. Try again in a moment.</string>
+    <plurals name="reply_person_details_count">
+        <item quantity="one">%d confirmed detail used</item>
+        <item quantity="other">%d confirmed details used</item>
+    </plurals>
+    <string name="reply_person_no_details">No confirmed details yet</string>
+    <string name="reply_person_mask_name">Hide their name from Gemini</string>
+    <string name="reply_person_detected">Looks like %1$s (%2$s · %3$s). Use their profile?</string>
+    <string name="reply_person_detected_confirm">Yes, that\'s them</string>
+    <string name="reply_person_detected_dismiss">Not them</string>
+    <string name="reply_person_handle_with_platform">%1$s · %2$s</string>
+    <string name="reply_person_name_with_handle">%1$s (%2$s)</string>
+    <string name="reply_person_platform_sms">Text messages</string>
+    <string name="reply_person_platform_other">Other</string>
+    <string name="reply_create_title">Add person</string>
+    <string name="reply_create_hint">Enter a real name, a username with where you talk, or both. Everything stays encrypted in X Vault.</string>
+    <string name="reply_create_name_label">Real name (optional if you add a username)</string>
+    <string name="reply_create_platform_title">Where do you talk?</string>
+    <string name="reply_create_other_platform_label">App or website name</string>
+    <string name="reply_create_handle_label">Username or phone number (optional)</string>
+    <string name="reply_create_submit">Add</string>
+    <string name="reply_create_cancel">Cancel</string>
+    <string name="reply_create_error_empty">Enter a real name or a username.</string>
+    <string name="reply_create_error_platform">Choose where you talk or type the app or website name.</string>
+    <string name="reply_create_error_handle">Enter a username or phone number with at least one letter or digit.</string>
+    <string name="reply_create_error_taken">That username is already linked to someone in People. Go back and search to pick them.</string>
+    <string name="reply_create_error_failed">Couldn\'t save this person right now. Try again.</string>
+    <string name="reply_confirm_link_title">Confirm username</string>
+    <string name="reply_confirm_link_hint">Check both sides before linking this username to %1$s.</string>
+    <string name="reply_confirm_link_person_label">Person</string>
+    <string name="reply_confirm_link_handle_label">Username</string>
+    <string name="reply_confirm_link_submit">Link username</string>
+
+    <!-- Profile-before-chat openers (issue #62). -->
+    <string name="reply_start_conversation">Start the conversation</string>
+    <string name="reply_loading_openers">Getting opener ideas…</string>
+    <string name="reply_opener_hint_with_details">No chat yet — Parlance will suggest openers using %1$s\'s confirmed profile details.</string>
+    <string name="reply_opener_hint_empty">No chat yet — tap Start the conversation for opener ideas, or add details for %1$s in People first.</string>
+
+    <!-- No stale ideas (issue #62). -->
+    <string name="reply_stale_notice">The chat or person changed since these ideas were made.</string>
+    <string name="reply_refresh_ideas">Refresh ideas</string>
+
+    <!-- Learning from the chat (issue #62). -->
+    <string name="reply_learned_title">Details mentioned in this chat</string>
+    <string name="reply_learned_hint">Save anything useful for %1$s. Saved details stay unconfirmed until you confirm them on their page in People.</string>
+    <string name="reply_learned_save">Save as suggestion</string>
+    <string name="reply_learned_dismiss">Dismiss</string>
+    <string name="reply_learned_saved">Saved as a suggestion — confirm it in People before Parlance uses it.</string>
+    <string name="reply_learned_failed">Couldn\'t save that suggestion right now. Try again.</string>
+    <string name="reply_category_nickname">Nickname</string>
+    <string name="reply_category_birthday">Birthday</string>
+    <string name="reply_category_favorite_color">Favorite color</string>
+    <string name="reply_category_favorite_food">Favorite food</string>
+    <string name="reply_category_favorite">Favorite</string>
+    <string name="reply_category_interest">Interest</string>
+    <string name="reply_category_hobby">Hobby</string>
+    <string name="reply_category_activity">Activity</string>
+    <string name="reply_category_date_idea">Date idea</string>
+    <string name="reply_category_event">Event</string>
+    <string name="reply_category_preference">Preference</string>
+    <string name="reply_category_goal">Goal</string>
+    <string name="reply_category_note">Note</string>
+    <string name="reply_category_other">Other detail</string>
 
     <string name="reply_messages_title">Who said what</string>
     <!-- A chat read from another app's screen with Parlance's bubble (issue #47). -->

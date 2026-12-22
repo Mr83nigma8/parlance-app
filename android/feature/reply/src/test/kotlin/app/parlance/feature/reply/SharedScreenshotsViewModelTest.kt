@@ -62,6 +62,7 @@ class SharedScreenshotsViewModelTest {
         pictures,
         FakeMyUsernames(),
         FakeChatAreaFrames(),
+        EmptyTestVault(),
     )
 
     @Test

@@ -1,6 +1,7 @@
 package app.parlance.feature.reply
 
 import android.content.ActivityNotFoundException
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -80,6 +81,7 @@ import app.parlance.core.gateway.ReplyOutcome
 import app.parlance.core.gateway.ReplySuggestion
 import app.parlance.core.gateway.ReplyTone
 import app.parlance.core.gateway.Speaker
+import app.parlance.core.model.ConnectionId
 import app.parlance.feature.keyboard.KeyboardReadiness
 import app.parlance.feature.keyboard.openKeyboardList
 
@@ -89,8 +91,46 @@ object ReplyScreenTags {
     const val PASTE = "reply_paste"
     const val CLEAR = "reply_clear"
     const val NAMES = "reply_names"
+    const val NAMES_WARNING = "reply_names_warning"
     const val GET_IDEAS = "reply_get_ideas"
+    const val OPENER_HINT = "reply_opener_hint"
     const val PROBLEM = "reply_problem"
+
+    // Who is this? & X Vault profiles (issue #62).
+    const val PERSON_BANNER = "reply_person_banner"
+    const val CHOOSE_PERSON = "reply_choose_person"
+    const val CLEAR_PERSON = "reply_clear_person"
+    const val MASK_PERSON_TOGGLE = "reply_mask_person_toggle"
+    const val DETECTED_PERSON = "reply_detected_person"
+    const val CONFIRM_DETECTED_PERSON = "reply_confirm_detected_person"
+    const val DISMISS_DETECTED_PERSON = "reply_dismiss_detected_person"
+    const val PERSON_ERROR = "reply_person_error"
+    const val PICKER_CLOSE = "reply_picker_close"
+    const val PICKER_SEARCH = "reply_picker_search"
+    const val PICKER_ADD_PERSON = "reply_picker_add_person"
+    const val PICKER_NONE = "reply_picker_none"
+    const val PICKER_RETRY = "reply_picker_retry"
+    const val CREATE_NAME = "reply_create_name"
+    const val CREATE_PLATFORM_OTHER = "reply_create_platform_other"
+    const val CREATE_OTHER_PLATFORM = "reply_create_other_platform"
+    const val CREATE_HANDLE = "reply_create_handle"
+    const val CREATE_ERROR = "reply_create_error"
+    const val CREATE_SUBMIT = "reply_create_submit"
+    const val CREATE_CANCEL = "reply_create_cancel"
+    const val CONFIRM_LINK_SUBMIT = "reply_confirm_link_submit"
+    const val CONFIRM_LINK_CANCEL = "reply_confirm_link_cancel"
+
+    // No stale ideas & learned facts (issue #62).
+    const val STALE_BANNER = "reply_stale_banner"
+    const val REFRESH_IDEAS = "reply_refresh_ideas"
+    const val LEARNED_FACTS = "reply_learned_facts"
+
+    fun personOption(id: String): String = "reply_person_option_$id"
+    fun createPlatform(channelKey: String): String = "reply_create_platform_$channelKey"
+    fun learnedFact(id: Int): String = "reply_learned_fact_$id"
+    fun saveLearnedFact(id: Int): String = "reply_learned_save_$id"
+    fun dismissLearnedFact(id: Int): String = "reply_learned_dismiss_$id"
+    fun savedLearnedFact(id: Int): String = "reply_learned_saved_$id"
 
     /** The gear in the top bar. */
     const val SETTINGS = "reply_settings"
@@ -262,6 +302,24 @@ fun ReplyScreen(
         // The frame goes over the chat app, so this screen closes once it shows.
         onAdjustChatArea = { if (viewModel.onAdjustChatArea()) activity?.finish() },
         onMarkName = viewModel::onMarkName,
+        onOpenPersonPicker = viewModel::onOpenPersonPicker,
+        onClosePersonPicker = viewModel::onClosePersonPicker,
+        onPickerBack = { viewModel.onPickerBack() },
+        onPickerQueryChange = viewModel::onPickerQueryChange,
+        onRetryPeopleList = viewModel::onRetryPeopleList,
+        onSelectPerson = viewModel::onSelectPerson,
+        onClearPerson = viewModel::onClearPerson,
+        onToggleMaskPersonName = viewModel::onToggleMaskPersonName,
+        onConfirmDetectedPerson = viewModel::onConfirmDetectedPerson,
+        onDismissDetectedPerson = viewModel::onDismissDetectedPerson,
+        onStartCreatePerson = viewModel::onStartCreatePerson,
+        onCreateNameChange = viewModel::onCreatePersonNameChange,
+        onCreatePlatformChange = viewModel::onCreatePersonPlatformChange,
+        onCreateHandleChange = viewModel::onCreatePersonHandleChange,
+        onSubmitCreatePerson = viewModel::onSubmitCreatePerson,
+        onConfirmCreateLink = viewModel::onConfirmCreateLink,
+        onSaveLearnedFact = viewModel::onSaveLearnedFact,
+        onDismissLearnedFact = viewModel::onDismissLearnedFact,
         paneLayout = currentPaneLayout(),
         modifier = modifier,
     )
@@ -294,15 +352,62 @@ private fun ReplyContent(
     onReadScreenshotInstead: (() -> Unit)?,
     onAdjustChatArea: () -> Unit,
     onMarkName: (Int, Speaker) -> Unit,
+    onOpenPersonPicker: () -> Unit,
+    onClosePersonPicker: () -> Unit,
+    onPickerBack: () -> Unit,
+    onPickerQueryChange: (String) -> Unit,
+    onRetryPeopleList: () -> Unit,
+    onSelectPerson: (ConnectionId) -> Unit,
+    onClearPerson: () -> Unit,
+    onToggleMaskPersonName: (Boolean) -> Unit,
+    onConfirmDetectedPerson: () -> Unit,
+    onDismissDetectedPerson: () -> Unit,
+    onStartCreatePerson: () -> Unit,
+    onCreateNameChange: (String) -> Unit,
+    onCreatePlatformChange: (ReplyPlatformChoice) -> Unit,
+    onCreateHandleChange: (String) -> Unit,
+    onSubmitCreatePerson: () -> Unit,
+    onConfirmCreateLink: () -> Unit,
+    onSaveLearnedFact: (Int) -> Unit,
+    onDismissLearnedFact: (Int) -> Unit,
     paneLayout: PaneLayout,
     modifier: Modifier = Modifier,
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
     RemovalSnackbar(state.undoableRemoval, snackbarHostState, onUndoRemoval, onRemovalSettled)
+    BackHandler(enabled = state.personPicker != null) { onPickerBack() }
     // Safe drawing includes the on-screen keyboard, so the panes end above it and the focused
     // conversation field scrolls into view above the keyboard, on the cover and inner screens.
     Column(modifier = modifier.fillMaxSize().safeDrawingPadding()) {
-        TopBar(canClear = state.canClear, onBack = onBack, onOpenSettings = onOpenSettings, onClear = onClear)
+        val pickerStep = state.personPicker
+        if (pickerStep != null) {
+            PersonPickerView(
+                step = pickerStep,
+                hasSelectedPerson = state.selectedPerson != null,
+                onBack = onPickerBack,
+                onClose = onClosePersonPicker,
+                onQueryChange = onPickerQueryChange,
+                onRetry = onRetryPeopleList,
+                onSelectPerson = onSelectPerson,
+                onClearPerson = onClearPerson,
+                onStartCreate = onStartCreatePerson,
+                onCreateNameChange = onCreateNameChange,
+                onCreatePlatformChange = onCreatePlatformChange,
+                onCreateHandleChange = onCreateHandleChange,
+                onSubmitCreate = onSubmitCreatePerson,
+                onConfirmCreateLink = onConfirmCreateLink,
+                modifier = Modifier.fillMaxSize(),
+            )
+        } else {
+            TopBar(canClear = state.canClear, onBack = onBack, onOpenSettings = onOpenSettings, onClear = onClear)
+        PersonHeaderBar(
+            state = state,
+            onOpenPicker = onOpenPersonPicker,
+            onClearPerson = onClearPerson,
+            onToggleMaskPersonName = onToggleMaskPersonName,
+            onConfirmDetected = onConfirmDetectedPerson,
+            onDismissDetected = onDismissDetectedPerson,
+        )
         AdaptivePanes(
             paneLayout = paneLayout,
             modifier = Modifier.fillMaxWidth().weight(1f),
@@ -332,7 +437,12 @@ private fun ReplyContent(
                     if (state.messages.isNotEmpty()) {
                         MessageList(state, onSwitchSpeaker, onRemoveMessage, onSwapSpeakers, onSortSenders)
                     }
-                    NamesInput(text = state.namesText, onChange = onNamesChange)
+                    NamesInput(
+                        text = state.namesText,
+                        tooLongCount = state.namesTooLongCount,
+                        overLimitCount = state.namesOverLimitCount,
+                        onChange = onNamesChange,
+                    )
                     ChoiceGroup(R.string.reply_goal_title, ReplyGoal.entries, state.goal, { it.labelRes() }, onGoalChange)
                     ChoiceGroup(R.string.reply_tone_title, ReplyTone.entries, state.tone, { it.labelRes() }, onToneChange)
                     Text(
@@ -340,12 +450,32 @@ private fun ReplyContent(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    val selectedPerson = state.selectedPerson
+                    if (state.isOpenerMode && selectedPerson != null) {
+                        Text(
+                            text = stringResource(
+                                if (selectedPerson.confirmedFacts.isNotEmpty()) {
+                                    R.string.reply_opener_hint_with_details
+                                } else {
+                                    R.string.reply_opener_hint_empty
+                                },
+                                selectedPerson.displayName,
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.testTag(ReplyScreenTags.OPENER_HINT),
+                        )
+                    }
                     Button(
                         onClick = onGetReplies,
                         enabled = state.canAsk,
                         modifier = Modifier.fillMaxWidth().testTag(ReplyScreenTags.GET_IDEAS),
                     ) {
-                        Text(stringResource(R.string.reply_get_ideas))
+                        Text(
+                            stringResource(
+                                if (state.isOpenerMode) R.string.reply_start_conversation else R.string.reply_get_ideas,
+                            ),
+                        )
                     }
                 }
             },
@@ -354,22 +484,26 @@ private fun ReplyContent(
                     state = state,
                     showEmptyHint = paneLayout == PaneLayout.TWO_PANE,
                     onOpenSettings = onOpenSettings,
+                    onRefreshIdeas = onGetReplies,
                     onCopy = onCopy,
                     onUseWithKeyboard = onUseWithKeyboard,
                     onOpenKeyboardList = onOpenKeyboardList,
+                    onSaveLearnedFact = onSaveLearnedFact,
+                    onDismissLearnedFact = onDismissLearnedFact,
                 )
             },
         )
         // Below the panes rather than over them, so it never covers Get reply ideas or a message: the
         // panes give it room while it shows. Above the keyboard, and no wider than a column.
-        SnackbarHost(hostState = snackbarHostState, modifier = Modifier.align(Alignment.CenterHorizontally)) { data ->
-            Snackbar(
-                data,
-                modifier = Modifier
-                    .padding(horizontal = 16.dp, vertical = 8.dp)
-                    .widthIn(max = MaxContentWidth)
-                    .testTag(ReplyScreenTags.REMOVED_SNACKBAR),
-            )
+            SnackbarHost(hostState = snackbarHostState, modifier = Modifier.align(Alignment.CenterHorizontally)) { data ->
+                Snackbar(
+                    data,
+                    modifier = Modifier
+                        .padding(horizontal = 16.dp, vertical = 8.dp)
+                        .widthIn(max = MaxContentWidth)
+                        .testTag(ReplyScreenTags.REMOVED_SNACKBAR),
+                )
+            }
         }
     }
 }
@@ -697,16 +831,46 @@ private fun chatProblemText(notice: ChatNotice): String = when (notice) {
 
 /** Names to hide from Gemini. Optional; kept in memory only, like the conversation. */
 @Composable
-private fun NamesInput(text: String, onChange: (String) -> Unit) {
-    OutlinedTextField(
-        value = text,
-        onValueChange = onChange,
-        label = { Text(stringResource(R.string.reply_names_label)) },
-        supportingText = { Text(stringResource(R.string.reply_names_hint)) },
-        singleLine = true,
-        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, autoCorrectEnabled = false),
-        modifier = Modifier.fillMaxWidth().testTag(ReplyScreenTags.NAMES),
-    )
+private fun NamesInput(
+    text: String,
+    tooLongCount: Int,
+    overLimitCount: Int,
+    onChange: (String) -> Unit,
+) {
+    val hasWarning = tooLongCount > 0 || overLimitCount > 0
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        OutlinedTextField(
+            value = text,
+            onValueChange = onChange,
+            label = { Text(stringResource(R.string.reply_names_label)) },
+            supportingText = { Text(stringResource(R.string.reply_names_hint)) },
+            isError = hasWarning,
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, autoCorrectEnabled = false),
+            modifier = Modifier.fillMaxWidth().testTag(ReplyScreenTags.NAMES),
+        )
+        if (hasWarning) {
+            Column(
+                modifier = Modifier.padding(horizontal = 4.dp).testTag(ReplyScreenTags.NAMES_WARNING),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                if (tooLongCount > 0) {
+                    Text(
+                        text = pluralStringResource(R.plurals.reply_names_too_long, tooLongCount, tooLongCount),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+                if (overLimitCount > 0) {
+                    Text(
+                        text = pluralStringResource(R.plurals.reply_names_over_limit, overLimitCount, overLimitCount),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+            }
+        }
+    }
 }
 
 /**
@@ -859,9 +1023,12 @@ private fun Results(
     state: ReplyUiState,
     showEmptyHint: Boolean,
     onOpenSettings: () -> Unit,
+    onRefreshIdeas: () -> Unit,
     onCopy: (Int, String) -> Unit,
     onUseWithKeyboard: (Int) -> Unit,
     onOpenKeyboardList: () -> Unit,
+    onSaveLearnedFact: (Int) -> Unit,
+    onDismissLearnedFact: (Int) -> Unit,
 ) {
     val outcome = state.outcome
     when {
@@ -871,19 +1038,38 @@ private fun Results(
         ) {
             CircularProgressIndicator(modifier = Modifier.size(24.dp))
             // Senders are worked out first when some aren't known, then the ideas are written.
-            Text(stringResource(if (state.work == ChatWork.SORTING_SENDERS) R.string.reply_sorting_senders else R.string.reply_loading))
+            val loadingText = when {
+                state.work == ChatWork.SORTING_SENDERS -> R.string.reply_sorting_senders
+                state.isOpenerMode -> R.string.reply_loading_openers
+                else -> R.string.reply_loading
+            }
+            Text(stringResource(loadingText))
         }
 
-        outcome is ReplyOutcome.Suggestions -> SuggestionList(
-            suggestions = outcome.suggestions,
-            copiedIndex = state.copiedIndex,
-            savedForKeyboardIndex = state.savedForKeyboardIndex,
-            keyboardReadiness = state.keyboardReadiness,
-            onCopy = onCopy,
-            onUseWithKeyboard = onUseWithKeyboard,
-            onOpenKeyboardList = onOpenKeyboardList,
-            onOpenSettings = onOpenSettings,
-        )
+        outcome is ReplyOutcome.Suggestions -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (state.ideasAreStale) {
+                StaleIdeasBanner(onRefresh = onRefreshIdeas, canSend = state.canAsk)
+            }
+            SuggestionList(
+                suggestions = outcome.suggestions,
+                copiedIndex = state.copiedIndex,
+                savedForKeyboardIndex = state.savedForKeyboardIndex,
+                keyboardReadiness = state.keyboardReadiness,
+                onCopy = onCopy,
+                onUseWithKeyboard = onUseWithKeyboard,
+                onOpenKeyboardList = onOpenKeyboardList,
+                onOpenSettings = onOpenSettings,
+            )
+            val person = state.selectedPerson
+            if (person != null && state.learnedFacts.isNotEmpty()) {
+                LearnedFactsSection(
+                    personName = person.displayName,
+                    items = state.learnedFacts,
+                    onSave = onSaveLearnedFact,
+                    onDismiss = onDismissLearnedFact,
+                )
+            }
+        }
 
         outcome != null -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(

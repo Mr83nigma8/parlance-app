@@ -1,13 +1,16 @@
 package app.parlance.core.gateway
 
 /**
- * A request for reply suggestions that already fits every limit in [ReplyLimits].
- * [toString] leaves the conversation and the names out.
+ * A request for reply suggestions (or profile-based openers) that already fits every limit in
+ * [ReplyLimits]. [toString] leaves the conversation, profile details and names out.
  *
- * @property messages the messages that will be sent, cleaned and split to fit.
+ * @property messages the messages that will be sent, cleaned and split to fit. Empty for profile openers.
  * @property count how many suggestions to ask for.
  * @property leftOutMessages how many of the oldest messages didn't fit, in full or in part.
  * @property names people's names to hide from Gemini; placeholders stand in for them.
+ * @property profileFacts confirmed details from the chosen person's X Vault profile (issue #62).
+ * @property isOpener true when starting a conversation from a profile with an empty chat.
+ * @property askForLearnedFacts true when Gemini should also notice new facts in the chat to suggest saving.
  */
 class PreparedReplyRequest internal constructor(
     val messages: List<ConversationMessage>,
@@ -16,21 +19,61 @@ class PreparedReplyRequest internal constructor(
     val count: Int,
     val leftOutMessages: Int,
     val names: List<String>,
+    val profileFacts: List<ProfileFact> = emptyList(),
+    val isOpener: Boolean = false,
+    val askForLearnedFacts: Boolean = false,
 ) {
     override fun toString(): String =
-        "PreparedReplyRequest(${messages.size} messages, ${names.size} names, goal=$goal, tone=$tone, " +
-            "count=$count, leftOut=$leftOutMessages)"
+        "PreparedReplyRequest(${messages.size} messages, ${names.size} names, ${profileFacts.size} profileFacts, " +
+            "goal=$goal, tone=$tone, count=$count, leftOut=$leftOutMessages, opener=$isOpener, learn=$askForLearnedFacts)"
 }
 
-/** Turns the person's labelled messages into a request that fits [ReplyLimits]. */
+/**
+ * How the user's Names-to-hide list fits [ReplyLimits] (issue #62). [toString] reports counts only.
+ */
+data class NamesInspection(
+    val usable: List<String>,
+    val tooLongCount: Int,
+    val overLimitCount: Int,
+) {
+    val hasIssues: Boolean get() = tooLongCount > 0 || overLimitCount > 0
+
+    override fun toString(): String =
+        "NamesInspection(${usable.size} usable, $tooLongCount tooLong, $overLimitCount overLimit)"
+}
+
+/** Turns the person's labelled messages (and optional confirmed profile details) into a request that fits [ReplyLimits]. */
 object ReplyRequestBuilder {
+
+    /**
+     * Checks a list of names against [ReplyLimits.MAX_NAMES] and [ReplyLimits.MAX_NAME_LENGTH],
+     * returning the usable names plus counts of any that were too long or past the limit.
+     */
+    fun inspectNames(names: List<String>): NamesInspection {
+        val trimmed = names.map { it.trimForGateway() }.filter { it.isNotEmpty() }
+        var tooLong = 0
+        val valid = ArrayList<String>()
+        for (name in trimmed) {
+            if (name.length > ReplyLimits.MAX_NAME_LENGTH) {
+                tooLong++
+            } else if (name !in valid) {
+                valid += name
+            }
+        }
+        val overLimit = maxOf(0, valid.size - ReplyLimits.MAX_NAMES)
+        return NamesInspection(
+            usable = valid.take(ReplyLimits.MAX_NAMES),
+            tooLongCount = tooLong,
+            overLimitCount = overLimit,
+        )
+    }
 
     /**
      * Cleans each message (trimmed, blank ones dropped), splits any longer than
      * [ReplyLimits.MAX_MESSAGE_LENGTH] into consecutive parts, and keeps the most recent messages
      * that fit [ReplyLimits.MAX_MESSAGES] and [ReplyLimits.MAX_CONVERSATION_BYTES]: the latest
      * messages matter most for a reply. [names] are trimmed, and blank or overlong ones dropped.
-     * Returns null when no message has any text.
+     * Returns null when no message has any text unless [allowOpenerWithoutChat] is true.
      */
     fun build(
         messages: List<ConversationMessage>,
@@ -38,6 +81,9 @@ object ReplyRequestBuilder {
         tone: ReplyTone,
         count: Int = ReplyLimits.MAX_SUGGESTIONS,
         names: List<String> = emptyList(),
+        profileFacts: List<ProfileFact> = emptyList(),
+        allowOpenerWithoutChat: Boolean = false,
+        askForLearnedFacts: Boolean = false,
     ): PreparedReplyRequest? {
         require(count in 1..ReplyLimits.MAX_SUGGESTIONS) {
             "Ask for 1 to ${ReplyLimits.MAX_SUGGESTIONS} suggestions."
@@ -48,25 +94,58 @@ object ReplyRequestBuilder {
                 parts += Part(index, message.speaker, piece)
             }
         }
-        if (parts.isEmpty()) return null
+        val cleanedProfile = cleanProfileFacts(profileFacts)
+        if (parts.isEmpty() && !allowOpenerWithoutChat) return null
 
-        var first = maxOf(0, parts.size - ReplyLimits.MAX_MESSAGES)
-        // Bytes as quoted: the list's brackets, each message, and a comma between each pair. Exact,
-        // because that's how the list is written (see encodeConversation).
-        val sizes = parts.map { utf8Size(GeminiJson.encodeToString(MessageDto.serializer(), it.dto)) }
-        var total = 2 + sizes.subList(first, sizes.size).sum() + (parts.size - first - 1)
-        while (total > ReplyLimits.MAX_CONVERSATION_BYTES && first < parts.lastIndex) {
-            total -= sizes[first] + 1
-            first++
+        val keptMessages: List<ConversationMessage>
+        val leftOut: Int
+        if (parts.isEmpty()) {
+            keptMessages = emptyList()
+            leftOut = 0
+        } else {
+            var first = maxOf(0, parts.size - ReplyLimits.MAX_MESSAGES)
+            // Bytes as quoted: the list's brackets, each message, and a comma between each pair. Exact,
+            // because that's how the list is written (see encodeConversation).
+            val sizes = parts.map { utf8Size(GeminiJson.encodeToString(MessageDto.serializer(), it.dto)) }
+            var total = 2 + sizes.subList(first, sizes.size).sum() + (parts.size - first - 1)
+            while (total > ReplyLimits.MAX_CONVERSATION_BYTES && first < parts.lastIndex) {
+                total -= sizes[first] + 1
+                first++
+            }
+            keptMessages = parts.subList(first, parts.size).map { ConversationMessage(it.speaker, it.text) }
+            leftOut = parts.subList(0, first).map { it.messageIndex }.distinct().size
         }
+
+        val isOpener = keptMessages.isEmpty()
         return PreparedReplyRequest(
-            messages = parts.subList(first, parts.size).map { ConversationMessage(it.speaker, it.text) },
+            messages = keptMessages,
             goal = goal,
             tone = tone,
             count = count,
-            leftOutMessages = parts.subList(0, first).map { it.messageIndex }.distinct().size,
+            leftOutMessages = leftOut,
             names = cleanNames(names),
+            profileFacts = cleanedProfile,
+            isOpener = isOpener,
+            askForLearnedFacts = askForLearnedFacts && !isOpener,
         )
+    }
+
+    private fun cleanProfileFacts(facts: List<ProfileFact>): List<ProfileFact> {
+        val kept = ArrayList<ProfileFact>()
+        var bytes = 2 // JSON list brackets
+        for (fact in facts) {
+            if (kept.size >= ReplyLimits.MAX_PROFILE_FACTS) break
+            val category = fact.category.trimForGateway().lowercase()
+            if (category !in ReplyLimits.ALLOWED_FACT_CATEGORIES) continue
+            val text = splitLongText(fact.text.trimForGateway(), ReplyLimits.MAX_PROFILE_FACT_LENGTH).firstOrNull() ?: continue
+            val candidate = ProfileFact(category, text)
+            val entryBytes = utf8Size(GeminiJson.encodeToString(ProfileFactDto.serializer(), ProfileFactDto(category, text)))
+            val separator = if (kept.isEmpty()) 0 else 1
+            if (bytes + separator + entryBytes > ReplyLimits.MAX_PROFILE_BYTES) break
+            bytes += separator + entryBytes
+            kept += candidate
+        }
+        return kept
     }
 
     private class Part(val messageIndex: Int, val speaker: Speaker, val text: String) {
@@ -75,11 +154,7 @@ object ReplyRequestBuilder {
 }
 
 /** Names to hide, trimmed, with blank or overlong ones dropped, up to [ReplyLimits.MAX_NAMES]. */
-internal fun cleanNames(names: List<String>): List<String> = names
-    .map { it.trimForGateway() }
-    .filter { it.isNotEmpty() && it.length <= ReplyLimits.MAX_NAME_LENGTH }
-    .distinct()
-    .take(ReplyLimits.MAX_NAMES)
+internal fun cleanNames(names: List<String>): List<String> = ReplyRequestBuilder.inspectNames(names).usable
 
 internal fun utf8Size(text: String): Int = text.encodeToByteArray().size
 

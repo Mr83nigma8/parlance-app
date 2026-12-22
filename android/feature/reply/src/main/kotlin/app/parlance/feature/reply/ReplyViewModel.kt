@@ -21,6 +21,7 @@ import app.parlance.core.gateway.ChatReadOutcome
 import app.parlance.core.gateway.ChatReader
 import app.parlance.core.gateway.ConversationMessage
 import app.parlance.core.gateway.GeminiProblem
+import app.parlance.core.gateway.PreparedReplyRequest
 import app.parlance.core.gateway.PreparedSortRequest
 import app.parlance.core.gateway.ReplyGoal
 import app.parlance.core.gateway.ReplyOutcome
@@ -31,6 +32,15 @@ import app.parlance.core.gateway.ScreenshotReading
 import app.parlance.core.gateway.SenderSortOutcome
 import app.parlance.core.gateway.SenderSortRequestBuilder
 import app.parlance.core.gateway.Speaker
+import app.parlance.core.model.ChannelLink
+import app.parlance.core.model.Connection
+import app.parlance.core.model.ConnectionId
+import app.parlance.core.model.FactCategory
+import app.parlance.core.model.Provenance
+import app.parlance.core.vault.ChannelAlreadyLinkedException
+import app.parlance.core.vault.ChannelLinkedElsewhereException
+import app.parlance.core.vault.ConnectionVault
+import app.parlance.core.vault.VaultKeyUnavailableException
 import app.parlance.feature.keyboard.KeyboardReadiness
 import app.parlance.feature.keyboard.KeyboardSetup
 import app.parlance.feature.keyboard.readiness
@@ -82,7 +92,7 @@ sealed interface UsernameNote {
 /** Pictures that weren't added: [unreadable] couldn't be opened, [overLimit] didn't fit one reading. */
 data class PickNote(val unreadable: Int, val overLimit: Int, val pickerMissing: Boolean = false)
 
-/** What the reply screen shows. [toString] leaves the conversation, the pictures and the suggestions out. */
+/** What the reply screen shows. [toString] leaves the conversation, person details, pictures and suggestions out. */
 data class ReplyUiState(
     val conversationText: String,
     val namesText: String,
@@ -117,23 +127,45 @@ data class ReplyUiState(
     val usernameNote: UsernameNote? = null,
     /** The chat was read from another app's screen, so its chat area can be adjusted (issue #61). */
     val canAdjustChatArea: Boolean = false,
+    /** The person from X Vault whose confirmed profile is in use, or null (issue #62). */
+    val selectedPerson: ReplyPerson? = null,
+    /** Whether the chosen person's name/nicknames/usernames are masked before going to Gemini (default true). */
+    val maskPersonName: Boolean = true,
+    /** Auto-detected match by confirmed username from Who's who; waits for owner confirmation. */
+    val detectedPerson: DetectedPersonMatch? = null,
+    /** Open in-window person picker / quick-create flow, or null when showing the reply screen. */
+    val personPicker: PersonPickerStep? = null,
+    /** Vault error when loading the chosen person's profile. */
+    val personError: PersonVaultError? = null,
+    /** True when the chat is empty and a person is chosen: offers Start the conversation (issue #62). */
+    val isOpenerMode: Boolean = false,
+    /** True when the chat, senders, goal, tone, names or person changed since the shown suggestions were made. */
+    val ideasAreStale: Boolean = false,
+    /** How many entries in Names to hide exceed 60 characters and won't be hidden. */
+    val namesTooLongCount: Int = 0,
+    /** How many extra entries in Names to hide exceed the 10-name limit and won't be hidden. */
+    val namesOverLimitCount: Int = 0,
+    /** New details Gemini noticed in the chat, offered to save as unconfirmed suggestions for [selectedPerson]. */
+    val learnedFacts: List<LearnedFactItem> = emptyList(),
 ) {
     val canClear: Boolean
         get() = conversationText.isNotEmpty() || namesText.isNotEmpty() || messages.isNotEmpty() ||
-            screenshots.isNotEmpty() || outcome != null || work != null || chatNotice != null || pickNote != null
+            screenshots.isNotEmpty() || outcome != null || work != null || chatNotice != null ||
+            pickNote != null || selectedPerson != null || detectedPerson != null || learnedFacts.isNotEmpty()
 
     /** No request is running, so another may start. */
     val canSend: Boolean get() = work == null
 
     override fun toString(): String =
-        "ReplyUiState(${messages.size} messages, ${screenshots.size} screenshots, ${names.size} names, goal=$goal, " +
-            "tone=$tone, work=$work, outcome=$outcome)"
+        "ReplyUiState(${messages.size} messages, ${screenshots.size} screenshots, ${names.size} names, " +
+            "personSelected=${selectedPerson != null}, opener=$isOpenerMode, stale=$ideasAreStale, " +
+            "learned=${learnedFacts.size}, goal=$goal, tone=$tone, work=$work, outcome=$outcome)"
 }
 
 /**
  * The reply screen's state. Everything here lives in memory only: it's never put in saved state,
  * written to disk or logged. Leaving the screen clears this ViewModel (it's scoped to the screen's
- * back-stack entry), and [onCleared] drops the conversation and the screenshots with it.
+ * back-stack entry), and [onCleared] drops the conversation, profile snapshot and screenshots with it.
  *
  * The conversation is the chat read from the screen (the bubble) or from screenshots, then the
  * lines of the text field. Nobody has to type "Me:" or "Them:" (owner decision, 2026-12-18):
@@ -145,6 +177,11 @@ data class ReplyUiState(
  * me or That's them labels every message under one, and That's me saves it, encrypted, as the
  * owner's username there, so next time his messages are labelled by themselves. Working out senders
  * also drops lines the page put there, such as banners and menus.
+ *
+ * Choosing a person from X Vault (issue #62) reads only that person's confirmed details through
+ * [ConnectionVault.withConnection], keeps their name visible at the top, offers profile-based
+ * openers when the chat is empty, and offers to save newly mentioned details as unconfirmed
+ * suggestions. Any change to the chat, senders, person or settings marks shown ideas as out of date.
  */
 @HiltViewModel
 class ReplyViewModel @Inject constructor(
@@ -157,6 +194,7 @@ class ReplyViewModel @Inject constructor(
     private val screenshotPreparer: ScreenshotPreparer,
     private val myUsernames: MyUsernames,
     private val chatAreas: ChatAreaFrames,
+    private val vault: ConnectionVault,
 ) : ViewModel() {
 
     /** The chat read from the screen or from screenshots. */
@@ -212,6 +250,23 @@ class ReplyViewModel @Inject constructor(
     private var savedHere by mutableStateOf<Set<String>>(emptySet())
     private var usernameNote by mutableStateOf<UsernameNote?>(null)
 
+    // X Vault person & profile state (issue #62). Memory only.
+    private var selectedPerson by mutableStateOf<ReplyPerson?>(null)
+    private var maskPersonName by mutableStateOf(true)
+    private var detectedPerson by mutableStateOf<DetectedPersonMatch?>(null)
+    private var dismissedDetectedIds by mutableStateOf<Set<ConnectionId>>(emptySet())
+    private var personPicker by mutableStateOf<PersonPickerStep?>(null)
+    private var personError by mutableStateOf<PersonVaultError?>(null)
+    private var personJob: Job? = null
+
+    /** Snapshot of the inputs used when the current suggestions were generated (issue #62 staleness check). */
+    private var ideasSignature by mutableStateOf<RequestSignature?>(null)
+
+    /** Learned details offered after the latest reply ideas, bound strictly to [learnedFactsPersonId]. */
+    private var learnedFacts by mutableStateOf<List<LearnedFactItem>>(emptyList())
+    private var learnedFactsPersonId by mutableStateOf<ConnectionId?>(null)
+    private var learnedFactSeq = 0
+
     private val parsed by derivedStateOf { ConversationParser.parse(conversationText) }
 
     /** The text field's lines with their senders: labels first, then decisions, else not known yet. */
@@ -233,8 +288,25 @@ class ReplyViewModel @Inject constructor(
 
     private val names by derivedStateOf { namesText.split(',') }
 
-    /** Names hidden from Gemini: those typed in Names to hide, and the usernames found in the chat. */
-    private val hiddenNames by derivedStateOf { names + chatNames }
+    private val namesInspection by derivedStateOf { ReplyRequestBuilder.inspectNames(names) }
+
+    /** Names hidden from Gemini: chosen person's names (when masking is on), Names to hide, and chat usernames. */
+    private val hiddenNames by derivedStateOf {
+        effectiveHiddenNames(selectedPerson, maskPersonName)
+    }
+
+    private val currentSignature by derivedStateOf {
+        RequestSignature(
+            messages = messages.map { it.speaker to it.text },
+            goal = goal,
+            tone = tone,
+            namesText = namesText,
+            personId = selectedPerson?.id,
+            maskPersonName = maskPersonName,
+        )
+    }
+
+    private val isOpenerMode by derivedStateOf { messages.isEmpty() && selectedPerson != null }
 
     /**
      * The request that works out the missing senders, or null when every sender a reply needs is known.
@@ -249,14 +321,13 @@ class ReplyViewModel @Inject constructor(
         )
     }
 
-    /** Messages with a sender, as a reply request. Any without one are older than a reply uses. */
+    /** Messages with a sender (or an opener when a person is chosen and chat is empty), as a reply request. */
     private val request by derivedStateOf {
-        ReplyRequestBuilder.build(
-            messages = messages.mapNotNull { message -> message.speaker?.let { ConversationMessage(it, message.text) } },
-            goal = goal,
-            tone = tone,
-            names = hiddenNames,
-        )
+        buildRequestFor(selectedPerson, maskPersonName)
+    }
+
+    private val ideasAreStale by derivedStateOf {
+        outcome is ReplyOutcome.Suggestions && ideasSignature != null && ideasSignature != currentSignature
     }
 
     /** Everything the screen shows, recomputed when any part of it changes. */
@@ -286,6 +357,20 @@ class ReplyViewModel @Inject constructor(
             names = chatNames.map { NameChip(it, nameRoles[Usernames.key(it)]) },
             usernameNote = usernameNote,
             canAdjustChatArea = chatSource != null && (origin == ChatOrigin.SCREEN_READING || origin == ChatOrigin.ASSIST_SCREENSHOT),
+            selectedPerson = selectedPerson,
+            maskPersonName = maskPersonName,
+            detectedPerson = detectedPerson.takeIf { selectedPerson == null },
+            personPicker = personPicker,
+            personError = personError,
+            isOpenerMode = isOpenerMode,
+            ideasAreStale = ideasAreStale,
+            namesTooLongCount = namesInspection.tooLongCount,
+            namesOverLimitCount = namesInspection.overLimitCount,
+            learnedFacts = if (selectedPerson != null && selectedPerson?.id == learnedFactsPersonId) {
+                learnedFacts.filter { it.status != LearnedFactStatus.DISMISSED }
+            } else {
+                emptyList()
+            },
         )
     }
 
@@ -439,6 +524,7 @@ class ReplyViewModel @Inject constructor(
             forgetAsMine(name)
         }
         inferTheOtherPerson()
+        detectPersonFromChat()
     }
 
     /**
@@ -510,6 +596,7 @@ class ReplyViewModel @Inject constructor(
             }
         }
         inferTheOtherPerson()
+        detectPersonFromChat()
     }
 
     /** Saves [name] as the owner's username where this chat was read, unless it's saved already. */
@@ -721,20 +808,422 @@ class ReplyViewModel @Inject constructor(
         this.tone = tone
     }
 
+    // ---- Who is this? — X Vault person & profile integration (issue #62) ----
+
+    /** Opens the in-window person picker to choose someone from X Vault or add a new person. */
+    fun onOpenPersonPicker() {
+        cancelPickerProposal()
+        personError = null
+        personPicker = PersonPickerStep.ListPeople(loading = true)
+        loadPeopleList()
+    }
+
+    fun onRetryPeopleList() {
+        personPicker = PersonPickerStep.ListPeople(loading = true)
+        loadPeopleList()
+    }
+
+    fun onPickerQueryChange(query: String) {
+        val step = personPicker as? PersonPickerStep.ListPeople ?: return
+        personPicker = step.copy(query = query.take(MAX_PICKER_QUERY_LENGTH))
+    }
+
+    /** Closes the person picker (cancelling any unconfirmed link proposal). */
+    fun onClosePersonPicker() {
+        val current = personPicker ?: return
+        if (current is PersonPickerStep.CreatePerson && current.busy) return
+        if (current is PersonPickerStep.ConfirmLink && current.busy) return
+        cancelPickerProposal()
+        personPicker = null
+    }
+
+    /** Step back inside the picker: ConfirmLink -> CreatePerson -> ListPeople -> Reply screen. */
+    fun onPickerBack(): Boolean {
+        val current = personPicker ?: return false
+        when (current) {
+            is PersonPickerStep.ConfirmLink -> {
+                if (current.busy) return true
+                vault.cancel(current.proposal)
+                personPicker = PersonPickerStep.ListPeople(loading = true)
+                loadPeopleList()
+            }
+            is PersonPickerStep.CreatePerson -> {
+                if (current.busy) return true
+                personPicker = PersonPickerStep.ListPeople(loading = true)
+                loadPeopleList()
+            }
+            is PersonPickerStep.ListPeople -> personPicker = null
+        }
+        return true
+    }
+
+    /** Selects [id] from X Vault, reading ONLY their confirmed details inside `withConnection(id)`. */
+    fun onSelectPerson(id: ConnectionId) {
+        cancelPickerProposal()
+        personPicker = null
+        detectedPerson = null
+        personError = null
+        if (selectedPerson?.id != id) {
+            clearLearnedFacts()
+        }
+        loadSelectedPerson(id, resetMask = true)
+    }
+
+    /** Stops using a profile on this reply screen. */
+    fun onClearPerson() {
+        cancelPickerProposal()
+        personJob?.cancel()
+        personJob = null
+        personPicker = null
+        selectedPerson = null
+        detectedPerson = null
+        personError = null
+        maskPersonName = true
+        clearLearnedFacts()
+    }
+
+    /** Turns name masking on or off for the currently chosen person. */
+    fun onToggleMaskPersonName(mask: Boolean) {
+        maskPersonName = mask
+    }
+
+    /** Confirms an auto-detected person match from a captured chat's username. */
+    fun onConfirmDetectedPerson() {
+        val match = detectedPerson ?: return
+        detectedPerson = null
+        onSelectPerson(match.id)
+    }
+
+    /** Dismisses an auto-detected match without selecting them. */
+    fun onDismissDetectedPerson() {
+        val match = detectedPerson ?: return
+        dismissedDetectedIds = dismissedDetectedIds + match.id
+        detectedPerson = null
+    }
+
+    /** Starts creating a new person on the spot, prefilled with the chat's platform and THEM username when present. */
+    fun onStartCreatePerson() {
+        cancelPickerProposal()
+        val theirUsername = chatNames.firstOrNull { nameRoles[Usernames.key(it)] == Speaker.THEM }
+            ?: chatNames.firstOrNull { nameRoles[Usernames.key(it)] == null }
+            ?: ""
+        personPicker = PersonPickerStep.CreatePerson(
+            name = "",
+            platform = ReplyPlatforms.defaultChoiceFor(chatSource),
+            handle = theirUsername,
+        )
+    }
+
+    fun onCreatePersonNameChange(name: String) {
+        val step = personPicker as? PersonPickerStep.CreatePerson ?: return
+        if (step.busy) return
+        personPicker = step.copy(name = name.take(Connection.MAX_NAME_LENGTH), error = null)
+    }
+
+    fun onCreatePersonPlatformChange(choice: ReplyPlatformChoice) {
+        val step = personPicker as? PersonPickerStep.CreatePerson ?: return
+        if (step.busy) return
+        personPicker = step.copy(platform = choice, error = null)
+    }
+
+    fun onCreatePersonHandleChange(handle: String) {
+        val step = personPicker as? PersonPickerStep.CreatePerson ?: return
+        if (step.busy) return
+        personPicker = step.copy(handle = handle.take(ChannelLink.MAX_HANDLE_LENGTH), error = null)
+    }
+
     /**
-     * Asks for reply ideas with the conversation as it's shown, senders fixed by taps included. If
-     * some senders aren't known yet, Gemini works them out first (one more request), so one tap is
-     * enough.
+     * Creates a new person on the spot. With a username, checks uniqueness first and opens a
+     * side-by-side confirmation step (`vault.proposeLink`) before linking; without a username,
+     * saves and selects the person straight away.
+     */
+    fun onSubmitCreatePerson() {
+        val step = personPicker as? PersonPickerStep.CreatePerson ?: return
+        if (step.busy) return
+        val realName = step.name.trim()
+        val handle = step.handle.trim()
+        if (realName.isEmpty() && handle.isEmpty()) {
+            personPicker = step.copy(error = CreatePersonError.NEED_NAME_OR_USERNAME)
+            return
+        }
+        val channel = if (handle.isNotEmpty()) {
+            val resolved = step.platform.resolved
+            if (resolved == null) {
+                personPicker = step.copy(error = CreatePersonError.NEED_PLATFORM)
+                return
+            }
+            if (runCatching { ChannelLink.keyOf(handle) }.isFailure) {
+                personPicker = step.copy(error = CreatePersonError.INVALID_USERNAME)
+                return
+            }
+            resolved
+        } else {
+            null
+        }
+
+        val displayName = realName.ifEmpty { handle.take(Connection.MAX_NAME_LENGTH) }
+        personPicker = step.copy(busy = true, error = null)
+        personJob?.cancel()
+        personJob = viewModelScope.launch {
+            if (channel != null) {
+                val existing = attemptVault { vault.findByChannel(channel, handle) }
+                val existingId = existing.getOrElse { err ->
+                    personPicker = step.copy(
+                        busy = false,
+                        error = if (err is VaultKeyUnavailableException) CreatePersonError.LOCKED else CreatePersonError.FAILED,
+                    )
+                    return@launch
+                }
+                if (existingId != null) {
+                    // Never reveal who owns the username.
+                    personPicker = step.copy(busy = false, error = CreatePersonError.USERNAME_TAKEN)
+                    return@launch
+                }
+            }
+            val created = attemptVault { vault.createConnection(displayName) }.getOrElse { err ->
+                personPicker = step.copy(
+                    busy = false,
+                    error = if (err is VaultKeyUnavailableException) CreatePersonError.LOCKED else CreatePersonError.FAILED,
+                )
+                return@launch
+            }
+            if (channel == null) {
+                personPicker = null
+                detectedPerson = null
+                clearLearnedFacts()
+                loadSelectedPerson(created.id, resetMask = true)
+                return@launch
+            }
+            val proposal = attemptVault { vault.proposeLink(created.id, channel, handle) }.getOrElse { err ->
+                val error = when (err) {
+                    is ChannelLinkedElsewhereException, is ChannelAlreadyLinkedException -> CreatePersonError.USERNAME_TAKEN
+                    is VaultKeyUnavailableException -> CreatePersonError.LOCKED
+                    else -> CreatePersonError.FAILED
+                }
+                personPicker = step.copy(busy = false, error = error)
+                return@launch
+            }
+            personPicker = PersonPickerStep.ConfirmLink(
+                personId = created.id,
+                personName = created.displayName,
+                proposal = proposal,
+                form = step.copy(busy = false, error = null),
+            )
+        }
+    }
+
+    /** Confirms the proposed username link for a newly created person and selects them. */
+    fun onConfirmCreateLink() {
+        val step = personPicker as? PersonPickerStep.ConfirmLink ?: return
+        if (step.busy) return
+        personPicker = step.copy(busy = true)
+        personJob?.cancel()
+        personJob = viewModelScope.launch {
+            val linked = attemptVault { vault.confirmLink(step.proposal) }
+            if (linked.isFailure) {
+                val err = linked.exceptionOrNull()
+                val error = when (err) {
+                    is ChannelLinkedElsewhereException, is ChannelAlreadyLinkedException -> CreatePersonError.USERNAME_TAKEN
+                    is VaultKeyUnavailableException -> CreatePersonError.LOCKED
+                    else -> CreatePersonError.FAILED
+                }
+                personPicker = step.form.copy(busy = false, error = error)
+                return@launch
+            }
+            personPicker = null
+            detectedPerson = null
+            clearLearnedFacts()
+            loadSelectedPerson(step.personId, resetMask = true)
+        }
+    }
+
+    /**
+     * Saves one detail Gemini noticed in the chat to the chosen person as an unconfirmed
+     * [Provenance.INFERRED] suggestion via `withConnection(personId)`. The owner confirms it on
+     * their page in People before Parlance ever uses it.
+     */
+    fun onSaveLearnedFact(itemId: Int) {
+        val personId = selectedPerson?.id ?: return
+        if (personId != learnedFactsPersonId) return
+        val item = learnedFacts.firstOrNull { it.id == itemId } ?: return
+        if (item.status != LearnedFactStatus.OFFERED && item.status != LearnedFactStatus.FAILED) return
+        updateLearnedFactStatus(itemId, LearnedFactStatus.SAVING)
+        viewModelScope.launch {
+            val result = attemptVault {
+                vault.withConnection(personId) { scope ->
+                    check(scope.connectionId == personId) { "Wrong connection scope." }
+                    scope.facts.add(item.category, item.text, Provenance.INFERRED)
+                }
+            }
+            if (selectedPerson?.id != personId || learnedFactsPersonId != personId) return@launch
+            updateLearnedFactStatus(
+                itemId,
+                if (result.isSuccess) LearnedFactStatus.SAVED else LearnedFactStatus.FAILED,
+            )
+        }
+    }
+
+    fun onDismissLearnedFact(itemId: Int) {
+        updateLearnedFactStatus(itemId, LearnedFactStatus.DISMISSED)
+    }
+
+    private fun updateLearnedFactStatus(itemId: Int, status: LearnedFactStatus) {
+        learnedFacts = learnedFacts.map { if (it.id == itemId) it.copy(status = status) else it }
+    }
+
+    private fun clearLearnedFacts() {
+        learnedFacts = emptyList()
+        learnedFactsPersonId = null
+    }
+
+    private fun cancelPickerProposal() {
+        val confirm = personPicker as? PersonPickerStep.ConfirmLink ?: return
+        vault.cancel(confirm.proposal)
+    }
+
+    private fun loadPeopleList() {
+        personJob?.cancel()
+        personJob = viewModelScope.launch {
+            val loaded = attemptVault {
+                val all = vault.connections()
+                val options = ArrayList<PersonOption>(all.size)
+                for (conn in all) {
+                    val option = vault.withConnection(conn.id) { scope ->
+                        val links = scope.links.all()
+                        val nicknames = scope.facts.forAssistance()
+                            .filter { it.category == FactCategory.NICKNAME }
+                            .map { it.text }
+                        check(links.all { it.connectionId == conn.id })
+                        PersonOption(conn.id, conn.displayName, links, nicknames, conn.updatedAt)
+                    }
+                    options += option
+                }
+                options.sortedByDescending { it.updatedAt }
+            }
+            val current = personPicker as? PersonPickerStep.ListPeople ?: return@launch
+            personPicker = loaded.fold(
+                onSuccess = { people -> current.copy(loading = false, people = people, error = null) },
+                onFailure = { err -> current.copy(loading = false, error = vaultErrorFor(err)) },
+            )
+        }
+    }
+
+    private fun loadSelectedPerson(id: ConnectionId, resetMask: Boolean) {
+        personJob?.cancel()
+        personJob = viewModelScope.launch {
+            val loaded = readPersonSnapshot(id)
+            loaded.fold(
+                onSuccess = { person ->
+                    selectedPerson = person
+                    personError = null
+                    if (resetMask) maskPersonName = true
+                },
+                onFailure = { err ->
+                    personError = vaultErrorFor(err)
+                },
+            )
+        }
+    }
+
+    /**
+     * Reads ONE person's display name, confirmed handles and confirmed facts strictly inside
+     * [ConnectionVault.withConnection], verifying every returned ID belongs to [id].
+     */
+    private suspend fun readPersonSnapshot(id: ConnectionId): Result<ReplyPerson> = attemptVault {
+        vault.withConnection(id) { scope ->
+            check(scope.connectionId == id) { "Vault scope bound to unexpected person." }
+            val connection = scope.connection()
+            val links = scope.links.all()
+            val confirmedFacts = scope.facts.forAssistance()
+            check(connection.id == id) { "Vault returned a different person." }
+            check(links.all { it.connectionId == id }) { "Vault returned another person's link." }
+            check(confirmedFacts.all { it.connectionId == id && it.confirmed }) {
+                "Vault returned an unconfirmed or wrong-person fact."
+            }
+            ReplyPerson(
+                id = connection.id,
+                displayName = connection.displayName,
+                handles = links,
+                confirmedFacts = confirmedFacts,
+            )
+        }
+    }
+
+    /**
+     * When Who's who identifies the other person's username in a captured chat, checks X Vault
+     * for an exact, confirmed handle match and asks the owner to confirm before using their profile.
+     */
+    private fun detectPersonFromChat() {
+        if (selectedPerson != null) return
+        val source = chatSource ?: return
+        val theirNames = chatNames.filter { nameRoles[Usernames.key(it)] == Speaker.THEM }
+        if (theirNames.isEmpty()) return
+        val channels = ReplyPlatforms.candidateChannels(source)
+        if (channels.isEmpty()) return
+        viewModelScope.launch {
+            for (username in theirNames) {
+                for (channel in channels) {
+                    val found = attemptVault { vault.findByChannel(channel, username) }.getOrNull() ?: continue
+                    if (found in dismissedDetectedIds || selectedPerson != null) return@launch
+                    val snapshot = readPersonSnapshot(found).getOrNull() ?: continue
+                    if (selectedPerson == null) {
+                        detectedPerson = DetectedPersonMatch(
+                            id = snapshot.id,
+                            displayName = snapshot.displayName,
+                            matchedHandle = username,
+                            channel = channel,
+                        )
+                    }
+                    return@launch
+                }
+            }
+        }
+    }
+
+    private fun effectiveHiddenNames(person: ReplyPerson?, maskPerson: Boolean): List<String> {
+        if (person == null) return names + chatNames
+        val personNames = person.namesToMask()
+        return if (maskPerson) {
+            personNames + names + chatNames
+        } else {
+            val filteredChatNames = chatNames.filter { candidate ->
+                personNames.none { Usernames.same(it, candidate) }
+            }
+            names + filteredChatNames
+        }
+    }
+
+    private fun buildRequestFor(person: ReplyPerson?, maskPerson: Boolean): PreparedReplyRequest? =
+        ReplyRequestBuilder.build(
+            messages = messages.mapNotNull { message -> message.speaker?.let { ConversationMessage(it, message.text) } },
+            goal = goal,
+            tone = tone,
+            names = effectiveHiddenNames(person, maskPerson),
+            profileFacts = person?.toProfileFacts().orEmpty(),
+            allowOpenerWithoutChat = person != null,
+            askForLearnedFacts = person != null,
+        )
+
+    /**
+     * Asks for reply ideas (or profile-based openers when the chat is empty and a person is chosen)
+     * with the conversation as it's shown, senders fixed by taps included. When a person is chosen,
+     * their confirmed details are re-read fresh inside [ConnectionVault.withConnection] right before
+     * sending, and a late answer is dropped if the owner switched to someone else in the meantime.
      */
     fun onGetReplies() {
         if (work != null) return
         val sorting = sortRequest
         if (sorting == null && request == null) return
         settleRemoval()
+        val targetPersonId = selectedPerson?.id
+        val targetMask = maskPersonName
         outcome = null
+        ideasSignature = null
+        clearLearnedFacts()
         copiedIndex = null
         savedForKeyboardIndex = null
         chatNotice = null
+        personError = null
         sortingForIdeas = sorting != null
         work = if (sorting != null) ChatWork.SORTING_SENDERS else ChatWork.GETTING_IDEAS
         job = viewModelScope.launch {
@@ -747,13 +1236,61 @@ class ReplyViewModel @Inject constructor(
                     return@launch
                 }
             }
-            val prepared = request
+            // Wrong-person protection: re-read confirmed details for the chosen person inside withConnection(id).
+            val verifiedPerson = if (targetPersonId != null) {
+                if (selectedPerson?.id != targetPersonId) {
+                    work = null
+                    return@launch
+                }
+                val fresh = readPersonSnapshot(targetPersonId).getOrElse { err ->
+                    personError = vaultErrorFor(err)
+                    work = null
+                    return@launch
+                }
+                if (selectedPerson?.id != targetPersonId) {
+                    work = null
+                    return@launch
+                }
+                selectedPerson = fresh
+                fresh
+            } else {
+                null
+            }
+
+            val signatureAtSend = RequestSignature(
+                messages = messages.map { it.speaker to it.text },
+                goal = goal,
+                tone = tone,
+                namesText = namesText,
+                personId = targetPersonId,
+                maskPersonName = targetMask,
+            )
+            val prepared = buildRequestFor(verifiedPerson, targetMask)
             if (prepared == null) {
                 work = null
                 return@launch
             }
             work = ChatWork.GETTING_IDEAS
-            outcome = repository.suggestReplies(prepared)
+            val result = repository.suggestReplies(prepared)
+            // Never show suggestions or learned facts if the owner switched to a different person mid-request.
+            if (selectedPerson?.id != targetPersonId) {
+                work = null
+                return@launch
+            }
+            outcome = result
+            if (result is ReplyOutcome.Suggestions) {
+                ideasSignature = signatureAtSend
+                if (targetPersonId != null && result.learnedFacts.isNotEmpty()) {
+                    learnedFactsPersonId = targetPersonId
+                    learnedFacts = result.learnedFacts.map { suggested ->
+                        LearnedFactItem(
+                            id = ++learnedFactSeq,
+                            category = FactCategory.fromKey(suggested.category) ?: FactCategory.OTHER,
+                            text = suggested.text,
+                        )
+                    }
+                }
+            }
             work = null
         }
     }
@@ -774,17 +1311,25 @@ class ReplyViewModel @Inject constructor(
     }
 
     /**
-     * The screen is showing again, perhaps after the owner turned on Parlance Keyboard or chose a
-     * main keyboard in Settings: check again.
+     * The screen is showing again, perhaps after the owner turned on Parlance Keyboard, chose a
+     * main keyboard in Settings, or confirmed details on a person's page in People: refresh quietly.
      */
     fun onScreenResumed() {
         keyboardReadiness = keyboardSetup.readiness()
+        val chosen = selectedPerson?.id ?: return
+        viewModelScope.launch {
+            readPersonSnapshot(chosen).getOrNull()?.let { fresh ->
+                if (selectedPerson?.id == chosen) selectedPerson = fresh
+            }
+        }
     }
 
-    /** Forgets the conversation, the screenshots, the names, the suggestions and any reply waiting for the keyboard. */
+    /** Forgets the conversation, the chosen person, screenshots, names, suggestions and any reply waiting for the keyboard. */
     fun onClear() {
         job?.cancel()
         job = null
+        personJob?.cancel()
+        personJob = null
         work = null
         sortingForIdeas = false
         forgetConversation()
@@ -794,13 +1339,13 @@ class ReplyViewModel @Inject constructor(
     }
 
     override fun onCleared() {
-        // The person left the screen: drop the conversation, the screenshots and the suggestions. A
-        // reply they handed to the keyboard stays until it's used or expires, because that's why
-        // they chose it.
+        // The person left the screen: drop the conversation, profile snapshot, screenshots and suggestions.
+        // A reply they handed to the keyboard stays until it's used or expires, because that's why they chose it.
         forgetConversation()
     }
 
     private fun forgetConversation() {
+        cancelPickerProposal()
         readChat = emptyList()
         origin = null
         chatSource = null
@@ -818,7 +1363,15 @@ class ReplyViewModel @Inject constructor(
         chatNotice = null
         namesText = ""
         outcome = null
+        ideasSignature = null
         beforeRemoval = null
+        selectedPerson = null
+        maskPersonName = true
+        detectedPerson = null
+        dismissedDetectedIds = emptySet()
+        personPicker = null
+        personError = null
+        clearLearnedFacts()
     }
 
     companion object {
@@ -828,10 +1381,46 @@ class ReplyViewModel @Inject constructor(
 
         /** Messages kept from one reading of the screen or screenshots: the latest ones. */
         const val MAX_MESSAGES = 200
+        private const val MAX_PICKER_QUERY_LENGTH = 100
     }
 }
 
 private fun ChatBubble.switched(): ChatBubble = copy(speaker = speaker?.other ?: Speaker.ME)
+
+/**
+ * Snapshot of the inputs used for the current suggestions so any edit, sender flip, removal,
+ * addition, person change, masking toggle or goal/tone switch marks shown ideas as out of date.
+ * [toString] hides all text.
+ */
+private data class RequestSignature(
+    val messages: List<Pair<Speaker?, String>>,
+    val goal: ReplyGoal,
+    val tone: ReplyTone,
+    val namesText: String,
+    val personId: ConnectionId?,
+    val maskPersonName: Boolean,
+) {
+    override fun toString(): String =
+        "RequestSignature(${messages.size} messages, goal=$goal, tone=$tone, person=${personId?.value}, mask=$maskPersonName)"
+}
+
+/**
+ * Runs a vault operation without letting SQLCipher's LinkageError (on JVM) or vault errors crash
+ * the reply screen. Cancellation still cancels.
+ */
+private inline fun <T> attemptVault(block: () -> T): Result<T> =
+    try {
+        Result.success(block())
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (failure: Exception) {
+        Result.failure(failure)
+    } catch (failure: LinkageError) {
+        Result.failure(failure)
+    }
+
+private fun vaultErrorFor(error: Throwable): PersonVaultError =
+    if (error is VaultKeyUnavailableException) PersonVaultError.LOCKED else PersonVaultError.UNAVAILABLE
 
 /**
  * The chat as it was just before removal [id], for Undo. Memory only, like the chat itself, and

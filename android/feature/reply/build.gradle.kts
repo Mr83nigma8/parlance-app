@@ -20,6 +20,8 @@ dependencies {
     implementation(project(":core:common"))
     implementation(project(":core:designsystem"))
     implementation(project(":core:gateway"))
+    implementation(project(":core:model"))
+    implementation(project(":core:vault"))
     // Parlance Keyboard: whether it's turned on, and the phone's keyboard list.
     implementation(project(":feature:keyboard"))
     // Android's photo picker, for screenshots (issue #51).
@@ -34,8 +36,11 @@ dependencies {
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.compose.ui.test.junit4)
     testImplementation(libs.kotlinx.coroutines.test)
-    // Saves the test activity's state, to check that no conversation is in it.
+    // Saves the test activity's state, to check that no conversation or person detail is in it.
     testImplementation(libs.androidx.test.core)
+    // TEST ONLY: real X Vault logic on Robolectric's plain SQLite for issue #62 tests.
+    testImplementation(libs.androidx.sqlite.core)
+    testImplementation(libs.androidx.sqlite.framework)
     // Registers the empty activity that Compose UI tests host their content in.
     debugImplementation(libs.androidx.compose.ui.test.manifest)
 }

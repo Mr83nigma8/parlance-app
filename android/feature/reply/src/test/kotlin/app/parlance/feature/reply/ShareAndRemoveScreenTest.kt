@@ -77,6 +77,7 @@ class ShareAndRemoveScreenTest {
             FakeScreenshotPreparer(),
             FakeMyUsernames(),
             FakeChatAreaFrames(),
+            EmptyTestVault(),
         )
         composeRule.setContent {
             ParlanceTheme {

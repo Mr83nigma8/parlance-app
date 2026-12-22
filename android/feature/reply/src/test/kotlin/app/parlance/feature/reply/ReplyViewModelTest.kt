@@ -67,7 +67,7 @@ class ReplyViewModelTest {
     private val keyboards = FakeKeyboardSetup()
     private val reader = FakeChatReader()
 
-    private fun viewModel() = ReplyViewModel(repository, reader, handoff, inbox, captures, keyboards, FakeScreenshotPreparer(), FakeMyUsernames(), FakeChatAreaFrames())
+    private fun viewModel() = ReplyViewModel(repository, reader, handoff, inbox, captures, keyboards, FakeScreenshotPreparer(), FakeMyUsernames(), FakeChatAreaFrames(), EmptyTestVault())
 
     @Test
     fun startsWithTheChatReadFromTheScreenAndTakesItOnce() {
