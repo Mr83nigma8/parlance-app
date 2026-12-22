@@ -1,5 +1,7 @@
 package app.parlance.feature.recording
 
+import android.content.ComponentName
+import android.content.pm.ActivityInfo
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
@@ -28,6 +30,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 /** The recording screen at the Galaxy Z Fold8's sizes, on Android 17 with Robolectric. TEST DATA throughout. */
@@ -97,10 +100,11 @@ class RecordingScreenTest {
     @Test
     @Config(qualifiers = COVER)
     fun unfoldingKeepsTheFramesAndTicks() {
+        hostHandlesFoldAndUnfoldLikeMainActivity()
         show()
         pick()
         composeRule.runOnIdle { model.onTick(0) }
-        RuntimeEnvironment.setQualifiers("+$INNER")
+        RuntimeEnvironment.setQualifiers(INNER)
         composeRule.waitForIdle()
         composeRule.onNodeWithText("7 of 8 pictures ticked").assertIsDisplayed()
     }
@@ -147,7 +151,18 @@ class RecordingScreenTest {
         composeRule.onNodeWithTag(RecordingTags.SAVE_TO_GALLERY).assertIsNotEnabled()
     }
 
+    /** MainActivity's manifest entry handles these changes itself, so the test's activity must too. */
+    private fun hostHandlesFoldAndUnfoldLikeMainActivity() {
+        val context = RuntimeEnvironment.getApplication()
+        val packageManager = context.packageManager
+        val host = packageManager.getActivityInfo(ComponentName(context, ComponentActivity::class.java), 0)
+        host.configChanges = host.configChanges or FOLD_CONFIG_CHANGES
+        shadowOf(packageManager).addOrUpdateActivity(host)
+    }
+
     private companion object {
+        const val FOLD_CONFIG_CHANGES = ActivityInfo.CONFIG_SCREEN_SIZE or ActivityInfo.CONFIG_SMALLEST_SCREEN_SIZE or
+            ActivityInfo.CONFIG_SCREEN_LAYOUT or ActivityInfo.CONFIG_ORIENTATION or ActivityInfo.CONFIG_DENSITY
         const val COVER = "w475dp-h751dp"
         const val COVER_SIDEWAYS = "w751dp-h475dp"
         const val INNER = "w739dp-h979dp"
