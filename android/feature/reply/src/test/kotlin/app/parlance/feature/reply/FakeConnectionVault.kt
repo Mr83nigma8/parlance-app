@@ -42,18 +42,18 @@ internal class EmptyTestVault : ConnectionVault {
     override suspend fun findByChannel(channel: Channel, handle: String): ConnectionId? = null
 
     override suspend fun <T> withConnection(id: ConnectionId, block: suspend (ConnectionScope) -> T): T =
-        throw ConnectionNotFoundException(id)
+        throw ConnectionNotFoundException()
 
     override suspend fun deleteConnection(id: ConnectionId): Boolean = false
 
     override suspend fun proposeLink(id: ConnectionId, channel: Channel, handle: String): LinkProposal =
-        throw ConnectionNotFoundException(id)
+        throw ConnectionNotFoundException()
 
     override suspend fun confirmLink(proposal: LinkProposal): ChannelLink =
         throw UnsupportedOperationException()
 
     override suspend fun proposeMerge(sourceId: ConnectionId, targetId: ConnectionId): MergeProposal =
-        throw ConnectionNotFoundException(sourceId)
+        throw ConnectionNotFoundException()
 
     override suspend fun confirmMerge(proposal: MergeProposal): Connection =
         throw UnsupportedOperationException()
@@ -64,7 +64,7 @@ internal class EmptyTestVault : ConnectionVault {
         facts: Set<FactId>,
         links: Set<ChannelLinkId>,
         sessions: Set<SessionId>,
-    ): SplitProposal = throw ConnectionNotFoundException(sourceId)
+    ): SplitProposal = throw ConnectionNotFoundException()
 
     override suspend fun confirmSplit(proposal: SplitProposal): Connection =
         throw UnsupportedOperationException()
