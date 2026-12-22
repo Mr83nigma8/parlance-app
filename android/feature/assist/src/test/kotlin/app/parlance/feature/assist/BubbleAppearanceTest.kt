@@ -17,14 +17,17 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 /**
  * Checks the P bubble's Obsidian & Gold fill and Champagne outline (issue #115) on Android 17
- * (Robolectric) at the Galaxy Z Fold8's cover and inner screen sizes, upright and sideways.
- * Rendering over real third-party apps on the phone is Awaiting physical-device verification.
+ * (Robolectric native graphics) at the Galaxy Z Fold8's cover and inner screen sizes, upright and
+ * sideways. Rendering over real third-party apps on the phone is Awaiting physical-device
+ * verification.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [37])
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 class BubbleAppearanceTest {
 
     private val context: Context = ApplicationProvider.getApplicationContext()
