@@ -34,12 +34,13 @@ import kotlin.math.roundToInt
  */
 @SuppressLint("StaticFieldLeak") // Holds the app's own overlay window context, never an activity.
 object BubbleController {
-    private const val BUBBLE_DP = 56
+    internal const val BUBBLE_DP = 56
+    internal const val OUTLINE_DP = 2
     private const val EDGE_MARGIN_DP = 8
     private const val TARGET_DP = 72
     private const val TARGET_BOTTOM_DP = 40
-    private const val IDLE_ALPHA = 0.9f
-    private const val BUSY_ALPHA = 0.5f
+    internal const val IDLE_ALPHA = 0.9f
+    internal const val BUSY_ALPHA = 0.5f
     private const val TARGET_ALPHA = 0.8f
     private const val SETTLE_DELAY_MS = 400L
 
@@ -178,28 +179,51 @@ object BubbleController {
         params.height = size
         params.x = position.x
         params.y = position.y
+        val style = bubbleStyle(ctx)
+        (bubble?.background as? GradientDrawable)?.setStroke(style.outlineWidthPx, style.outlineColor)
+    }
+
+    internal data class BubbleStyle(
+        val fillColor: Int,
+        val outlineColor: Int,
+        val outlineWidthPx: Int,
+        val letterColor: Int,
+    )
+
+    internal fun bubbleStyle(ctx: Context): BubbleStyle {
+        val density = ctx.resources.displayMetrics.density
+        return BubbleStyle(
+            fillColor = ctx.getColor(R.color.assist_bubble),
+            outlineColor = ctx.getColor(R.color.assist_bubble_outline),
+            outlineWidthPx = maxOf(1, (OUTLINE_DP * density).roundToInt()),
+            letterColor = Color.WHITE,
+        )
     }
 
     @SuppressLint("ClickableViewAccessibility") // Taps call performClick() in DragHandler.
-    private fun createBubble(ctx: Context): TextView = TextView(ctx).apply {
-        setText(R.string.assist_bubble_letter)
-        gravity = Gravity.CENTER
-        setTextColor(Color.WHITE)
-        textSize = 22f
-        typeface = Typeface.DEFAULT_BOLD
-        background = GradientDrawable().apply {
-            shape = GradientDrawable.OVAL
-            setColor(ctx.getColor(R.color.assist_bubble))
+    internal fun createBubble(ctx: Context): TextView {
+        val style = bubbleStyle(ctx)
+        return TextView(ctx).apply {
+            setText(R.string.assist_bubble_letter)
+            gravity = Gravity.CENTER
+            setTextColor(style.letterColor)
+            textSize = 22f
+            typeface = Typeface.DEFAULT_BOLD
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(style.fillColor)
+                setStroke(style.outlineWidthPx, style.outlineColor)
+            }
+            alpha = IDLE_ALPHA
+            contentDescription = ctx.getString(R.string.assist_bubble_description)
+            setOnClickListener { AssistReader.readFromBubble(ctx) }
+            // Also TalkBack's double-tap and hold.
+            setOnLongClickListener {
+                AssistReader.adjustFromBubble(ctx)
+                true
+            }
+            setOnTouchListener(DragHandler())
         }
-        alpha = IDLE_ALPHA
-        contentDescription = ctx.getString(R.string.assist_bubble_description)
-        setOnClickListener { AssistReader.readFromBubble(ctx) }
-        // Also TalkBack's double-tap and hold.
-        setOnLongClickListener {
-            AssistReader.adjustFromBubble(ctx)
-            true
-        }
-        setOnTouchListener(DragHandler())
     }
 
     private class DragHandler : View.OnTouchListener {
