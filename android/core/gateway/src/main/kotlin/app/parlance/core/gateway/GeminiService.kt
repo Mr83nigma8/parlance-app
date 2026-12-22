@@ -179,7 +179,7 @@ class GeminiService internal constructor(
         )
     }
 
-    /** Text only: the masked chat quoted as data, and a schema with exactly one sender per message. */
+    /** Text only: the masked chat quoted as data. The rules ask for exactly one sender per message. */
     private fun sortRequestBody(prompt: ModelPrompt): String = GeminiJson.encodeToString(
         GenerateContentRequestDto.serializer(),
         GenerateContentRequestDto(
@@ -189,7 +189,7 @@ class GeminiService internal constructor(
                 maxOutputTokens = config.maxOutputTokens,
                 thinkingConfig = ThinkingConfigDto(config.thinkingLevel),
                 responseFormat = ResponseFormatDto(
-                    TextFormatDto(JSON_MIME_TYPE, SortPrompt.schema(prompt.count, prompt.allowsNonMessages)),
+                    TextFormatDto(JSON_MIME_TYPE, SortPrompt.schema(prompt.allowsNonMessages)),
                 ),
             ),
             store = false,
