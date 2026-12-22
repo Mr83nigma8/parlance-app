@@ -6,7 +6,7 @@ import android.net.Uri
 import android.os.Bundle
 import androidx.core.content.IntentCompat
 
-/** Reads what another app shared into Parlance through Android's share sheet: text, or pictures. */
+/** Reads what another app shared into Parlance through Android's share sheet: text, pictures or a video. */
 internal object ShareIntents {
 
     /** True for a plain-text share (ACTION_SEND with a text type). */
@@ -45,6 +45,21 @@ internal object ShareIntents {
             emptyList()
         }
         return shared.filter { it.scheme == ContentResolver.SCHEME_CONTENT }.distinct()
+    }
+
+    /**
+     * The address of one video shared into Parlance (issue #118), or null. As for pictures, only a
+     * `content:` address counts, and the video isn't opened here.
+     */
+    fun sharedVideo(intent: Intent?): Uri? {
+        if (intent == null || intent.action != Intent.ACTION_SEND) return null
+        if (intent.type?.lowercase()?.startsWith("video/") != true) return null
+        val shared = try {
+            streams(intent).ifEmpty { clipUris(intent) }
+        } catch (malformed: RuntimeException) {
+            emptyList()
+        }
+        return shared.firstOrNull { it.scheme == ContentResolver.SCHEME_CONTENT }
     }
 
     /**

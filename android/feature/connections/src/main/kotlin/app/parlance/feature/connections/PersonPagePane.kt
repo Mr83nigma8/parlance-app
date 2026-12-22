@@ -28,6 +28,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.parlance.core.designsystem.adaptive.MaxContentWidth
+import app.parlance.core.model.ConnectionId
 import app.parlance.core.model.Fact
 import app.parlance.core.model.FactCategory
 import app.parlance.core.model.Provenance
@@ -43,6 +44,7 @@ internal fun PersonPagePane(
     canMerge: Boolean,
     scrollState: ScrollState,
     viewModel: PeopleViewModel,
+    onAddRecording: ((ConnectionId) -> Unit)? = null,
 ) {
     val now = System.currentTimeMillis()
     Column(modifier = Modifier.fillMaxSize().verticalScroll(scrollState).testTag(PeopleTags.PERSON_PAGE)) {
@@ -63,6 +65,22 @@ internal fun PersonPagePane(
                 )
                 TextButton(onClick = viewModel::onRename, enabled = !busy, modifier = Modifier.testTag(PeopleTags.EDIT_NAME)) {
                     Text(stringResource(R.string.people_edit_name))
+                }
+            }
+            if (onAddRecording != null) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    OutlinedButton(
+                        onClick = { onAddRecording(page.id) },
+                        enabled = !busy,
+                        modifier = Modifier.testTag(PeopleTags.ADD_RECORDING),
+                    ) {
+                        Text(stringResource(R.string.people_add_recording))
+                    }
+                    Text(
+                        text = stringResource(R.string.people_add_recording_note),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             }
             LinksSection(page = page, busy = busy, viewModel = viewModel)

@@ -164,4 +164,8 @@
     <string name="people_notice_failed">Something went wrong, so nothing changed. Please try again.</string>
     <string name="people_notice_locked">X Vault is locked: its key can\'t be read on this phone.</string>
     <string name="people_dismiss">Dismiss</string>
+
+    <!-- Screen recordings (issue #118). -->
+    <string name="people_add_recording">Add from a screen recording</string>
+    <string name="people_add_recording_note">Record yourself scrolling through their profile, and Gemini suggests details from the pictures you approve. You check each one before it\'s saved.</string>
 </resources>

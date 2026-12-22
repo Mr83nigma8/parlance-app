@@ -1,0 +1,548 @@
+package app.parlance.feature.recording
+
+import android.net.Uri
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import app.parlance.core.common.CaptureMethod
+import app.parlance.core.common.CapturedConversation
+import app.parlance.core.common.CapturedMessage
+import app.parlance.core.common.CapturedSender
+import app.parlance.core.common.ConversationHandoff
+import app.parlance.core.factmerge.ExistingFact
+import app.parlance.core.factmerge.FactCandidate
+import app.parlance.core.factmerge.FactMerger
+import app.parlance.core.gateway.ChatReadOutcome
+import app.parlance.core.gateway.ChatReader
+import app.parlance.core.gateway.ConversationMessage
+import app.parlance.core.gateway.DailyRequestCap
+import app.parlance.core.gateway.GeminiProblem
+import app.parlance.core.gateway.ProfileDetail
+import app.parlance.core.gateway.ProfileDetailKind
+import app.parlance.core.gateway.ProfileReadOutcome
+import app.parlance.core.gateway.ProfileReader
+import app.parlance.core.gateway.ScreenshotReading
+import app.parlance.core.gateway.Speaker
+import app.parlance.core.model.ChannelLink
+import app.parlance.core.model.Connection
+import app.parlance.core.model.ConnectionId
+import app.parlance.core.model.FactCategory
+import app.parlance.core.model.FactId
+import app.parlance.core.model.Provenance
+import app.parlance.core.stitch.ConversationStitcher
+import app.parlance.core.stitch.ReadBatch
+import app.parlance.core.stitch.ReadMessage
+import app.parlance.core.stitch.StitchResult
+import app.parlance.core.stitch.StitchSender
+import app.parlance.core.vault.ChannelAlreadyLinkedException
+import app.parlance.core.vault.ChannelLinkedElsewhereException
+import app.parlance.core.vault.ConnectionVault
+import app.parlance.feature.connections.Platforms
+import dagger.hilt.android.lifecycle.HiltViewModel
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+import javax.inject.Inject
+import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+
+/** Which part of the recording screen shows. */
+internal enum class RecordingStep { PICK, FINDING_FRAMES, REVIEW, READING, CHAT_READY, CHOOSE_PERSON, DETAILS }
+
+/** Why something didn't work, or what it did, in words the screen picks. */
+internal sealed interface RecordingNotice {
+    data object TooLong : RecordingNotice
+    data object NothingClear : RecordingNotice
+    data object Unreadable : RecordingNotice
+    data object NoPicker : RecordingNotice
+    data object NoMessages : RecordingNotice
+    data object NoDetails : RecordingNotice
+    data object NothingNew : RecordingNotice
+    data object Under18 : RecordingNotice
+    data object VaultUnavailable : RecordingNotice
+    data class Gemini(val problem: GeminiProblem) : RecordingNotice
+    data class Saved(val saved: Int, val asked: Int) : RecordingNotice
+}
+
+internal enum class DetailStatus { OFFERED, SAVING, SAVED, DISMISSED }
+
+internal enum class DetailError { NEEDS_PLATFORM, TAKEN, FAILED }
+
+/**
+ * One detail Gemini read, waiting for the owner. [toString] leaves its text and platform out.
+ *
+ * @property category what it's saved as; null for a name or a username.
+ * @property frames which kept frames show it, counted from 0.
+ * @property replaces the saved detail it disagrees with, when only one can be right.
+ */
+internal data class DetailOffer(
+    val id: Int,
+    val kind: ProfileDetailKind,
+    val category: FactCategory?,
+    val text: String,
+    val frames: List<Int>,
+    val platform: String = "",
+    val replaces: FactId? = null,
+    val status: DetailStatus = DetailStatus.OFFERED,
+    val error: DetailError? = null,
+) {
+    override fun toString(): String = "DetailOffer($id, $kind, ${text.length} characters, $status, error=$error)"
+}
+
+/** The chat read from a recording. [gapsAfter] quotes the message before each place that may miss or repeat some. */
+internal class RecordedChat(val messages: List<CapturedMessage>, val gapsAfter: List<String>, val unsureSenders: Int) {
+    override fun toString(): String = "RecordedChat(${messages.size} messages, ${gapsAfter.size} gaps)"
+}
+
+/** The person details are for. [toString] leaves the name out. */
+internal data class RecordingPerson(val id: ConnectionId, val name: String) {
+    override fun toString(): String = "RecordingPerson(${id.value})"
+}
+
+/**
+ * Screen recordings (issue #118). The phone picks clear frames, the owner checks them, and only the
+ * frames he leaves ticked go to Gemini, when he taps. Then either a chat goes to the reply screen or
+ * details are offered for one person, each saved only when he accepts it, in a request bound to that
+ * person. Everything is in memory: nothing is put in saved state, written to disk or logged, and
+ * leaving the screen forgets it all. Folding the phone keeps this ViewModel, so work carries on.
+ */
+@HiltViewModel
+class RecordingViewModel @Inject constructor(
+    private val recordingFrames: RecordingFrames,
+    private val chatReader: ChatReader,
+    private val profileReader: ProfileReader,
+    private val cap: DailyRequestCap,
+    private val vault: ConnectionVault,
+    private val conversations: ConversationHandoff,
+    private val gallery: GallerySaver,
+    private val inbox: RecordingInbox,
+) : ViewModel() {
+
+    internal var step by mutableStateOf(RecordingStep.PICK)
+        private set
+    internal var notice by mutableStateOf<RecordingNotice?>(null)
+        private set
+
+    /** 0 to 1 while frames are being found. */
+    internal var progress by mutableStateOf(0f)
+        private set
+    internal var frames by mutableStateOf<List<RecordedFrame>>(emptyList())
+        private set
+    internal var leftOut by mutableStateOf(0)
+        private set
+    internal var ticked by mutableStateOf<Set<Int>>(emptySet())
+        private set
+
+    /** Requests done and in all, while Gemini reads. */
+    internal var reading by mutableStateOf(0 to 0)
+        private set
+    internal var chat by mutableStateOf<RecordedChat?>(null)
+        private set
+    internal var person by mutableStateOf<RecordingPerson?>(null)
+        private set
+    internal var people by mutableStateOf<List<RecordingPerson>>(emptyList())
+        private set
+    internal var details by mutableStateOf<List<DetailOffer>>(emptyList())
+        private set
+    internal var savingToGallery by mutableStateOf(false)
+        private set
+
+    /** Opened from a person's page, so the recording is for their profile. */
+    internal var forPerson by mutableStateOf(false)
+        private set
+
+    private var opened = false
+    private var job: Job? = null
+
+    /** What Gemini already read for the frames ticked now, by request, so trying again after a problem pays only for the rest. */
+    private val chatRead = HashMap<List<Int>, List<ConversationMessage>>()
+    private val profileRead = HashMap<List<Int>, List<ProfileDetail>>()
+
+    /** The first time the screen shows: whose page it was opened from, and any video shared in. */
+    internal fun open(personId: String?) {
+        if (opened) return
+        opened = true
+        val id = personId?.let { runCatching { ConnectionId(it) }.getOrNull() }
+        if (id != null) {
+            forPerson = true
+            viewModelScope.launch { person = attempt { personNamed(id) }.getOrNull() }
+        }
+        inbox.take()?.let(::onPicked)
+    }
+
+    /** The video he picked; null when he backed out of the picker. */
+    internal fun onPicked(video: Uri?) {
+        if (video == null || step != RecordingStep.PICK) return
+        notice = null
+        progress = 0f
+        step = RecordingStep.FINDING_FRAMES
+        job = viewModelScope.launch {
+            val result = recordingFrames.from(video) { progress = it }
+            when (result) {
+                is FramesResult.Found -> {
+                    frames = result.frames
+                    leftOut = result.leftOut
+                    ticked = result.frames.indices.toSet()
+                    step = RecordingStep.REVIEW
+                }
+                FramesResult.TooLong -> backToPick(RecordingNotice.TooLong)
+                FramesResult.NothingClear -> backToPick(RecordingNotice.NothingClear)
+                FramesResult.Unreadable -> backToPick(RecordingNotice.Unreadable)
+            }
+        }
+    }
+
+    internal fun onPickerMissing() {
+        notice = RecordingNotice.NoPicker
+    }
+
+    private fun backToPick(why: RecordingNotice?) {
+        forgetFrames()
+        notice = why
+        step = RecordingStep.PICK
+    }
+
+    internal fun onTick(index: Int) {
+        if (step != RecordingStep.REVIEW || index !in frames.indices) return
+        ticked = if (index in ticked) ticked - index else ticked + index
+        notice = null
+        chatRead.clear()
+        profileRead.clear()
+    }
+
+    internal val chatRequests: Int get() = requests(repeatLast = true).size
+    internal val profileRequests: Int get() = requests(repeatLast = false).size
+
+    /** Requests left today, from the phone's own daily limit. */
+    internal val requestsLeft: Int get() = cap.status().let { maxOf(0, it.limit - it.used) }
+
+    /** The ticked frames, by index, as requests that fit Gemini's limits. */
+    private fun requests(repeatLast: Boolean): List<List<Int>> {
+        val chosen = ticked.sorted()
+        return requestsFor(chosen.map { frames[it].picture.bytes.size }, repeatLast).map { request -> request.map { chosen[it] } }
+    }
+
+    private fun readingOf(request: List<Int>): ScreenshotReading =
+        checkNotNull(ScreenshotReading.of(request.map { listOf(frames[it].picture) })) { "The request doesn't fit." }
+
+    // A chat
+
+    internal fun onReadChat() {
+        val requests = requests(repeatLast = true)
+        if (step != RecordingStep.REVIEW || requests.isEmpty()) return
+        startReading(requests.size)
+        job = viewModelScope.launch {
+            for ((done, request) in requests.withIndex()) {
+                reading = done to requests.size
+                if (request in chatRead) continue
+                when (val outcome = chatReader.readScreenshots(readingOf(request))) {
+                    is ChatReadOutcome.Read -> chatRead[request] = outcome.messages
+                    ChatReadOutcome.NothingFound -> chatRead[request] = emptyList()
+                    is ChatReadOutcome.Failed -> return@launch backToReview(RecordingNotice.Gemini(outcome.problem))
+                }
+            }
+            val joined = ConversationStitcher.stitch(requests.map { toBatch(chatRead.getValue(it)) })
+            if (joined.messages.isEmpty()) return@launch backToReview(RecordingNotice.NoMessages)
+            chat = toChat(joined)
+            step = RecordingStep.CHAT_READY
+        }
+    }
+
+    /** The first and last message of a request may be cut off by the screen's edge: a fuller reading of them wins. */
+    private fun toBatch(messages: List<ConversationMessage>) = ReadBatch(
+        messages.mapIndexed { index, message ->
+            ReadMessage(
+                sender = if (message.speaker == Speaker.ME) StitchSender.ME else StitchSender.THEM,
+                text = message.text,
+                cutTop = index == 0,
+                cutBottom = index == messages.lastIndex,
+            )
+        },
+    )
+
+    private fun toChat(joined: StitchResult) = RecordedChat(
+        messages = joined.messages.map { message ->
+            val sender = when (message.sender) {
+                StitchSender.ME -> CapturedSender.ME
+                StitchSender.THEM -> CapturedSender.THEM
+                StitchSender.UNKNOWN -> CapturedSender.UNKNOWN
+            }
+            CapturedMessage(message.text, sender)
+        },
+        gapsAfter = joined.gaps.map { joined.messages[it - 1].text.take(MAX_QUOTE) },
+        unsureSenders = joined.conflicts.size,
+    )
+
+    /** Hands the chat to the reply screen and forgets it here. False when there's none. */
+    internal fun onUseChat(): Boolean {
+        val ready = chat ?: return false
+        conversations.offer(CapturedConversation(ready.messages, CaptureMethod.RECORDING))
+        backToPick(null)
+        return true
+    }
+
+    // A profile
+
+    internal fun onBuildProfile() {
+        if (step != RecordingStep.REVIEW || ticked.isEmpty()) return
+        notice = null
+        val chosen = person
+        if (chosen != null) return readProfile(chosen)
+        job = viewModelScope.launch {
+            val everyone = attempt { vault.connections().map { RecordingPerson(it.id, it.displayName) } }.getOrNull()
+            if (everyone == null) {
+                notice = RecordingNotice.VaultUnavailable
+            } else {
+                people = everyone.sortedBy { it.name.lowercase(Locale.ROOT) }
+                step = RecordingStep.CHOOSE_PERSON
+            }
+        }
+    }
+
+    internal fun onChoosePerson(id: ConnectionId) {
+        val chosen = people.firstOrNull { it.id == id } ?: return
+        if (step != RecordingStep.CHOOSE_PERSON) return
+        person = chosen
+        readProfile(chosen)
+    }
+
+    private fun readProfile(chosen: RecordingPerson) {
+        val requests = requests(repeatLast = false)
+        startReading(requests.size)
+        job = viewModelScope.launch {
+            for ((done, request) in requests.withIndex()) {
+                reading = done to requests.size
+                if (request in profileRead) continue
+                when (val outcome = profileReader.readProfile(readingOf(request))) {
+                    is ProfileReadOutcome.Read -> profileRead[request] = outcome.details
+                    ProfileReadOutcome.NothingFound -> profileRead[request] = emptyList()
+                    is ProfileReadOutcome.Failed -> return@launch backToReview(RecordingNotice.Gemini(outcome.problem))
+                }
+            }
+            // Each detail with the frame that shows it, rather than its place in a request.
+            val read = requests.flatMap { request ->
+                profileRead.getValue(request).map { it.copy(screenshot = request[it.screenshot]) }
+            }
+            if (read.isEmpty()) return@launch backToReview(RecordingNotice.NoDetails)
+            if (read.any { it.kind == ProfileDetailKind.AGE && (ageIn(it.text) ?: ADULT) < ADULT }) {
+                profileRead.clear()
+                return@launch backToReview(RecordingNotice.Under18)
+            }
+            val offers = attempt { offersFor(chosen.id, read) }.getOrNull()
+                ?: return@launch backToReview(RecordingNotice.VaultUnavailable)
+            if (offers.isEmpty()) return@launch backToReview(RecordingNotice.NothingNew)
+            details = offers
+            step = RecordingStep.DETAILS
+        }
+    }
+
+    /** What's new about this person, compared with their page alone. */
+    private suspend fun offersFor(id: ConnectionId, read: List<ProfileDetail>): List<DetailOffer> {
+        val page = vault.withConnection(id) { scope ->
+            Triple(scope.connection().displayName, scope.links.all(), scope.facts.all())
+        }
+        val (name, links, facts) = page
+        val offers = ArrayList<DetailOffer>()
+
+        read.filter { it.kind == ProfileDetailKind.NAME && it.text.length <= Connection.MAX_NAME_LENGTH && !it.text.equals(name, ignoreCase = true) }
+            .groupBy { it.text.lowercase(Locale.ROOT) }.values
+            .forEach { same -> offers += offer(offers.size, same.first(), null, same.map { it.screenshot }) }
+
+        val known = links.mapNotNull { keyOf(it.handle) }.toSet()
+        read.filter { it.kind == ProfileDetailKind.USERNAME }.groupBy { keyOf(it.text) }.forEach { (key, same) ->
+            if (key != null && key !in known) {
+                val best = same.firstOrNull { it.platform != null } ?: same.first()
+                offers += offer(offers.size, best, null, same.map { it.screenshot })
+            }
+        }
+
+        // A profile's own text stays whole, so it skips the merger, which shortens long values.
+        read.filter { bio -> bio.kind == ProfileDetailKind.BIO && facts.none { it.text.trim() == bio.text } }
+            .groupBy { it.text }.values
+            .forEach { same -> offers += offer(offers.size, same.first(), FactCategory.NOTE, same.map { it.screenshot }) }
+
+        val apart = setOf(ProfileDetailKind.NAME, ProfileDetailKind.USERNAME, ProfileDetailKind.BIO)
+        val rest = read.filter { it.kind !in apart }
+        val candidates = rest.mapNotNull { detail ->
+            val value = if (detail.kind == ProfileDetailKind.AGE) ageIn(detail.text)?.let(::ageNow) else detail.text
+            value?.let { FactCandidate(categoryOf(detail.kind).key, it, detail.screenshot) }
+        }
+        val merged = FactMerger().merge(candidates, facts.map { ExistingFact(it.id.value, it.category.key, it.text, it.confirmed) })
+        for (fact in merged.suggestions + merged.conflicts) {
+            val category = FactCategory.fromKey(fact.category.key) ?: FactCategory.OTHER
+            val kind = rest.firstOrNull { categoryOf(it.kind) == category }?.kind ?: ProfileDetailKind.AGE
+            offers += DetailOffer(
+                id = offers.size,
+                kind = kind,
+                category = category,
+                text = fact.value,
+                frames = fact.sourceIndices.distinct().sorted(),
+                replaces = fact.conflictingIds.firstOrNull()?.let(::FactId),
+            )
+        }
+        return offers
+    }
+
+    private fun offer(id: Int, detail: ProfileDetail, category: FactCategory?, shownIn: List<Int>) =
+        DetailOffer(id, detail.kind, category, detail.text, shownIn.distinct().sorted(), detail.platform.orEmpty())
+
+    private fun keyOf(handle: String): String? = runCatching { ChannelLink.keyOf(handle) }.getOrNull()
+
+    internal fun onPlatformChange(id: Int, text: String) =
+        update(id) { it.copy(platform = text.take(MAX_PLATFORM_LENGTH), error = null) }
+
+    internal fun onDismissDetail(id: Int) = update(id) { if (it.status == DetailStatus.OFFERED) it.copy(status = DetailStatus.DISMISSED) else it }
+
+    /**
+     * He checked the detail beside its frame and accepted it: save it to the person named on the
+     * screen, confirmed. The card for a username shows the person, the username and the app it's for,
+     * and that tap is what confirms the vault's link proposal.
+     */
+    internal fun onSaveDetail(id: Int) {
+        val chosen = person ?: return
+        val offer = details.firstOrNull { it.id == id && it.status == DetailStatus.OFFERED } ?: return
+        val channel = if (offer.kind == ProfileDetailKind.USERNAME) Platforms.channelForName(offer.platform) else null
+        if (offer.kind == ProfileDetailKind.USERNAME && channel == null) {
+            update(id) { it.copy(error = DetailError.NEEDS_PLATFORM) }
+            return
+        }
+        update(id) { it.copy(status = DetailStatus.SAVING, error = null) }
+        viewModelScope.launch {
+            val saved = attempt {
+                if (channel != null) {
+                    vault.confirmLink(vault.proposeLink(chosen.id, channel, offer.text))
+                } else {
+                    vault.withConnection(chosen.id) { scope ->
+                        val category = offer.category
+                        when {
+                            category == null -> scope.rename(offer.text)
+                            offer.replaces != null -> scope.facts.correct(offer.replaces, offer.text)
+                            else -> scope.facts.confirm(scope.facts.add(category, offer.text, Provenance.INFERRED).id)
+                        }
+                    }
+                }
+            }
+            update(id) {
+                when (saved.exceptionOrNull()) {
+                    null -> it.copy(status = DetailStatus.SAVED)
+                    is ChannelLinkedElsewhereException, is ChannelAlreadyLinkedException ->
+                        it.copy(status = DetailStatus.OFFERED, error = DetailError.TAKEN)
+                    else -> it.copy(status = DetailStatus.OFFERED, error = DetailError.FAILED)
+                }
+            }
+            if (saved.isSuccess && offer.kind == ProfileDetailKind.NAME && person?.id == chosen.id) {
+                person = chosen.copy(name = offer.text)
+            }
+        }
+    }
+
+    private fun update(id: Int, change: (DetailOffer) -> DetailOffer) {
+        details = details.map { if (it.id == id) change(it) else it }
+    }
+
+    // The gallery
+
+    internal fun onSaveToGallery() {
+        if (step != RecordingStep.REVIEW || ticked.isEmpty() || savingToGallery) return
+        val chosen = ticked.sorted().map { frames[it].picture }
+        savingToGallery = true
+        notice = null
+        viewModelScope.launch {
+            val saved = gallery.save(chosen)
+            savingToGallery = false
+            notice = RecordingNotice.Saved(saved, chosen.size)
+        }
+    }
+
+    // Moving around
+
+    private fun startReading(requests: Int) {
+        notice = null
+        reading = 0 to requests
+        step = RecordingStep.READING
+    }
+
+    private fun backToReview(why: RecordingNotice?) {
+        notice = why
+        if (!forPerson) person = null
+        details = emptyList()
+        chat = null
+        step = RecordingStep.REVIEW
+    }
+
+    /** Cancel, or Back: one step back. False when there's nothing left to go back to here. */
+    internal fun onBack(): Boolean {
+        when (step) {
+            RecordingStep.PICK, RecordingStep.REVIEW -> return false
+            RecordingStep.FINDING_FRAMES -> {
+                job?.cancel()
+                backToPick(null)
+            }
+            RecordingStep.READING, RecordingStep.CHAT_READY, RecordingStep.CHOOSE_PERSON, RecordingStep.DETAILS -> {
+                job?.cancel()
+                backToReview(null)
+            }
+        }
+        return true
+    }
+
+    internal fun onStartOver() {
+        if (step == RecordingStep.REVIEW) backToPick(null)
+    }
+
+    override fun onCleared() {
+        forgetFrames()
+        person = null
+        people = emptyList()
+    }
+
+    private fun forgetFrames() {
+        frames = emptyList()
+        ticked = emptySet()
+        leftOut = 0
+        chatRead.clear()
+        profileRead.clear()
+        chat = null
+        details = emptyList()
+    }
+
+    private suspend fun personNamed(id: ConnectionId): RecordingPerson =
+        vault.withConnection(id) { RecordingPerson(id, it.connection().displayName) }
+
+    /** Vault problems become values. SQLCipher reports a missing library as a LinkageError. */
+    private inline fun <T> attempt(block: () -> T): Result<T> = try {
+        Result.success(block())
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (failure: Exception) {
+        Result.failure(failure)
+    } catch (failure: LinkageError) {
+        Result.failure(failure)
+    }
+
+    internal companion object {
+        const val ADULT = 18
+        private const val MAX_QUOTE = 60
+        private const val MAX_PLATFORM_LENGTH = 60
+
+        fun ageIn(text: String): Int? = Regex("[0-9]{1,3}").find(text)?.value?.toInt()
+
+        /** An age goes stale, so it's saved with when it was seen. */
+        fun ageNow(age: Int): String =
+            "Age $age in ${LocalDate.now().format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.US))}"
+
+        fun categoryOf(kind: ProfileDetailKind): FactCategory = when (kind) {
+            ProfileDetailKind.BIRTHDAY -> FactCategory.BIRTHDAY
+            ProfileDetailKind.BIO -> FactCategory.NOTE
+            ProfileDetailKind.INTEREST -> FactCategory.INTEREST
+            ProfileDetailKind.HOBBY -> FactCategory.HOBBY
+            ProfileDetailKind.FAVORITE -> FactCategory.FAVORITE
+            ProfileDetailKind.PREFERENCE -> FactCategory.PREFERENCE
+            ProfileDetailKind.GOAL -> FactCategory.GOAL
+            ProfileDetailKind.AGE, ProfileDetailKind.NAME, ProfileDetailKind.USERNAME -> FactCategory.OTHER
+        }
+    }
+}

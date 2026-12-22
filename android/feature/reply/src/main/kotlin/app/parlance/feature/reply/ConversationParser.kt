@@ -27,6 +27,9 @@ enum class ChatOrigin {
     /** Gemini read the screenshots the owner picked (issue #51). */
     SCREENSHOTS,
 
+    /** Gemini read frames of a screen recording (issue #118). */
+    RECORDING,
+
     /** Gemini worked out who sent each message of pasted text (issue #51). */
     SORTED_TEXT,
 }
@@ -34,6 +37,7 @@ enum class ChatOrigin {
 internal fun CaptureMethod.toOrigin(): ChatOrigin = when (this) {
     CaptureMethod.SCREEN_READING -> ChatOrigin.SCREEN_READING
     CaptureMethod.SCREENSHOT -> ChatOrigin.ASSIST_SCREENSHOT
+    CaptureMethod.RECORDING -> ChatOrigin.RECORDING
 }
 
 /**

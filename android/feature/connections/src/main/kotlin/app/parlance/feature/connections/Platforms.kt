@@ -11,7 +11,7 @@ import java.util.Locale
  * username linked here is recognized there too. Anything else (a website, or an app that isn't
  * listed) is Other: its channel is made from the name the owner types, such as "lanternly".
  */
-internal object Platforms {
+object Platforms {
 
     /** Messaging, social and dating apps, by package name, as each app's Play Store address shows it. */
     private val apps: List<Pair<String, String>> = listOf(
@@ -80,5 +80,5 @@ internal object Platforms {
 
 /** How [channel] is named on screen: the app's name, "Text messages", or the name typed for Other. */
 @Composable
-internal fun platformName(channel: Channel): String =
+fun platformName(channel: Channel): String =
     if (channel == Channel.SMS) stringResource(R.string.people_platform_sms) else Platforms.appName(channel) ?: Platforms.otherName(channel)

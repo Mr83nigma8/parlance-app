@@ -153,6 +153,20 @@ class PeopleViewModel @Inject constructor(
         selectedId?.let { loadPage(it, showLoading = true) }
     }
 
+    /** The recording screen may add details to the open person: read them again on the way back. */
+    private var leftToRecord = false
+
+    internal fun onLeavingToRecord() {
+        leftToRecord = true
+    }
+
+    internal fun onScreenResumed() {
+        if (!leftToRecord) return
+        leftToRecord = false
+        refreshList()
+        selectedId?.let { loadPage(it, showLoading = false) }
+    }
+
     internal fun onDismissNotice() {
         notice = null
     }
