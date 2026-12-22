@@ -205,9 +205,10 @@ class ReplyProfileScreenTest {
         composeRule.onNodeWithTag(ReplyScreenTags.REFRESH_IDEAS).performScrollTo().performClick()
         composeRule.waitUntil(timeoutMillis = 5_000L) {
             shadowOf(Looper.getMainLooper()).idle()
-            composeRule.onAllNodesWithTag(ReplyScreenTags.STALE_BANNER).fetchSemanticsNodes().isEmpty()
+            // The banner goes first; the request follows once the person has been read again.
+            repository.requests.size == 2 &&
+                composeRule.onAllNodesWithTag(ReplyScreenTags.STALE_BANNER).fetchSemanticsNodes().isEmpty()
         }
-        assertEquals(2, repository.requests.size)
     }
 
     @Test
