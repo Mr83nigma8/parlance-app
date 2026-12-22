@@ -1,7 +1,5 @@
 # Working rules for this repository
 
-**Temporary role swap since 2026-12-21 (owner):** Gemini is lead developer and Claude is a helper, until the owner says to swap back. Read the first section of `AGENTS.md`: it overrides this file wherever they differ.
-
 Parlance (working name Wingman X) is the owner's **personal** Android app. It is never published on Google Play, so business, store and legal requirements don't apply (docs/DECISIONS.md, 2026-12-17). It is built from the master specification in docs/spec/, minus those parts, and the pre-implementation review linked in README.md.
 
 - Claude leads and builds most of Parlance (owner decisions, 2026-12-17 and 2026-12-19). Two helpers also take self-contained issues, following AGENTS.md: ChatGPT Codex (`agent: codex`) and Gemini as a remote agent in Google Antigravity (`agent: gemini`, owner decision 2026-12-19). Claude reviews and merges every helper pull request. Jules is closing and is not used. Work is tracked through GitHub Issues: one issue per task, labeled `agent: claude`, `agent: codex` or `agent: gemini`. Stay inside the files the issue names, and write `Closes #N` in the pull request.
