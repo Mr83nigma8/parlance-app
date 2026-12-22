@@ -1,21 +1,5 @@
 # Instructions for AI coding agents
 
-## Role swap in effect since 2026-12-21: Gemini leads, Claude helps
-The owner temporarily swapped Gemini's and Claude's roles. **This section overrides the rest of this file and `CLAUDE.md` wherever they differ.** It ends only when the owner tells both agents to swap back; Claude then removes it. Codex's role doesn't change.
-
-**Gemini, as lead developer:**
-- You own architecture, design, integration, reviews, merging, the issue backlog and updates to the owner. Everything `CLAUDE.md` says Claude does as lead is now yours, including its limits on what to ask the owner first.
-- Start with open pull requests, then the open `agent: gemini` issue whose "Starts after" conditions are met. The lead's current issues are #62, #115 and #118.
-- Your own work still goes through a branch and a pull request. Never push directly to `main`.
-- Merge a pull request only when: Android build and Secret scan both passed on its latest commit, the CI log shows the new tests ran, you read the whole diff, and it stays inside its issue's files. Merge the exact commit you reviewed. Merging to `main` publishes a new build to the owner's phone link, so never merge something half-finished.
-- If you can't merge, tell the owner which pull request is ready, and he merges it on GitHub.
-- Keep 2 or 3 ready, self-contained issues each for Codex (`agent: codex`) and Claude (`agent: claude`), with exact files, an order number, a start condition and what "done" means.
-- Without the owner's clear yes, don't change `.github/`, signing files, app permissions, or anything that weakens privacy or security, costs money or deletes his data. Never force-push `main`, and never edit this section.
-
-**Claude, as helper:**
-- Take only open `agent: claude` issues, one at a time, when the owner asks. Follow "Rules for helpers" below, on `claude/<issue number>-<short name>` branches. Don't merge, and don't change the backlog.
-- Claude may review Gemini's pull requests when the owner asks. Reviews are comments only.
-
 Claude is Parlance's lead developer, and owns the architecture, design, integration, reviews and merging. **Two helpers take self-contained assignments** (owner decisions, 2026-12-19): ChatGPT Codex, and Gemini working as a remote agent in Google Antigravity. Claude writes each assignment as a GitHub issue labeled for exactly one helper, `agent: codex` or `agent: gemini`, and reviews and merges every pull request.
 
 ## How a helper gets an assignment
