@@ -1,6 +1,7 @@
 package app.parlance.feature.voice
 
 import android.net.Uri
+import app.parlance.core.common.StyleHandoff
 import app.parlance.core.security.AesGcmKeyWrapper
 import java.io.File
 import java.nio.file.Files
@@ -35,6 +36,7 @@ class VoiceViewModelTest {
     private var keystoreKey: SecretKey? = null
     private var nextReadResult: ChatImportReadResult = ChatImportReadResult.EmptyOrUnsupported
     private lateinit var repository: VoiceStyleRepository
+    private val recorded = StyleHandoff()
     private lateinit var viewModel: VoiceViewModel
 
     private val fakeReader = object : VoiceChatFileReader {
@@ -58,7 +60,7 @@ class VoiceViewModelTest {
                 io = Dispatchers.Unconfined,
             ),
         )
-        viewModel = VoiceViewModel(repository, fakeReader)
+        viewModel = VoiceViewModel(repository, fakeReader, recorded)
     }
 
     @After
@@ -89,6 +91,18 @@ class VoiceViewModelTest {
         assertNotNull(guidance)
         assertTrue(guidance!!.contains("lowercase"))
         assertTrue(guidance.contains("😂"))
+    }
+
+    @Test
+    fun messagesFromARecordingTeachThePickedStyleOnce() {
+        viewModel.selectStyle(VoicePresets.FRIENDS_KEY)
+        recorded.offer(listOf("hey first note", "hey second note", "hey third note"))
+        viewModel.learnFromRecording()
+        viewModel.learnFromRecording()
+        assertEquals(VoiceNotice.Learned(3), viewModel.notice)
+        assertEquals(VoicePresets.FRIENDS_KEY, viewModel.selectedStyle!!.key)
+        assertEquals(3, viewModel.selectedStyle!!.profile.messageCount)
+        assertTrue(recorded.take().isEmpty())
     }
 
     @Test
@@ -244,7 +258,7 @@ class VoiceViewModelTest {
 
         // Simulate lost Keystore key on next launch.
         keystoreKey = null
-        val reopened = VoiceViewModel(repository, fakeReader)
+        val reopened = VoiceViewModel(repository, fakeReader, recorded)
         assertTrue(reopened.storageUnreadable)
         assertTrue(savedBytes.contentEquals(savedFile.readBytes()))
 

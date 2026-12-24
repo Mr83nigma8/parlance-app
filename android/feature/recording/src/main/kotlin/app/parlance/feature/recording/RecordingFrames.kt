@@ -43,10 +43,19 @@ sealed interface FramesResult {
     data object Unreadable : FramesResult
 }
 
+/** How much of a recording Parlance goes through. [maxLooks] keeps a long one from taking too long. */
+enum class FrameLimits(val maxDurationMs: Long, val maxFrames: Int, val maxLooks: Int) {
+    /** A chat to reply to, or a profile. */
+    USUAL(maxDurationMs = 3 * 60_000L, maxFrames = 30, maxLooks = 400),
+
+    /** A whole conversation, for learning how he writes. */
+    WHOLE_CONVERSATION(maxDurationMs = 10 * 60_000L, maxFrames = 80, maxLooks = 1_200),
+}
+
 /** Picks clear frames from a video on the phone. */
 interface RecordingFrames {
     /** [onProgress] gets 0 to 1, from any thread. Cancelling stops it between two frames. */
-    suspend fun from(video: Uri, onProgress: (Float) -> Unit): FramesResult
+    suspend fun from(video: Uri, limits: FrameLimits, onProgress: (Float) -> Unit): FramesResult
 }
 
 /** A video that can show any moment as a picture. The sound is never opened. */
@@ -64,9 +73,9 @@ internal class PhoneRecordingFrames(private val open: (Uri) -> VideoSource) : Re
 
     constructor(context: Context) : this({ uri -> RetrieverSource(context, uri) })
 
-    override suspend fun from(video: Uri, onProgress: (Float) -> Unit): FramesResult = withContext(Dispatchers.IO) {
+    override suspend fun from(video: Uri, limits: FrameLimits, onProgress: (Float) -> Unit): FramesResult = withContext(Dispatchers.IO) {
         try {
-            open(video).use { FrameChooser.choose(it, onProgress) }
+            open(video).use { FrameChooser.choose(it, limits, onProgress) }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (unreadable: Exception) {
@@ -110,12 +119,8 @@ private class RetrieverSource(context: Context, video: Uri) : VideoSource {
 
 /** Looks through the video in small pictures, then opens only the chosen moments large enough to read. */
 internal object FrameChooser {
-    const val MAX_DURATION_MS = 3 * 60_000L
-    const val MAX_FRAMES = 30
-
-    /** Often enough to see a short pause twice, and never more than [MAX_LOOKS] looks in a long video. */
+    /** Often enough to see a short pause twice, and never more than [FrameLimits.maxLooks] looks in a long video. */
     private const val LOOK_EVERY_MS = 250L
-    private const val MAX_LOOKS = 400
     private const val SMALL_SIDE = 512
 
     /** As for screenshots: about a phone screen's width, where chat text is easy to read. */
@@ -125,13 +130,13 @@ internal object FrameChooser {
     private const val THUMBNAIL_WIDTH = 270
     private const val LOOKING_SHARE = 0.85f
 
-    suspend fun choose(video: VideoSource, onProgress: (Float) -> Unit): FramesResult {
+    suspend fun choose(video: VideoSource, limits: FrameLimits, onProgress: (Float) -> Unit): FramesResult {
         if (video.durationMs <= 0 || video.width <= 0 || video.height <= 0) return FramesResult.Unreadable
-        if (video.durationMs > MAX_DURATION_MS) return FramesResult.TooLong
+        if (video.durationMs > limits.maxDurationMs) return FramesResult.TooLong
 
         val small = minOf(1.0, SMALL_SIDE.toDouble() / maxOf(video.width, video.height))
-        val step = maxOf(LOOK_EVERY_MS, video.durationMs / MAX_LOOKS)
-        val picker = FramePicker(MAX_FRAMES)
+        val step = maxOf(LOOK_EVERY_MS, video.durationMs / limits.maxLooks)
+        val picker = FramePicker(limits.maxFrames)
         var pixels = IntArray(0)
         var seen = 0
         for (time in 0L until video.durationMs step step) {

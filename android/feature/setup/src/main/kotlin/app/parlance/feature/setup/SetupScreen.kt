@@ -60,7 +60,7 @@ internal fun SetupContent(
             Text(stringResource(R.string.setup_title), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
         }
         if (live == null) {
-            Text(stringResource(R.string.setup_loading))
+            Text(stringResource(R.string.setup_loading), Modifier.padding(16.dp))
             return@Column
         }
         val plan = OnboardingEngine.evaluate(live.capabilities, prefs)

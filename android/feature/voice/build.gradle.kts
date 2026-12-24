@@ -1,6 +1,7 @@
 // X Voice (issue #142): teaches Parlance how the owner writes, on the phone. Pasted messages and
 // exported chat files are analyzed in memory with :core:voice and never copied, stored or sent
-// anywhere. Only the resulting style profiles are stored encrypted in the no-backup folder.
+// anywhere. A screen recording is read on the recording screen, by Gemini once the owner has checked
+// its pictures, and only his own messages come back here. Only the resulting style profiles are stored encrypted in the no-backup folder.
 plugins {
     id("parlance.android.library")
     id("parlance.android.compose")
@@ -20,6 +21,7 @@ tasks.withType<Test>().configureEach {
 }
 
 dependencies {
+    implementation(project(":core:common"))
     implementation(project(":core:designsystem"))
     implementation(project(":core:imports"))
     implementation(project(":core:security"))

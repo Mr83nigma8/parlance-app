@@ -60,4 +60,7 @@ class ScreenPicturesTest {
 
     @Test
     fun makeover() = open("Profile makeover", "makeover")
+
+    @Test
+    fun style() = open("Your style", "style")
 }

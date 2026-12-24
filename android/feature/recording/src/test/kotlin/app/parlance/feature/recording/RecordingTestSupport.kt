@@ -7,6 +7,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.sqlite.driver.AndroidSQLiteDriver
 import app.parlance.core.common.ConversationHandoff
+import app.parlance.core.common.StyleHandoff
 import app.parlance.core.gateway.CapRecord
 import app.parlance.core.gateway.CapStorage
 import app.parlance.core.gateway.ChatImage
@@ -56,6 +57,8 @@ internal class RecordingTestWorld : AutoCloseable {
     var profileAnswer: (List<Int>) -> ProfileReadOutcome = { ProfileReadOutcome.NothingFound }
     val savedToGallery = mutableListOf<List<ChatImage>>()
     val handoff = ConversationHandoff()
+    val style = StyleHandoff()
+    var limits: FrameLimits? = null
     val inbox = RecordingInbox()
     private var record: CapRecord? = null
 
@@ -70,7 +73,8 @@ internal class RecordingTestWorld : AutoCloseable {
 
     fun viewModel() = RecordingViewModel(
         recordingFrames = object : RecordingFrames {
-            override suspend fun from(video: Uri, onProgress: (Float) -> Unit): FramesResult {
+            override suspend fun from(video: Uri, limits: FrameLimits, onProgress: (Float) -> Unit): FramesResult {
+                this@RecordingTestWorld.limits = limits
                 onProgress(0.5f)
                 findingGate?.await()
                 return found
@@ -97,6 +101,7 @@ internal class RecordingTestWorld : AutoCloseable {
         ),
         vault = vault,
         conversations = handoff,
+        style = style,
         gallery = object : GallerySaver {
             override suspend fun save(pictures: List<ChatImage>): Int {
                 savedToGallery += pictures
