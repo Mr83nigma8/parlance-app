@@ -3,6 +3,7 @@ package app.parlance.di
 import app.parlance.MainActivity
 import app.parlance.core.common.ConversationHandoff
 import app.parlance.core.common.ReplyHandoff
+import app.parlance.core.common.StyleHandoff
 import app.parlance.core.gateway.WritingStyle
 import app.parlance.core.keyboardprefs.FieldPolicyInput
 import app.parlance.core.keyboardprefs.KeyboardDecision
@@ -36,6 +37,11 @@ object AppModule {
     @Provides
     @Singleton
     fun provideConversationHandoff(): ConversationHandoff = ConversationHandoff()
+
+    /** His own messages from a screen recording, for Your style: in memory only. */
+    @Provides
+    @Singleton
+    fun provideStyleHandoff(): StyleHandoff = StyleHandoff()
 
     /** Reply ideas use the style he chose in Your style (issue #142). */
     @Provides

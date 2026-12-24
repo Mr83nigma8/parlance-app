@@ -192,6 +192,7 @@ internal object HelpGuide {
             buttons = listOf(
                 HelpButtonRef("voice", "New style"),
                 HelpButtonRef("voice", "Learn from pasted messages"),
+                HelpButtonRef("voice", "Add a screen recording"),
                 HelpButtonRef("voice", "Import a chat file"),
                 HelpButtonRef("voice", "Use only my messages"),
                 HelpButtonRef("voice", "Pause X Voice"),

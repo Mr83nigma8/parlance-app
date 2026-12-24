@@ -8,10 +8,11 @@ import kotlinx.serialization.Serializable
 
 /**
  * Navigation key for the screen recording screen. Android saves navigation keys, so it holds at most
- * [personId], a person's random X Vault ID, and never a video's address.
+ * [personId], a person's random X Vault ID, and never a video's address. [forStyle] is for teaching
+ * Parlance how the owner writes.
  */
 @Serializable
-data class RecordingRoute(val personId: String? = null) : NavKey
+data class RecordingRoute(val personId: String? = null, val forStyle: Boolean = false) : NavKey
 
 /** Passes the address of a video shared into Parlance to the recording screen: in memory, handed over once. */
 @Singleton

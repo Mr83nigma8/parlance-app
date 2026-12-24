@@ -11,6 +11,7 @@ import app.parlance.core.common.CapturedConversation
 import app.parlance.core.common.CapturedMessage
 import app.parlance.core.common.CapturedSender
 import app.parlance.core.common.ConversationHandoff
+import app.parlance.core.common.StyleHandoff
 import app.parlance.core.factmerge.ExistingFact
 import app.parlance.core.factmerge.FactCandidate
 import app.parlance.core.factmerge.FactMerger
@@ -55,6 +56,7 @@ internal enum class RecordingStep { PICK, FINDING_FRAMES, REVIEW, READING, CHAT_
 /** Why something didn't work, or what it did, in words the screen picks. */
 internal sealed interface RecordingNotice {
     data object TooLong : RecordingNotice
+    data object TooLongForStyle : RecordingNotice
     data object NothingClear : RecordingNotice
     data object Unreadable : RecordingNotice
     data object NoPicker : RecordingNotice
@@ -117,6 +119,7 @@ class RecordingViewModel @Inject constructor(
     private val cap: DailyRequestCap,
     private val vault: ConnectionVault,
     private val conversations: ConversationHandoff,
+    private val style: StyleHandoff,
     private val gallery: GallerySaver,
     private val inbox: RecordingInbox,
 ) : ViewModel() {
@@ -154,6 +157,13 @@ class RecordingViewModel @Inject constructor(
     internal var forPerson by mutableStateOf(false)
         private set
 
+    /** Opened from Your style, so the recording is for learning how he writes. */
+    internal var forStyle by mutableStateOf(false)
+        private set
+
+    /** Gemini had the two sides the wrong way round, and the owner said so. */
+    private var sidesSwapped by mutableStateOf(false)
+
     private var opened = false
     private var job: Job? = null
 
@@ -162,9 +172,10 @@ class RecordingViewModel @Inject constructor(
     private val profileRead = HashMap<List<Int>, List<ProfileDetail>>()
 
     /** The first time the screen shows: whose page it was opened from, and any video shared in. */
-    internal fun open(personId: String?) {
+    internal fun open(personId: String?, forStyle: Boolean = false) {
         if (opened) return
         opened = true
+        this.forStyle = forStyle
         val id = personId?.let { runCatching { ConnectionId(it) }.getOrNull() }
         if (id != null) {
             forPerson = true
@@ -180,7 +191,8 @@ class RecordingViewModel @Inject constructor(
         progress = 0f
         step = RecordingStep.FINDING_FRAMES
         job = viewModelScope.launch {
-            val result = recordingFrames.from(video) { progress = it }
+            val limits = if (forStyle) FrameLimits.WHOLE_CONVERSATION else FrameLimits.USUAL
+            val result = recordingFrames.from(video, limits) { progress = it }
             when (result) {
                 is FramesResult.Found -> {
                     frames = result.frames
@@ -188,7 +200,7 @@ class RecordingViewModel @Inject constructor(
                     ticked = result.frames.indices.toSet()
                     step = RecordingStep.REVIEW
                 }
-                FramesResult.TooLong -> backToPick(RecordingNotice.TooLong)
+                FramesResult.TooLong -> backToPick(if (forStyle) RecordingNotice.TooLongForStyle else RecordingNotice.TooLong)
                 FramesResult.NothingClear -> backToPick(RecordingNotice.NothingClear)
                 FramesResult.Unreadable -> backToPick(RecordingNotice.Unreadable)
             }
@@ -280,6 +292,35 @@ class RecordingViewModel @Inject constructor(
     internal fun onUseChat(): Boolean {
         val ready = chat ?: return false
         conversations.offer(CapturedConversation(ready.messages, CaptureMethod.RECORDING))
+        backToPick(null)
+        return true
+    }
+
+    // Your style
+
+    /**
+     * What he wrote, each message once. Scrolling up through a chat, or a place read twice, repeats
+     * messages; only a short one, such as "haha", can really have been sent more than once.
+     */
+    internal val ownMessages: List<String>
+        get() {
+            val mine = if (sidesSwapped) CapturedSender.THEM else CapturedSender.ME
+            val seen = HashSet<String>()
+            return chat?.messages.orEmpty()
+                .filter { it.sender == mine && it.text.isNotBlank() }
+                .map { it.text.trim() }
+                .filter { seen.add(it) || it.length <= SHORT_MESSAGE }
+        }
+
+    internal fun onSwapSides() {
+        sidesSwapped = !sidesSwapped
+    }
+
+    /** Hands only his own messages to Your style and forgets the chat here. False when there are none. */
+    internal fun onLearnStyle(): Boolean {
+        val mine = ownMessages
+        if (mine.isEmpty()) return false
+        style.offer(mine)
         backToPick(null)
         return true
     }
@@ -470,6 +511,7 @@ class RecordingViewModel @Inject constructor(
         if (!forPerson) person = null
         details = emptyList()
         chat = null
+        sidesSwapped = false
         step = RecordingStep.REVIEW
     }
 
@@ -506,6 +548,7 @@ class RecordingViewModel @Inject constructor(
         chatRead.clear()
         profileRead.clear()
         chat = null
+        sidesSwapped = false
         details = emptyList()
     }
 
@@ -526,6 +569,7 @@ class RecordingViewModel @Inject constructor(
     internal companion object {
         const val ADULT = 18
         private const val MAX_QUOTE = 60
+        private const val SHORT_MESSAGE = 12
         private const val MAX_PLATFORM_LENGTH = 60
 
         fun ageIn(text: String): Int? = Regex("[0-9]{1,3}").find(text)?.value?.toInt()

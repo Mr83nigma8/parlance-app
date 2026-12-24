@@ -231,7 +231,7 @@ fun ParlanceNavHost(
                 }
                 // How he writes (issue #142).
                 VoiceRoute -> NavEntry(key) {
-                    VoiceScreen(onBack = goBack)
+                    VoiceScreen(onBack = goBack, onAddRecording = { openRecording(RecordingRoute(forStyle = true)) })
                 }
                 // Warnings and what to do next in a pasted chat (issue #151).
                 ChatCheckRoute -> NavEntry(key) {
@@ -331,8 +331,9 @@ fun ParlanceNavHost(
                     RecordingScreen(
                         personId = key.personId,
                         onBack = goBack,
-                        onChatReady = openRecordedChat,
+                        onChatReady = if (key.forStyle) goBack else openRecordedChat,
                         onOpenSettings = openSettings,
+                        forStyle = key.forStyle,
                     )
                 }
 

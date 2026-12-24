@@ -9,6 +9,19 @@
     <string name="recording_pick_person">Add a screen recording of %1$s\'s profile or your chat with them, to suggest details for their page.</string>
     <string name="recording_tips">Record up to 3 minutes. Scroll slowly, and stop for about a second on each screen.</string>
     <string name="recording_choose">Choose a recording</string>
+
+    <!-- For Your style. -->
+    <string name="recording_pick_style">Add a screen recording of a whole conversation. Parlance finds the messages you wrote and learns your style from them.</string>
+    <string name="recording_tips_style">Record up to 10 minutes. Scroll slowly up or down through the chat, and stop for about a second on each screen. For a longer chat, add another recording afterward.</string>
+    <string name="recording_too_long_style">That recording is longer than 10 minutes. Record the chat in shorter parts and add them one at a time.</string>
+    <string name="recording_style_check">Did you write these?</string>
+    <string name="recording_style_none">None of these messages look like yours.</string>
+    <plurals name="recording_style_learn">
+        <item quantity="one">Yes, learn from my %1$d message</item>
+        <item quantity="other">Yes, learn from my %1$d messages</item>
+    </plurals>
+    <string name="recording_style_swap">No, I\'m the other person</string>
+    <string name="recording_style_privacy">Parlance learns only from your side and keeps only a summary of how you write. The chat is forgotten.</string>
     <string name="recording_privacy">The video stays on your phone, and Parlance never uses its sound. Nothing goes to Gemini until you\'ve checked the pictures.</string>
 
     <!-- Working. -->

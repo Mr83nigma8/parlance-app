@@ -13,6 +13,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import app.parlance.core.common.StyleHandoff
 import app.parlance.core.designsystem.theme.ParlanceTheme
 import app.parlance.core.security.AesGcmKeyWrapper
 import java.io.File
@@ -47,6 +48,7 @@ class VoiceScreenTest {
     private lateinit var folder: File
     private var keystoreKey: SecretKey? = null
     private var nextReadResult: ChatImportReadResult = ChatImportReadResult.EmptyOrUnsupported
+    private val recorded = StyleHandoff()
     private lateinit var viewModel: VoiceViewModel
     private var backCount = 0
 
@@ -70,7 +72,7 @@ class VoiceScreenTest {
         val fakeReader = object : VoiceChatFileReader {
             override suspend fun read(uri: Uri): ChatImportReadResult = nextReadResult
         }
-        viewModel = VoiceViewModel(repository, fakeReader)
+        viewModel = VoiceViewModel(repository, fakeReader, recorded)
     }
 
     @After

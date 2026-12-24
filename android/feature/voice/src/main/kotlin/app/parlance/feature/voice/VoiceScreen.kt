@@ -37,6 +37,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -61,6 +62,7 @@ internal object VoiceTags {
     const val PASTE_INPUT = "voice_paste_input"
     const val LEARN_PASTED = "voice_learn_pasted"
     const val IMPORT_FILE = "voice_import_file"
+    const val ADD_RECORDING = "voice_add_recording"
     const val IMPORT_CONFIRM = "voice_import_confirm"
     const val IMPORT_CANCEL = "voice_import_cancel"
     const val ADD_STYLE_BUTTON = "voice_add_style_button"
@@ -93,10 +95,12 @@ internal object VoiceTags {
 @Composable
 fun VoiceScreen(
     onBack: () -> Unit,
+    onAddRecording: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     VoiceContent(
         onBack = onBack,
+        onAddRecording = onAddRecording,
         viewModel = hiltViewModel(),
         modifier = modifier,
     )
@@ -107,7 +111,10 @@ internal fun VoiceContent(
     onBack: () -> Unit,
     viewModel: VoiceViewModel,
     modifier: Modifier = Modifier,
+    onAddRecording: () -> Unit = {},
 ) {
+    // Back from a recording: learn from it once the styles are loaded.
+    LaunchedEffect(viewModel.loaded, viewModel.busy) { viewModel.learnFromRecording() }
     val filePicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument(),
         onResult = { uri ->
@@ -156,6 +163,7 @@ internal fun VoiceContent(
                         InputPane(
                             viewModel = viewModel,
                             onImportFileClick = launchFilePicker,
+                            onAddRecording = onAddRecording,
                         )
                     },
                     second = {
@@ -277,6 +285,7 @@ private fun UnreadableVoiceBanner(
 private fun InputPane(
     viewModel: VoiceViewModel,
     onImportFileClick: () -> Unit,
+    onAddRecording: () -> Unit,
 ) {
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -388,6 +397,23 @@ private fun InputPane(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+
+                Button(
+                    onClick = onAddRecording,
+                    enabled = !viewModel.busy,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag(VoiceTags.ADD_RECORDING),
+                ) {
+                    Text(stringResource(R.string.voice_add_recording_button))
+                }
+                Text(
+                    text = stringResource(R.string.voice_add_recording_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+
+                HorizontalDivider()
 
                 OutlinedButton(
                     onClick = onImportFileClick,

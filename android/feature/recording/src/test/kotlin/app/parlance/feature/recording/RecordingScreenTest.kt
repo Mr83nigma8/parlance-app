@@ -85,6 +85,46 @@ class RecordingScreenTest {
         composeRule.runOnIdle { assertEquals(7, model.ticked.size) }
     }
 
+    /** From Your style: only his own messages are handed over, once each, and he can say the sides are swapped. */
+    @Test
+    @Config(qualifiers = COVER)
+    fun aWholeConversationTeachesHisStyle() {
+        world.found = FramesResult.Found(testFrames(3), leftOut = 0)
+        world.chatAnswer = {
+            ChatReadOutcome.Read(
+                listOf(
+                    ConversationMessage(Speaker.THEM, "TEST how was the climbing trip?"),
+                    ConversationMessage(Speaker.ME, "TEST so good, my arms are gone"),
+                    ConversationMessage(Speaker.THEM, "TEST worth it though"),
+                    ConversationMessage(Speaker.ME, "TEST so good, my arms are gone"),
+                ),
+            )
+        }
+        model = world.viewModel()
+        composeRule.setContent {
+            ParlanceTheme {
+                RecordingScreen(null, onBack = {}, onChatReady = { chatsReady++ }, onOpenSettings = {}, forStyle = true, viewModel = model)
+            }
+        }
+        pick()
+        assertEquals(FrameLimits.WHOLE_CONVERSATION, world.limits)
+        composeRule.onNodeWithTag(RecordingTags.BUILD_PROFILE).assertDoesNotExist()
+        composeRule.onNodeWithTag(RecordingTags.READ_CHAT).performClick()
+        settle("the chat") { model.step == RecordingStep.CHAT_READY }
+
+        composeRule.onNodeWithTag(RecordingTags.SWAP_SIDES).performScrollTo().performClick()
+        composeRule.onNodeWithText("Yes, learn from my 2 messages").assertExists()
+        composeRule.onNodeWithTag(RecordingTags.SWAP_SIDES).performScrollTo().performClick()
+        composeRule.onNodeWithText("Yes, learn from my 1 message").performScrollTo().performClick()
+        composeRule.runOnIdle {
+            assertEquals(1, chatsReady)
+            assertEquals(listOf("TEST so good, my arms are gone"), world.style.take())
+            assertEquals(emptyList<String>(), world.style.take())
+            assertEquals(null, world.handoff.take())
+            assertEquals(null, model.chat)
+        }
+    }
+
     @Test
     @Config(qualifiers = COVER)
     fun coverScreen() = checkReview()

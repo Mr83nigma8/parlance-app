@@ -53,6 +53,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import app.parlance.core.designsystem.adaptive.MaxContentWidth
@@ -72,6 +73,8 @@ object RecordingTags {
     const val SAVE_TO_GALLERY = "recording_save_to_gallery"
     const val START_OVER = "recording_start_over"
     const val USE_CHAT = "recording_use_chat"
+    const val LEARN_STYLE = "recording_learn_style"
+    const val SWAP_SIDES = "recording_swap_sides"
     const val DETAILS = "recording_details"
     const val OPEN_SETTINGS = "recording_open_settings"
 
@@ -93,7 +96,8 @@ object RecordingTags {
  * and the frames spread over more columns on the inner screen.
  *
  * @param personId the person whose page it was opened from, or null.
- * @param onChatReady the chat is waiting in the hand-off: open the reply screen.
+ * @param onChatReady the chat is waiting in the hand-off: open the reply screen, or go back to Your style.
+ * @param forStyle opened from Your style, to learn from his side of a whole conversation.
  */
 @Composable
 fun RecordingScreen(
@@ -102,9 +106,10 @@ fun RecordingScreen(
     onChatReady: () -> Unit,
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
+    forStyle: Boolean = false,
     viewModel: RecordingViewModel = hiltViewModel(),
 ) {
-    LaunchedEffect(viewModel) { viewModel.open(personId) }
+    LaunchedEffect(viewModel) { viewModel.open(personId, forStyle) }
     // Android's photo picker, showing videos only: Parlance gets the chosen one and nothing else.
     val picker = rememberLauncherForActivityResult(remember { ActivityResultContracts.PickVisualMedia() }) { viewModel.onPicked(it) }
     val choose = {
@@ -140,7 +145,13 @@ fun RecordingScreen(
                     onCancel = { viewModel.onBack() },
                 )
             }
-            RecordingStep.CHAT_READY -> Page { ChatReadyStep(viewModel) { if (viewModel.onUseChat()) onChatReady() } }
+            RecordingStep.CHAT_READY -> Page {
+                if (viewModel.forStyle) {
+                    StyleReadyStep(viewModel) { if (viewModel.onLearnStyle()) onChatReady() }
+                } else {
+                    ChatReadyStep(viewModel) { if (viewModel.onUseChat()) onChatReady() }
+                }
+            }
             RecordingStep.CHOOSE_PERSON -> Page { ChoosePersonStep(viewModel) }
             RecordingStep.DETAILS -> Page { DetailsStep(viewModel, onDone = onBack) }
         }
@@ -178,10 +189,14 @@ private fun Page(content: @Composable () -> Unit) {
 private fun PickStep(viewModel: RecordingViewModel, onChoose: () -> Unit) {
     val name = viewModel.person?.name
     Text(
-        text = if (name != null) stringResource(R.string.recording_pick_person, name) else stringResource(R.string.recording_pick),
+        text = when {
+            viewModel.forStyle -> stringResource(R.string.recording_pick_style)
+            name != null -> stringResource(R.string.recording_pick_person, name)
+            else -> stringResource(R.string.recording_pick)
+        },
         style = MaterialTheme.typography.bodyLarge,
     )
-    Text(text = stringResource(R.string.recording_tips), style = MaterialTheme.typography.bodyMedium)
+    Text(text = stringResource(if (viewModel.forStyle) R.string.recording_tips_style else R.string.recording_tips), style = MaterialTheme.typography.bodyMedium)
     viewModel.notice?.let { NoticeText(it) }
     Button(onClick = onChoose, modifier = Modifier.testTag(RecordingTags.CHOOSE)) { Text(stringResource(R.string.recording_choose)) }
     Text(
@@ -247,12 +262,14 @@ private fun ReviewStep(viewModel: RecordingViewModel, onOpenSettings: () -> Unit
                         Button(onClick = viewModel::onReadChat, enabled = ticked > 0, modifier = Modifier.testTag(RecordingTags.READ_CHAT)) {
                             Text(stringResource(R.string.recording_read_chat))
                         }
-                        OutlinedButton(
-                            onClick = viewModel::onBuildProfile,
-                            enabled = ticked > 0,
-                            modifier = Modifier.testTag(RecordingTags.BUILD_PROFILE),
-                        ) {
-                            Text(stringResource(R.string.recording_build_profile))
+                        if (!viewModel.forStyle) {
+                            OutlinedButton(
+                                onClick = viewModel::onBuildProfile,
+                                enabled = ticked > 0,
+                                modifier = Modifier.testTag(RecordingTags.BUILD_PROFILE),
+                            ) {
+                                Text(stringResource(R.string.recording_build_profile))
+                            }
                         }
                     } else {
                         Button(
@@ -343,6 +360,42 @@ private fun ChatReadyStep(viewModel: RecordingViewModel, onUse: () -> Unit) {
     }
     Button(onClick = onUse, modifier = Modifier.testTag(RecordingTags.USE_CHAT)) { Text(stringResource(R.string.recording_use_chat)) }
 }
+
+/** Which messages Parlance takes as his, with a few to check, before Your style learns from them. */
+@Composable
+private fun StyleReadyStep(viewModel: RecordingViewModel, onLearn: () -> Unit) {
+    val all = viewModel.chat?.messages?.size ?: return
+    val mine = viewModel.ownMessages
+    Text(
+        text = pluralStringResource(R.plurals.recording_chat_ready, all, all),
+        style = MaterialTheme.typography.titleMedium,
+    )
+    if (mine.isEmpty()) {
+        Text(text = stringResource(R.string.recording_style_none), style = MaterialTheme.typography.bodyLarge)
+    } else {
+        Text(text = stringResource(R.string.recording_style_check), style = MaterialTheme.typography.bodyLarge)
+        OutlinedCard(modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                mine.sortedByDescending { it.length }.take(STYLE_EXAMPLES).forEach {
+                    Text(text = "“$it”", style = MaterialTheme.typography.bodyMedium, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        }
+        Button(onClick = onLearn, modifier = Modifier.testTag(RecordingTags.LEARN_STYLE)) {
+            Text(pluralStringResource(R.plurals.recording_style_learn, mine.size, mine.size))
+        }
+    }
+    OutlinedButton(onClick = viewModel::onSwapSides, modifier = Modifier.testTag(RecordingTags.SWAP_SIDES)) {
+        Text(stringResource(R.string.recording_style_swap))
+    }
+    Text(
+        text = stringResource(R.string.recording_style_privacy),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}
+
+private const val STYLE_EXAMPLES = 4
 
 @Composable
 private fun ChoosePersonStep(viewModel: RecordingViewModel) {
@@ -465,6 +518,7 @@ private fun NoticeText(notice: RecordingNotice) {
     Text(
         text = when (notice) {
             RecordingNotice.TooLong -> stringResource(R.string.recording_too_long)
+            RecordingNotice.TooLongForStyle -> stringResource(R.string.recording_too_long_style)
             RecordingNotice.NothingClear -> stringResource(R.string.recording_nothing_clear)
             RecordingNotice.Unreadable -> stringResource(R.string.recording_unreadable)
             RecordingNotice.NoPicker -> stringResource(R.string.recording_no_picker)

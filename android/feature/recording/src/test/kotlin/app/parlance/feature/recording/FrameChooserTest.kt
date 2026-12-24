@@ -74,7 +74,7 @@ class FrameChooserTest {
         return rounds * 800 + if (into < 2_000) 0 else (into - 2_000) * 800 / 1_000
     }
 
-    private fun choose(video: VideoSource) = runBlocking { FrameChooser.choose(video) {} }
+    private fun choose(video: VideoSource) = runBlocking { FrameChooser.choose(video, FrameLimits.USUAL) {} }
 
     @Test
     fun aScrollGivesAClearReadableFrameForEachStop() {
@@ -95,14 +95,14 @@ class FrameChooserTest {
 
     @Test
     fun aLongVideoIsRefusedBeforeAnyWork() {
-        val video = GeneratedVideo(FrameChooser.MAX_DURATION_MS + 1)
+        val video = GeneratedVideo(FrameLimits.USUAL.maxDurationMs + 1)
         assertEquals(FramesResult.TooLong, choose(video))
         assertEquals(0, video.looks)
     }
 
     @Test
     fun aThreeMinuteVideoTakesALimitedNumberOfLooks() {
-        val video = GeneratedVideo(FrameChooser.MAX_DURATION_MS)
+        val video = GeneratedVideo(FrameLimits.USUAL.maxDurationMs)
         choose(video)
         assertTrue("Looked ${video.looks} times", video.looks <= 402)
     }
@@ -122,7 +122,7 @@ class FrameChooserTest {
     @Test
     fun cancellingStopsTheWorkAndClosesTheVideo() = runBlocking {
         lateinit var stop: () -> Unit
-        val video = GeneratedVideo(FrameChooser.MAX_DURATION_MS, onLook = { if (it >= 2_000) stop() })
+        val video = GeneratedVideo(FrameLimits.USUAL.maxDurationMs, onLook = { if (it >= 2_000) stop() })
         val job = launch(start = kotlinx.coroutines.CoroutineStart.LAZY) {
             PhoneRecordingFrames { video }.from(Uri.parse("content://test/video")) {}
         }

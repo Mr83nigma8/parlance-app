@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.parlance.core.common.StyleHandoff
 import app.parlance.core.imports.ImportedChat
 import app.parlance.core.imports.Source
 import app.parlance.core.voice.VoiceStyleAnalyzer
@@ -69,6 +70,7 @@ internal class PendingChatImport(
 internal class VoiceViewModel @Inject constructor(
     private val repository: VoiceStyleRepository,
     private val fileReader: VoiceChatFileReader,
+    private val recorded: StyleHandoff,
 ) : ViewModel() {
 
     private val draftStyleLabels = mutableMapOf<String, String>()
@@ -208,6 +210,17 @@ internal class VoiceViewModel @Inject constructor(
             notice = VoiceNotice.NothingToLearn
             return
         }
+        learnFrom(messages, onSaved = { pastedText = "" })
+    }
+
+    /** His own messages from a screen recording, once he comes back from checking it. Never kept. */
+    fun learnFromRecording() {
+        if (!loaded || busy || storageUnreadable) return
+        val messages = recorded.take().take(VoiceChatParser.MAX_MESSAGES_PER_ANALYSIS)
+        if (messages.isNotEmpty()) learnFrom(messages)
+    }
+
+    private fun learnFrom(messages: List<String>, onSaved: () -> Unit = {}) {
         val targetKey = selectedStyleKey
         val targetLabel = selectedStyleLabel
         busy = true
@@ -216,7 +229,7 @@ internal class VoiceViewModel @Inject constructor(
             try {
                 val saved = analyzeAndSave(targetKey, targetLabel, messages)
                 if (saved) {
-                    pastedText = ""
+                    onSaved()
                     notice = VoiceNotice.Learned(messages.size)
                 } else {
                     notice = VoiceNotice.SaveFailed
