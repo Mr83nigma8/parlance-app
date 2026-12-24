@@ -88,6 +88,8 @@ dependencies {
     // Date ideas (issue #141) and how he writes (issue #142).
     implementation(project(":feature:dates"))
     implementation(project(":feature:voice"))
+    // Backup of the people in X Vault (issue #159).
+    implementation(project(":feature:backup"))
     // Chat check (issue #151) and results (issue #152).
     implementation(project(":feature:chatcheck"))
     implementation(project(":feature:insights"))

@@ -20,6 +20,8 @@ import app.parlance.feature.connections.PeopleRoute
 import app.parlance.feature.connections.PeopleScreen
 import app.parlance.feature.dashboard.DashboardRoute
 import app.parlance.feature.dashboard.DashboardScreen
+import app.parlance.feature.backup.BackupRoute
+import app.parlance.feature.backup.BackupScreen
 import app.parlance.feature.chatcheck.ChatCheckRoute
 import app.parlance.feature.chatcheck.ChatCheckScreen
 import app.parlance.feature.dates.DatesRoute
@@ -111,6 +113,7 @@ fun ParlanceNavHost(
                                 HomeLink(stringResource(R.string.home_voice)) { open(VoiceRoute) },
                                 HomeLink(stringResource(R.string.home_chat_check)) { open(ChatCheckRoute) },
                                 HomeLink(stringResource(R.string.home_insights)) { open(InsightsRoute) },
+                                HomeLink(stringResource(R.string.home_backup)) { open(BackupRoute) },
                             ),
                         )
                         OpenSettingsButton(
@@ -160,6 +163,10 @@ fun ParlanceNavHost(
                 // Which photos and lines work (issue #152).
                 InsightsRoute -> NavEntry(key) {
                     InsightsScreen(onBack = goBack)
+                }
+                // Backup and restore (issue #159).
+                BackupRoute -> NavEntry(key) {
+                    BackupScreen(onBack = goBack)
                 }
                 // Screen recordings (issue #118). Leaving it forgets the frames.
                 is RecordingRoute -> NavEntry(key) {

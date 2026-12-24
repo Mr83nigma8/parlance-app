@@ -47,4 +47,7 @@ class HomeLinksTest {
 
     @Test
     fun whatWorksOpens() = opensAndReturns("What works")
+
+    @Test
+    fun backupOpens() = opensAndReturns("Backup")
 }
