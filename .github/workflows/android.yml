@@ -169,6 +169,20 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+      # Claude reads the log but can't open artifact downloads, so pull requests also print one small sheet.
+      - name: Print a contact sheet of the screens
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        continue-on-error: true
+        run: |
+          shopt -s nullglob
+          pictures=(app/build/screens/*.png)
+          [ "${#pictures[@]}" -gt 0 ] || exit 0
+          command -v montage >/dev/null || { sudo apt-get update -qq; sudo apt-get install -y -qq imagemagick >/dev/null; }
+          montage "${pictures[@]}" -resize 440x -tile 3x -geometry +6+6 -background white -quality 70 "$RUNNER_TEMP/sheet.jpg"
+          echo "SHEET-BEGIN"
+          base64 -w 800 "$RUNNER_TEMP/sheet.jpg"
+          echo "SHEET-END"
+
       - name: Upload build reports
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
