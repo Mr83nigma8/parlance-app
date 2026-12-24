@@ -223,10 +223,13 @@ class ReplyScreenLayoutTest {
         target.assertExists()
         val scroller = composeRule.onNodeWithTag(pane)
         val positions = mutableListOf<Float>()
-        repeat(5) {
+        repeat(10) {
             if (target.isDisplayed()) return
             positions += scroller.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value()
-            scroller.performTouchInput { swipeUp() }
+            // Half-screen swipe so consecutive visible windows overlap and never jump over a mid-column node.
+            scroller.performTouchInput {
+                swipeUp(startY = centerY + height * 0.25f, endY = centerY - height * 0.25f)
+            }
         }
         assertTrue("Swiping $pane didn't bring the node into view; scroll positions $positions", target.isDisplayed())
     }
