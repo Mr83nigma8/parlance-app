@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="insights_title">X Insights</string>
+    <string name="insights_title">What works</string>
     <string name="insights_subtitle">See which photos and lines work for you</string>
     <string name="insights_back">Back</string>
 

@@ -160,7 +160,19 @@ fun PhotosScreen(
     }
     // Android asks for every photo here and nowhere else. If he says no, onScan says what that means.
     val photoAccess = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { viewModel.onScan() }
-    val scan = { if (viewModel.canScanAll()) viewModel.onScan() else photoAccess.launch(PHOTO_PERMISSIONS) }
+    val scan = {
+        if (viewModel.canScanAll()) {
+            viewModel.onScan()
+        } else {
+            try {
+                photoAccess.launch(PHOTO_PERMISSIONS)
+            } catch (_: ActivityNotFoundException) {
+                viewModel.onScan()
+            } catch (_: SecurityException) {
+                viewModel.onScan()
+            }
+        }
+    }
     // A scan pauses when the phone sleeps, so the screen stays on for it.
     val view = LocalView.current
     val scanning = viewModel.work?.kind == WorkKind.SCANNING
@@ -198,16 +210,12 @@ fun PhotosScreen(
 
 @Composable
 private fun TopBar(onBack: () -> Unit) {
-    Row(modifier = Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = onBack, modifier = Modifier.testTag(PhotosTags.BACK)) {
-            Icon(painterResource(R.drawable.photos_ic_back), contentDescription = stringResource(R.string.photos_back))
-        }
-        Text(
-            text = stringResource(R.string.photos_title),
-            style = MaterialTheme.typography.titleLarge,
-            modifier = Modifier.weight(1f).semantics { heading() },
-        )
-    }
+    app.parlance.core.designsystem.header.ScreenHeader(
+        title = stringResource(R.string.photos_title),
+        onBack = onBack,
+        backDescription = stringResource(R.string.photos_back),
+        backTag = PhotosTags.BACK,
+    )
 }
 
 @Composable

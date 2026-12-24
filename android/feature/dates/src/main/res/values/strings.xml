@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="dates_title">X Dates</string>
+    <string name="dates_title">Date ideas</string>
     <string name="dates_plan">Plan</string>
     <string name="dates_back">Back</string>
     <string name="dates_choices">Choices</string>

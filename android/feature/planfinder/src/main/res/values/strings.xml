@@ -69,5 +69,5 @@
     <string name="plan_finder_err_end_before">End time must be after start time.</string>
 
     <!-- Privacy note -->
-    <string name="plan_finder_privacy_note">Pasted text stays in memory only and disappears when you leave this screen. Nothing is saved or sent, and nothing is added without you confirming in your calendar app.</string>
+    <string name="plan_finder_privacy_note">Pasted text stays in memory only and disappears when you leave this screen. Nothing is sent off this phone; calendar events wait for you to confirm in your calendar app, and Remind me too saves only the reminder you tap to add.</string>
 </resources>

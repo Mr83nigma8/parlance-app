@@ -169,7 +169,6 @@
 
     <string name="reply_goal_title">Goal</string>
     <string name="reply_tone_title">Tone</string>
-    <string name="reply_choices_are_placeholders">Goal and tone names are placeholders in this test build.</string>
     <!-- PLACEHOLDER wording for the provisional goals and tones. The owner decides the final names. -->
     <string name="reply_goal_keep_it_going">Keep it going</string>
     <string name="reply_goal_ask_them_out">Ask them out</string>

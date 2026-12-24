@@ -62,4 +62,23 @@ class SessionTest {
         val valid = Draft("2026-03-08 01:30", "2026-03-08 03:30").build(Instant.EPOCH, zone)
         org.junit.Assert.assertEquals(3_600_000L, valid.end - valid.start)
     }
+
+    @Test
+    fun defaultDraftIsAlwaysValidOnSpringForwardAndFallBackNights() {
+        val zone = java.time.ZoneId.of("America/Chicago")
+        val trickyMoments = listOf(
+            // +2h lands in the 02:30 spring-forward gap if computed with LocalDateTime.
+            java.time.ZonedDateTime.of(2026, 3, 8, 0, 30, 0, 0, zone),
+            // +2h lands in the 01:30 fall-back overlap.
+            java.time.ZonedDateTime.of(2026, 10, 31, 23, 30, 0, 0, zone),
+            // Starting inside the 01:30 fall-back overlap itself.
+            java.time.ZonedDateTime.of(2026, 11, 1, 1, 30, 0, 0, zone),
+        )
+        for (now in trickyMoments) {
+            val draft = Draft.default(now)
+            val session = draft.build(now.toInstant(), zone)
+            assertTrue("End must follow start for $now", session.end > session.start)
+            assertTrue("End must be in the future for $now", session.end > now.toInstant().toEpochMilli())
+        }
+    }
 }

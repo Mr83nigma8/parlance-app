@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="makeover_title">X Makeover</string>
+    <string name="makeover_title">Profile makeover</string>
     <string name="makeover_subtitle">Profile check and what to fix first</string>
     <string name="makeover_back">Back</string>
 

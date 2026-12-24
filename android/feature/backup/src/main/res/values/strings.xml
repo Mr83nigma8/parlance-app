@@ -26,7 +26,7 @@
     <string name="backup_mismatch">These don\'t match yet.</string>
     <string name="backup_save">Save backup</string>
     <string name="backup_restore_heading">Restore</string>
-    <string name="backup_restore_note">Adds the people from a backup. Nobody who\'s already here is changed or combined with someone else.</string>
+    <string name="backup_restore_note">You choose what comes back. Nobody who\'s already in People is changed or combined with someone else.</string>
     <string name="backup_pick">Choose a backup</string>
     <string name="backup_restore_password">The backup\'s password</string>
     <string name="backup_open">Open backup</string>

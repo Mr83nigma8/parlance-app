@@ -358,10 +358,19 @@ class PhotosViewModel @Inject constructor(
             var unreadable = 0
             work = Work(WorkKind.SCANNING, cached, photos.size)
             val started = SystemClock.elapsedRealtime()
+            var accessLost = false
             try {
                 store.scanBudget().use { budget ->
                     scanPending(pending, budget::limit, read = { store.scan(it.photo) }) { photo, result ->
-                        if (result == null) unreadable++ else scanned[photo.key] = result
+                        if (result == null) {
+                            if (phone.access() == PhoneAccess.NONE) {
+                                accessLost = true
+                                throw AccessLostException()
+                            }
+                            unreadable++
+                        } else {
+                            scanned[photo.key] = result
+                        }
                         attempts++
                         val done = cached + attempts
                         val seconds = scanSecondsLeft(attempts, photos.size - done, SystemClock.elapsedRealtime() - started)
@@ -372,10 +381,16 @@ class PhotosViewModel @Inject constructor(
                 val best = store.rankScan(photos, scanned, data.checks.values.map { it.hash }, MOST_SUGGESTED)
                 suggest(best, scanned)
                 unreadable += best.size - candidates.size
+            } catch (_: AccessLostException) {
+                accessLost = true
             } finally {
                 store.saveScan(scanned)
             }
-            notice = PhotosNotice.Scanned(photos.size, candidates.size, unreadable, onlySome = allowed == PhoneAccess.SOME)
+            notice = if (accessLost) {
+                PhotosNotice.NeedsAccess
+            } else {
+                PhotosNotice.Scanned(photos.size, candidates.size, unreadable, onlySome = allowed == PhoneAccess.SOME)
+            }
         }
     }
 
@@ -386,6 +401,7 @@ class PhotosViewModel @Inject constructor(
             val face = (scanned[photo.key]?.faces ?: 0) > 0
             val preview = store.scanPreview(photo.photo)
             if (preview == null) {
+                if (phone.access() == PhoneAccess.NONE) throw AccessLostException()
                 scanned.remove(photo.key)
                 return@mapIndexedNotNull null
             }
@@ -394,6 +410,8 @@ class PhotosViewModel @Inject constructor(
         val faces = candidates.filter { it.face }
         chosen = faces.ifEmpty { candidates }.take(SHORTLIST).map { it.photo }.toSet()
     }
+
+    private class AccessLostException : Exception()
 
     internal fun onChoose(photo: Uri) {
         chosen = if (photo in chosen) chosen - photo else chosen + photo

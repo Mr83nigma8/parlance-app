@@ -14,7 +14,11 @@
     <string name="recording_pick_style">Add a screen recording of a whole conversation. Parlance finds the messages you wrote and learns your style from them.</string>
     <string name="recording_tips_style">Record up to 10 minutes. Scroll slowly up or down through the chat, and stop for about a second on each screen. For a longer chat, add another recording afterward.</string>
     <string name="recording_too_long_style">That recording is longer than 10 minutes. Record the chat in shorter parts and add them one at a time.</string>
-    <string name="recording_style_check">Did you write these?</string>
+    <string name="recording_style_check">Did you write all of these?</string>
+    <plurals name="recording_style_unsure">
+        <item quantity="one">For %1$d message, it isn\'t clear who sent it, so it\'s left out. Check the ones below carefully: the two sides may be mixed up in part of the chat.</item>
+        <item quantity="other">For %1$d messages, it isn\'t clear who sent them, so they\'re left out. Check the ones below carefully: the two sides may be mixed up in part of the chat.</item>
+    </plurals>
     <string name="recording_style_none">None of these messages look like yours.</string>
     <plurals name="recording_style_learn">
         <item quantity="one">Yes, learn from my %1$d message</item>
@@ -27,6 +31,9 @@
     <!-- Working. -->
     <string name="recording_finding">Finding clear pictures: %1$d%%</string>
     <string name="recording_finding_note">This happens on your phone and can take a minute or two for a long recording. Keep Parlance open.</string>
+    <string name="recording_time_left_seconds">About %1$d seconds left.</string>
+    <string name="recording_time_left_one_minute">About 1 minute left.</string>
+    <string name="recording_time_left_minutes">About %1$d minutes left.</string>
     <string name="recording_reading">Gemini is reading: part %1$d of %2$d</string>
 
     <!-- Checking the pictures. -->

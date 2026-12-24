@@ -158,6 +158,7 @@ internal fun PlanDatePickerDialog(
     ) {
         DatePicker(
             state = pickerState,
+            modifier = Modifier.verticalScroll(rememberScrollState()),
             showModeToggle = false,
         )
     }

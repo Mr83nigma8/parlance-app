@@ -192,34 +192,13 @@ internal fun InsightsContent(
 
 @Composable
 private fun InsightsTopBar(onBack: () -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 8.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        IconButton(
-            onClick = onBack,
-            modifier = Modifier.testTag(InsightsTags.BACK),
-        ) {
-            Icon(
-                painter = painterResource(R.drawable.insights_ic_back),
-                contentDescription = stringResource(R.string.insights_back),
-            )
-        }
-        Column(modifier = Modifier.padding(start = 4.dp)) {
-            Text(
-                text = stringResource(R.string.insights_title),
-                style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.semantics { heading() },
-            )
-            Text(
-                text = stringResource(R.string.insights_subtitle),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-    }
+    app.parlance.core.designsystem.header.ScreenHeader(
+        title = stringResource(R.string.insights_title),
+        subtitle = stringResource(R.string.insights_subtitle),
+        onBack = onBack,
+        backDescription = stringResource(R.string.insights_back),
+        backTag = InsightsTags.BACK,
+    )
 }
 
 @Composable

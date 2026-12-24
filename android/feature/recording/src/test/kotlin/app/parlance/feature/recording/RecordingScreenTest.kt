@@ -191,6 +191,30 @@ class RecordingScreenTest {
         composeRule.onNodeWithTag(RecordingTags.SAVE_TO_GALLERY).assertIsNotEnabled()
     }
 
+    @Test
+    @Config(qualifiers = COVER)
+    fun etaShowsOnCover() = checkEtaShown()
+
+    @Test
+    @Config(qualifiers = COVER_SIDEWAYS)
+    fun etaShowsOnSidewaysCover() = checkEtaShown()
+
+    @Test
+    @Config(qualifiers = INNER)
+    fun etaShowsOnInner() = checkEtaShown()
+
+    private fun checkEtaShown() {
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        world.findingGate = gate
+        world.findingSecondsLeft = 42L
+        show()
+        composeRule.runOnIdle { model.onPicked(TEST_VIDEO) }
+        settle("finding") { model.step == RecordingStep.FINDING_FRAMES && model.findingSecondsLeft == 42L }
+        composeRule.onNodeWithText("About 42 seconds left.", substring = true).performScrollTo().assertIsDisplayed()
+        gate.complete(Unit)
+        settle("review") { model.step == RecordingStep.REVIEW }
+    }
+
     /** MainActivity's manifest entry handles these changes itself, so the test's activity must too. */
     private fun hostHandlesFoldAndUnfoldLikeMainActivity() {
         val context = RuntimeEnvironment.getApplication()

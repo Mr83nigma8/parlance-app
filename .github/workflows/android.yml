@@ -169,20 +169,37 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-      # Claude reads the log but can't open artifact downloads, so pull requests also print one small sheet.
+      # Claude reads the log but can't open artifact downloads, so pull requests also print one small sheet per screen size (about 1.2 MB at most).
       - name: Print a contact sheet of the screens
         working-directory: android
         if: ${{ !cancelled() && github.event_name == 'pull_request' }}
         continue-on-error: true
         run: |
+          set -euo pipefail
           shopt -s nullglob
-          pictures=(app/build/screens/*.png)
-          [ "${#pictures[@]}" -gt 0 ] || exit 0
+          all=(app/build/screens/*.png)
+          [ "${#all[@]}" -gt 0 ] || exit 0
           command -v montage >/dev/null || { sudo apt-get update -qq; sudo apt-get install -y -qq imagemagick >/dev/null; }
-          montage "${pictures[@]}" -resize 440x -tile 3x -geometry +6+6 -background white -quality 70 "$RUNNER_TEMP/sheet.jpg"
-          echo "SHEET-BEGIN"
-          base64 -w 800 "$RUNNER_TEMP/sheet.jpg"
-          echo "SHEET-END"
+          # Large enough to read the text.
+          max_jpeg_bytes=300000
+          for size in cover sideways inner; do
+            pictures=(app/build/screens/"${size}"-*.png)
+            [ "${#pictures[@]}" -gt 0 ] || continue
+            tile="7x"
+            [ "$size" = "sideways" ] && tile="4x"
+            out="$RUNNER_TEMP/sheet-${size}.jpg"
+            for spec in "300 70" "240 68" "200 62" "170 55" "140 48" "120 42"; do
+              read -r width quality <<<"$spec"
+              montage "${pictures[@]}" -resize "${width}x" -tile "$tile" -geometry +4+4 -background white -quality "$quality" "$out"
+              bytes="$(wc -c < "$out")"
+              [ "$bytes" -le "$max_jpeg_bytes" ] && break
+            done
+            b64_bytes="$(base64 -w 800 "$out" | wc -c)"
+            echo "Sheet ${size}: ${#pictures[@]} screens, ${bytes} bytes JPEG (${b64_bytes} bytes base64)"
+            echo "SHEET-BEGIN ${size}"
+            base64 -w 800 "$out"
+            echo "SHEET-END ${size}"
+          done
 
       - name: Upload build reports
         if: failure()

@@ -132,6 +132,10 @@ class RecordingViewModel @Inject constructor(
     /** 0 to 1 while frames are being found. */
     internal var progress by mutableStateOf(0f)
         private set
+
+    /** Rough seconds left while frames are being found, or null until enough looks complete. */
+    internal var findingSecondsLeft by mutableStateOf<Long?>(null)
+        private set
     internal var frames by mutableStateOf<List<RecordedFrame>>(emptyList())
         private set
     internal var leftOut by mutableStateOf(0)
@@ -189,10 +193,17 @@ class RecordingViewModel @Inject constructor(
         if (video == null || step != RecordingStep.PICK) return
         notice = null
         progress = 0f
+        findingSecondsLeft = null
         step = RecordingStep.FINDING_FRAMES
         job = viewModelScope.launch {
             val limits = if (forStyle) FrameLimits.WHOLE_CONVERSATION else FrameLimits.USUAL
-            val result = recordingFrames.from(video, limits) { progress = it }
+            val result = recordingFrames.from(
+                video = video,
+                limits = limits,
+                onProgress = { progress = it },
+                onSecondsLeft = { findingSecondsLeft = it },
+            )
+            findingSecondsLeft = null
             when (result) {
                 is FramesResult.Found -> {
                     frames = result.frames
@@ -212,6 +223,7 @@ class RecordingViewModel @Inject constructor(
     }
 
     private fun backToPick(why: RecordingNotice?) {
+        findingSecondsLeft = null
         forgetFrames()
         notice = why
         step = RecordingStep.PICK
@@ -310,6 +322,13 @@ class RecordingViewModel @Inject constructor(
                 .filter { it.sender == mine && it.text.isNotBlank() }
                 .map { it.text.trim() }
                 .filter { seen.add(it) || it.length <= SHORT_MESSAGE }
+        }
+
+    /** A few to check, taken from the whole chat: the sides can be mixed up in only one part of it. */
+    internal val ownExamples: List<String>
+        get() {
+            val mine = ownMessages
+            return mine.chunked(maxOf(1, (mine.size + STYLE_EXAMPLES - 1) / STYLE_EXAMPLES)).map { part -> part.maxBy { it.length } }
         }
 
     internal fun onSwapSides() {
@@ -466,7 +485,10 @@ class RecordingViewModel @Inject constructor(
                     }
                 }
             }
+            // He may have moved on to someone else, whose details have the same numbers.
+            if (person?.id != chosen.id) return@launch
             update(id) {
+                if (it.text != offer.text) return@update it
                 when (saved.exceptionOrNull()) {
                     null -> it.copy(status = DetailStatus.SAVED)
                     is ChannelLinkedElsewhereException, is ChannelAlreadyLinkedException ->
@@ -474,7 +496,7 @@ class RecordingViewModel @Inject constructor(
                     else -> it.copy(status = DetailStatus.OFFERED, error = DetailError.FAILED)
                 }
             }
-            if (saved.isSuccess && offer.kind == ProfileDetailKind.NAME && person?.id == chosen.id) {
+            if (saved.isSuccess && offer.kind == ProfileDetailKind.NAME) {
                 person = chosen.copy(name = offer.text)
             }
         }
@@ -570,6 +592,7 @@ class RecordingViewModel @Inject constructor(
         const val ADULT = 18
         private const val MAX_QUOTE = 60
         private const val SHORT_MESSAGE = 12
+        private const val STYLE_EXAMPLES = 6
         private const val MAX_PLATFORM_LENGTH = 60
 
         fun ageIn(text: String): Int? = Regex("[0-9]{1,3}").find(text)?.value?.toInt()

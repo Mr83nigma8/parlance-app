@@ -16,6 +16,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import app.parlance.core.designsystem.adaptive.AdaptivePanes
 import app.parlance.core.designsystem.adaptive.PaneLayout
 import app.parlance.core.designsystem.adaptive.currentPaneLayout
+import app.parlance.core.designsystem.header.ScreenHeader
 import app.parlance.core.followups.*
 import app.parlance.core.model.ConnectionId
 import app.parlance.core.designsystem.inputs.DateTimeFields
@@ -42,10 +43,11 @@ internal fun KeepInTouchContent(
     val wide = currentPaneLayout() == PaneLayout.TWO_PANE
     BackHandler(enabled = chosen != null) { model.choose(null) }
     Column(modifier.fillMaxSize().safeDrawingPadding()) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = { if (chosen != null) model.choose(null) else onBack() }) { Text(stringResource(R.string.keepintouch_back)) }
-            Text(stringResource(R.string.keepintouch_title), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
-        }
+        ScreenHeader(
+            title = stringResource(R.string.keepintouch_title),
+            onBack = { if (chosen != null) model.choose(null) else onBack() },
+            backDescription = stringResource(R.string.keepintouch_back),
+        )
         if (data == null) {
             Text(stringResource(model.error ?: R.string.keepintouch_loading), Modifier.padding(16.dp))
             if (!model.busy) Button(onClick = model::refresh) { Text(stringResource(R.string.keepintouch_retry)) }
