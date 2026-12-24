@@ -3,8 +3,11 @@ package app.parlance.feature.help
 import android.content.ComponentName
 import android.content.pm.ActivityInfo
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -45,7 +48,7 @@ class HelpScreenTest {
 
         // Default page shows Reply ideas with privacy sections and Open button
         composeRule.onNodeWithTag(HelpTags.DETAIL_CARD).performScrollTo()
-            .assertTextContains("Reply ideas", substring = true)
+            .assert(hasAnyDescendant(hasText("Reply ideas", substring = true)))
         composeRule.onNodeWithTag(HelpTags.LEAVES_PHONE).performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag(HelpTags.NEVER_LEAVES_PHONE).performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag(HelpTags.OPEN_FEATURE).performScrollTo().performClick()
@@ -58,7 +61,7 @@ class HelpScreenTest {
             .performScrollTo().performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag(HelpTags.DETAIL_CARD).performScrollTo()
-            .assertTextContains("Allow restricted settings", substring = true)
+            .assert(hasAnyDescendant(hasText("Allow restricted settings", substring = true)))
         composeRule.onNodeWithTag(HelpTags.OPEN_FEATURE).performScrollTo().performClick()
         assertEquals(listOf(HelpTarget.REPLY, HelpTarget.SETTINGS), opened)
 
@@ -107,7 +110,7 @@ class HelpScreenTest {
         composeRule.onNodeWithTag(HelpTags.SEARCH_INPUT).performScrollTo()
             .assertTextContains("keyboard", substring = true)
         composeRule.onNodeWithTag(HelpTags.DETAIL_CARD).performScrollTo()
-            .assertTextContains("The keyboard isn't switching back", substring = true)
+            .assert(hasAnyDescendant(hasText("The keyboard isn't switching back", substring = true)))
     }
 
     private fun hostHandlesFoldAndUnfoldLikeMainActivity() {
