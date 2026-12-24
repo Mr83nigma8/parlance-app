@@ -116,7 +116,7 @@ class FrameChooserTest {
     @Test
     fun aVideoThatWontOpenIsUnreadableAndNeverCrashes() {
         val frames = PhoneRecordingFrames { throw SecurityException("no permission") }
-        assertEquals(FramesResult.Unreadable, runBlocking { frames.from(Uri.parse("content://test/video")) {} })
+        assertEquals(FramesResult.Unreadable, runBlocking { frames.from(Uri.parse("content://test/video"), FrameLimits.USUAL) {} })
     }
 
     @Test
@@ -124,7 +124,7 @@ class FrameChooserTest {
         lateinit var stop: () -> Unit
         val video = GeneratedVideo(FrameLimits.USUAL.maxDurationMs, onLook = { if (it >= 2_000) stop() })
         val job = launch(start = kotlinx.coroutines.CoroutineStart.LAZY) {
-            PhoneRecordingFrames { video }.from(Uri.parse("content://test/video")) {}
+            PhoneRecordingFrames { video }.from(Uri.parse("content://test/video"), FrameLimits.USUAL) {}
         }
         stop = { job.cancel() }
         job.start()
@@ -140,7 +140,7 @@ class FrameChooserTest {
         fun files(): Set<File> = listOfNotNull(app.dataDir, app.cacheDir, app.externalCacheDir)
             .flatMap { it.walkTopDown().filter(File::isFile) }.toSet()
         val before = files()
-        runBlocking { PhoneRecordingFrames { GeneratedVideo(6_000, scroll = ::stopAndScroll) }.from(Uri.parse("content://test/video")) {} }
+        runBlocking { PhoneRecordingFrames { GeneratedVideo(6_000, scroll = ::stopAndScroll) }.from(Uri.parse("content://test/video"), FrameLimits.USUAL) {} }
         assertEquals(before, files())
     }
 
