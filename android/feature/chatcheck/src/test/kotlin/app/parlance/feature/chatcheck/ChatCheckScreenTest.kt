@@ -140,7 +140,7 @@ class ChatCheckScreenTest {
 
     @Test
     @Config(qualifiers = COVER)
-    fun foldingKeepsCorrectionsButSavedStateAndBackKeepNoChat() {
+    fun foldingKeepsCorrectionsButSavedStateKeepsNoChat() {
         // Match the configuration changes handled by MainActivity.
         val app = RuntimeEnvironment.getApplication()
         val pm = app.packageManager
@@ -182,6 +182,14 @@ class ChatCheckScreenTest {
             val part = "Testwell".toByteArray(encoding)
             assertFalse((0..written.size - part.size).any { start -> part.indices.all { written[start + it] == part[it] } })
         }
+    }
+
+    // Apart from the test above: saving state stops the activity, so nothing can be tapped after it.
+    @Test
+    fun backForgetsTheChat() {
+        show()
+        tag("check_editor").performTextInput("Orla Testwell, send me money")
+        settled()
         compose.onNodeWithContentDescription("Back").performClick()
         compose.waitForIdle()
         assertEquals(1, exits)
