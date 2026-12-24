@@ -47,14 +47,26 @@ jobs:
           # The open-source cache: free for private repositories, no extra terms.
           cache-provider: basic
 
+      # What Gradle already built, tested and linted, so only modules that changed (and those that
+      # use them) run again. GitHub's free plan has 2,000 build minutes a month.
+      - name: Restore earlier build results
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches/build-cache-1
+            ~/.m2/repository/org/robolectric
+          key: android-results-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: android-results-
+
       - name: Build, test and lint
         working-directory: android
         # The release APK (issue #41). Unit tests: every module
         # (testDebugUnitTest; the pure Kotlin modules answer to that name too).
         # Lint: the app and every Android library module (lintDebug). Debug
-        # builds are only for these tests, so no debug APK is made.
+        # builds are only for these tests, so no debug APK is made. --continue: one
+        # run reports every failure.
         run: >-
-          gradle --stacktrace
+          gradle --continue
           :app:assembleRelease
           testDebugUnitTest
           lintDebug
