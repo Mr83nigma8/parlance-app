@@ -59,8 +59,8 @@
     <string name="insights_version_app_label">App</string>
     <string name="insights_version_app_hint">Hinge, Tinder, Bumble…</string>
     <string name="insights_version_periods_label">When it was live</string>
-    <string name="insights_period_start_label">Start date (YYYY-MM-DD)</string>
-    <string name="insights_period_end_label">End date (blank = still live)</string>
+    <string name="insights_period_start_label">Start date</string>
+    <string name="insights_period_end_label">End date (clear if still live)</string>
     <string name="insights_period_source_label">Date source</string>
     <string name="insights_add_period">Add live period</string>
     <string name="insights_remove_period">Remove period</string>
@@ -71,15 +71,15 @@
     <string name="insights_error_missing_name">Enter a name for this version.</string>
     <string name="insights_error_missing_app">Enter which app this version ran on.</string>
     <string name="insights_error_missing_period">Add at least one live period.</string>
-    <string name="insights_error_invalid_date">Use YYYY-MM-DD for dates (for example 2026-12-01).</string>
+    <string name="insights_error_invalid_date">Choose a valid date.</string>
     <string name="insights_error_end_before_start">End date cannot be earlier than start date.</string>
 
     <!-- Result editor form -->
     <string name="insights_result_form_new">Add results</string>
     <string name="insights_result_form_edit">Edit results</string>
     <string name="insights_result_period_hint">Leave a field blank if you did not count it. Type 0 when you measured zero.</string>
-    <string name="insights_result_from_label">From date (YYYY-MM-DD)</string>
-    <string name="insights_result_until_label">To date (YYYY-MM-DD)</string>
+    <string name="insights_result_from_label">From date</string>
+    <string name="insights_result_until_label">To date</string>
     <string name="insights_result_source_label">Where these numbers came from</string>
     <string name="insights_metric_likes">Likes</string>
     <string name="insights_metric_matches">Matches</string>

@@ -10,10 +10,10 @@
     <string name="keepintouch_cancel">Cancel</string>
     <string name="keepintouch_me">I just wrote</string>
     <string name="keepintouch_them">They just wrote</string>
-    <string name="keepintouch_older">Earlier time (YYYY-MM-DD HH:mm)</string>
+    <string name="keepintouch_older">Earlier message</string>
     <string name="keepintouch_past_me">I wrote then</string>
     <string name="keepintouch_past_them">They wrote then</string>
-    <string name="keepintouch_invalid">Use local 24-hour time, after the last entry and no later than now.</string>
+    <string name="keepintouch_invalid">Choose a valid local time after the last entry and no later than now.</string>
     <string name="keepintouch_unavailable">Couldn’t open this list. Your saved information hasn’t been replaced.</string>
     <string name="keepintouch_retry">Retry</string>
     <string name="keepintouch_snooze">Snooze for a day</string>

@@ -73,4 +73,23 @@ class SharedConversationInboxTest {
         assertFalse(shown, shown.contains("test.shared") || shown.contains("WhatsApp"))
         assertTrue(shown, shown.contains("2"))
     }
+
+    @Test
+    fun sharingNewChatOrScreenshotsClearsAnyWaitingReplyStart() {
+        val person = app.parlance.core.model.ConnectionId("00000000-0000-0000-0000-000000000001")
+
+        inbox.deliverStart(ReplyStart(person, "TEST DATA ask about coffee"))
+        inbox.deliver("Them: Free on Friday?")
+        assertNull("A newly shared chat must not carry over an earlier person or topic", inbox.takeStart())
+        assertEquals("Them: Free on Friday?", inbox.take())
+
+        inbox.deliverStart(ReplyStart(person, "TEST DATA ask about hiking"))
+        inbox.deliver("   \n  ")
+        assertNull("A blank share must still clear a stale waiting start", inbox.takeStart())
+
+        inbox.deliverStart(ReplyStart(person, "TEST DATA ask about dinner"))
+        inbox.deliverScreenshots(testPictures(1))
+        assertNull("Newly shared screenshots must not carry over an earlier person or topic", inbox.takeStart())
+        assertEquals(1, inbox.takeScreenshots().size)
+    }
 }

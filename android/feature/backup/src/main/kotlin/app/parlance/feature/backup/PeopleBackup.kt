@@ -66,7 +66,11 @@ internal class PeopleBackup(private val vault: ConnectionVault) {
         RestorePlan(backup.people.size, backup.people.size - missing(backup).size)
 
     /** [onProgress] gets how many people are done. Stopping it leaves whoever was already added. */
-    suspend fun restore(backup: VaultRecords, onProgress: (Int, Int) -> Unit): RestoreResult {
+    suspend fun restore(
+        backup: VaultRecords,
+        onAdded: (String, String) -> Unit = { _, _ -> },
+        onProgress: (Int, Int) -> Unit,
+    ): RestoreResult {
         val missing = missing(backup)
         val facts = backup.facts.groupBy { it.personId }
         val handles = backup.handles.groupBy { it.personId }
@@ -76,20 +80,27 @@ internal class PeopleBackup(private val vault: ConnectionVault) {
         missing.forEachIndexed { index, person ->
             onProgress(index, missing.size)
             // Whole or not at all, also when the screen closes in the middle of someone.
-            val skippedHere = withContext(NonCancellable) { add(person, facts[person.id].orEmpty(), handles[person.id].orEmpty()) }
-            if (skippedHere == null) {
+            val created = withContext(NonCancellable) { add(person, facts[person.id].orEmpty(), handles[person.id].orEmpty()) }
+            if (created == null) {
                 failed++
             } else {
                 added++
-                skipped += skippedHere
+                skipped += created.second
+                onAdded(person.id, created.first.value)
             }
         }
         return RestoreResult(added, backup.people.size - missing.size, skipped, failed)
     }
 
-    /** How many usernames were left out, or null if the person couldn't be added. */
-    private suspend fun add(person: VaultPerson, facts: List<VaultFact>, handles: List<VaultHandle>): Int? {
-        val id = vault.createConnection(person.displayName).id
+    /** Fresh Vault identity and skipped username count, only after the whole record succeeded. */
+    private suspend fun add(person: VaultPerson, facts: List<VaultFact>, handles: List<VaultHandle>): Pair<ConnectionId, Int>? {
+        val id = try {
+            vault.createConnection(person.displayName).id
+        } catch (_: Exception) {
+            return null
+        } catch (_: LinkageError) {
+            return null
+        }
         return try {
             vault.withConnection(id) { scope ->
                 for (fact in facts.sortedBy { it.createdAtMillis }) {
@@ -98,7 +109,7 @@ internal class PeopleBackup(private val vault: ConnectionVault) {
                 }
             }
             // An unconfirmed username is never linked: X Vault keeps confirmed ones only.
-            handles.count { !it.confirmed || !link(id, it) }
+            id to handles.count { !it.confirmed || !link(id, it) }
         } catch (failed: Exception) {
             removeHalf(id)
             null
@@ -120,6 +131,8 @@ internal class PeopleBackup(private val vault: ConnectionVault) {
             vault.deleteConnection(id)
         } catch (failed: Exception) {
             // The result says this person couldn't be added.
+        } catch (_: LinkageError) {
+            // Never publish an ID for a partial record.
         }
     }
 

@@ -32,6 +32,8 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import app.parlance.core.designsystem.inputs.DateField
+import app.parlance.core.designsystem.inputs.dateLabel
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -466,23 +468,18 @@ private fun VersionEditorCard(
                         modifier = Modifier.padding(12.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        OutlinedTextField(
-                            value = period.startDate,
-                            onValueChange = { viewModel.onPeriodStartChange(period.id, it) },
-                            label = { Text(stringResource(R.string.insights_period_start_label)) },
-                            singleLine = true,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag(InsightsTags.periodStartInput(index)),
+                        DateField(
+                            value = InsightsDates.parse(period.startDate),
+                            onChoose = { viewModel.onPeriodStartChange(period.id, InsightsDates.format(it)) },
+                            label = stringResource(R.string.insights_period_start_label),
+                            modifier = Modifier.fillMaxWidth().testTag(InsightsTags.periodStartInput(index)),
                         )
-                        OutlinedTextField(
-                            value = period.endDate,
-                            onValueChange = { viewModel.onPeriodEndChange(period.id, it) },
-                            label = { Text(stringResource(R.string.insights_period_end_label)) },
-                            singleLine = true,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag(InsightsTags.periodEndInput(index)),
+                        DateField(
+                            value = InsightsDates.parse(period.endDate),
+                            onChoose = { viewModel.onPeriodEndChange(period.id, InsightsDates.format(it)) },
+                            label = stringResource(R.string.insights_period_end_label),
+                            modifier = Modifier.fillMaxWidth().testTag(InsightsTags.periodEndInput(index)),
+                            onClear = { viewModel.onPeriodEndChange(period.id, "") },
                         )
                         Text(
                             text = stringResource(R.string.insights_period_source_label),
@@ -530,7 +527,7 @@ private fun VersionEditorCard(
                 )
             }
 
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(
                     onClick = viewModel::saveVersionDraft,
                     enabled = !viewModel.busy,
@@ -590,24 +587,18 @@ private fun ResultEditorCard(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
 
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
-                    value = draft.fromDate,
-                    onValueChange = viewModel::onResultFromDateChange,
-                    label = { Text(stringResource(R.string.insights_result_from_label)) },
-                    singleLine = true,
-                    modifier = Modifier
-                        .weight(1f)
-                        .testTag(InsightsTags.RESULT_FROM_INPUT),
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                DateField(
+                    value = InsightsDates.parse(draft.fromDate),
+                    onChoose = { viewModel.onResultFromDateChange(InsightsDates.format(it)) },
+                    label = stringResource(R.string.insights_result_from_label),
+                    modifier = Modifier.fillMaxWidth().testTag(InsightsTags.RESULT_FROM_INPUT),
                 )
-                OutlinedTextField(
-                    value = draft.untilDate,
-                    onValueChange = viewModel::onResultUntilDateChange,
-                    label = { Text(stringResource(R.string.insights_result_until_label)) },
-                    singleLine = true,
-                    modifier = Modifier
-                        .weight(1f)
-                        .testTag(InsightsTags.RESULT_UNTIL_INPUT),
+                DateField(
+                    value = InsightsDates.parse(draft.untilDate),
+                    onChoose = { viewModel.onResultUntilDateChange(InsightsDates.format(it)) },
+                    label = stringResource(R.string.insights_result_until_label),
+                    modifier = Modifier.fillMaxWidth().testTag(InsightsTags.RESULT_UNTIL_INPUT),
                 )
             }
 
@@ -660,7 +651,7 @@ private fun ResultEditorCard(
                 )
             }
 
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(
                     onClick = viewModel::saveResultDraft,
                     enabled = !viewModel.busy,
@@ -687,7 +678,7 @@ private fun MetricCountRow(
     secondValue: String,
     onChange: (StoredMetric, String) -> Unit,
 ) {
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedTextField(
             value = firstValue,
             onValueChange = { onChange(firstMetric, it) },
@@ -695,7 +686,7 @@ private fun MetricCountRow(
             singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             modifier = Modifier
-                .weight(1f)
+                .fillMaxWidth()
                 .testTag(InsightsTags.resultMetricInput(firstMetric)),
         )
         OutlinedTextField(
@@ -705,7 +696,7 @@ private fun MetricCountRow(
             singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             modifier = Modifier
-                .weight(1f)
+                .fillMaxWidth()
                 .testTag(InsightsTags.resultMetricInput(secondMetric)),
         )
     }
@@ -723,7 +714,7 @@ private fun VersionsListCard(viewModel: InsightsViewModel) {
             Text(
                 text = stringResource(R.string.insights_versions_heading),
                 style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.semantics { heading() },
+                modifier = Modifier.weight(1f).semantics { heading() },
             )
             Button(
                 onClick = viewModel::startAddVersion,
@@ -772,9 +763,9 @@ private fun VersionsListCard(viewModel: InsightsViewModel) {
                     )
                     version.livePeriods.forEach { period ->
                         val rangeText = if (period.endDate.isNullOrBlank()) {
-                            stringResource(R.string.insights_period_ongoing, period.startDate)
+                            stringResource(R.string.insights_period_ongoing, displayDate(period.startDate))
                         } else {
-                            stringResource(R.string.insights_period_range, period.startDate, period.endDate)
+                            stringResource(R.string.insights_period_range, displayDate(period.startDate), displayDate(period.endDate))
                         }
                         Text(
                             text = "$rangeText · ${provenanceLabel(period.source.toCore())}",
@@ -825,6 +816,7 @@ private fun ReportAndComparePane(viewModel: InsightsViewModel) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ReportCard(viewModel: InsightsViewModel) {
     val summary = viewModel.selectedSummary
@@ -964,7 +956,7 @@ private fun ReportCard(viewModel: InsightsViewModel) {
                             verticalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
                             Text(
-                                text = "${stringResource(R.string.insights_period_range, entry.fromDate, entry.untilDate)} · ${provenanceLabel(entry.source.toCore())}",
+                                text = "${stringResource(R.string.insights_period_range, displayDate(entry.fromDate), displayDate(entry.untilDate))} · ${provenanceLabel(entry.source.toCore())}",
                                 style = MaterialTheme.typography.labelMedium,
                             )
                             val countSummary = entry.counts.entries.map { (m, value) ->
@@ -986,7 +978,7 @@ private fun ReportCard(viewModel: InsightsViewModel) {
                                     color = MaterialTheme.colorScheme.error,
                                 )
                             }
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 TextButton(
                                     onClick = { viewModel.startEditResult(entry.id) },
                                     modifier = Modifier.testTag(InsightsTags.resultEntryEdit(entry.id)),
@@ -1213,8 +1205,8 @@ private fun DeleteConfirmationDialog(
             stringResource(R.string.insights_confirm_delete_result_title) to
                 stringResource(
                     R.string.insights_confirm_delete_result_body,
-                    entry?.fromDate.orEmpty(),
-                    entry?.untilDate.orEmpty(),
+                    displayDate(entry?.fromDate),
+                    displayDate(entry?.untilDate),
                 )
         }
 
@@ -1372,3 +1364,9 @@ private fun formatRate(value: Double): String =
 
 private fun formatPercent(fraction: Double): String =
     "${(fraction * 100.0).roundToInt()}%"
+
+@Composable
+private fun displayDate(raw: String?): String {
+    val day = InsightsDates.parse(raw.orEmpty()) ?: return raw.orEmpty()
+    return dateLabel(day)
+}

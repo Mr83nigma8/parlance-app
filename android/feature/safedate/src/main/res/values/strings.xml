@@ -13,8 +13,8 @@
     <string name="safedate_first">First date</string>
     <string name="safedate_advice">For a first date, consider a public place.</string>
     <string name="safedate_where">Where are you meeting?</string>
-    <string name="safedate_start">Start (YYYY-MM-DD HH:mm)</string>
-    <string name="safedate_finish">End (YYYY-MM-DD HH:mm)</string>
+    <string name="safedate_start">Start</string>
+    <string name="safedate_finish">End</string>
     <string name="safedate_how">How often?</string>
     <string name="safedate_min">Every %1$d min</string>
     <string name="safedate_name">Trusted person (optional)</string>
@@ -25,7 +25,7 @@
     <string name="safedate_timing">Reminders can arrive late. A second reminder follows after 15 minutes without a check-in.</string>
     <string name="safedate_problem">Couldn’t read or update the timer. Don’t rely on reminders until you can check it.</string>
     <string name="safedate_retry">Retry</string>
-    <string name="safedate_invalid">Check the dates and number. Use local 24-hour time, end in the future within one day of the start, and add a number if you name a contact.</string>
+    <string name="safedate_invalid">Check the dates and number. Choose an unambiguous local time and end in the future within one day of the start. Add a number if you name a contact.</string>
     <string name="safedate_blocked">Notifications are off or unavailable. Open this page to check the timer.</string>
     <string name="safedate_scheduled">Starts in %1$d min</string>
     <string name="safedate_remaining">Next check-in in %1$d min</string>

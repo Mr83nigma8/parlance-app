@@ -32,6 +32,7 @@ class SharedConversationInbox @Inject constructor() {
     fun deliver(text: String) {
         pending = text.latestPart(MAX_CHARS).takeIf { it.isNotBlank() }
         pendingScreenshots = emptyList()
+        pendingStart = null
     }
 
     /** Keeps the addresses of shared screenshots, in order, for the reply screen to read at once. */
@@ -39,6 +40,7 @@ class SharedConversationInbox @Inject constructor() {
     fun deliverScreenshots(uris: List<Uri>) {
         pendingScreenshots = uris.toList()
         pending = null
+        pendingStart = null
     }
 
     /** Keeps who the reply is for, or something to bring up, chosen on another Parlance screen. */

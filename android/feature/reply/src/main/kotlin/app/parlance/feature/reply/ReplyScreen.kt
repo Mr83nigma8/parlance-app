@@ -66,6 +66,8 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -608,7 +610,7 @@ private fun TopBar(canClear: Boolean, onBack: () -> Unit, onOpenSettings: () -> 
         Text(
             text = stringResource(R.string.reply_title),
             style = MaterialTheme.typography.titleLarge,
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(1f).semantics { heading() },
         )
         TextButton(onClick = onClear, enabled = canClear, modifier = Modifier.testTag(ReplyScreenTags.CLEAR)) {
             Text(stringResource(R.string.reply_clear))
@@ -688,8 +690,6 @@ private fun WhoIsWho(state: ReplyUiState, onMarkName: (Int, Speaker) -> Unit) {
                 Text(
                     text = chip.name,
                     style = MaterialTheme.typography.titleSmall,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.align(Alignment.CenterVertically).widthIn(max = 200.dp),
                 )
                 FilterChip(
@@ -841,7 +841,7 @@ private fun ScreenshotThumbnail(index: Int, thumbnail: ImageBitmap, canRemove: B
         IconButton(
             onClick = onRemove,
             enabled = canRemove,
-            modifier = Modifier.align(Alignment.TopEnd).size(40.dp).testTag(ReplyScreenTags.removeScreenshot(index)),
+            modifier = Modifier.align(Alignment.TopEnd).size(48.dp).testTag(ReplyScreenTags.removeScreenshot(index)),
         ) {
             Icon(
                 painter = painterResource(R.drawable.reply_ic_close),

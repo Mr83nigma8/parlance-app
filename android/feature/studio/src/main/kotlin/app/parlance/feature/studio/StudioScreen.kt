@@ -1,5 +1,6 @@
 package app.parlance.feature.studio
 
+import android.content.ActivityNotFoundException
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -29,10 +30,23 @@ fun StudioScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
 }
 
 @Composable
-internal fun StudioContent(model: StudioViewModel, onBack: () -> Unit, modifier: Modifier = Modifier) {
+internal fun StudioContent(
+    model: StudioViewModel,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+    launchPicker: (() -> Unit)? = null,
+) {
     val picker = rememberLauncherForActivityResult(PickVisualMedia()) { it?.let(model::open) }
     val editor = model.editor
-    val open = { picker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly)) }
+    val open = {
+        try {
+            if (launchPicker != null) launchPicker() else picker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly))
+        } catch (_: ActivityNotFoundException) {
+            model.onPickerMissing()
+        } catch (_: SecurityException) {
+            model.onPickerMissing()
+        }
+    }
     var pending by remember { mutableStateOf<(() -> Unit)?>(null) }
     fun request(action: () -> Unit) {
         if (model.busy) return

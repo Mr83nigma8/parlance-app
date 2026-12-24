@@ -104,4 +104,21 @@ class StudioScreenTest {
         assertEquals(R.string.studio_open_failed, model.notice)
         assertTrue(model.editor!!.dirty)
     }
+
+    @Test
+    fun missingPhotoPickerShowsErrorInsteadOfCrashing() {
+        val model = StudioViewModel(compose.activity.applicationContext)
+        compose.setContent {
+            ParlanceTheme {
+                StudioContent(
+                    model = model,
+                    onBack = {},
+                    launchPicker = { throw android.content.ActivityNotFoundException("TEST DATA no picker") },
+                )
+            }
+        }
+        compose.onNodeWithText("Open photo").performClick()
+        compose.waitForIdle()
+        assertEquals(R.string.studio_open_failed, model.notice)
+    }
 }

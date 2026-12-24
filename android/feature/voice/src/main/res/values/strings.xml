@@ -25,7 +25,7 @@
     <string name="voice_traits_subheading">Remove anything that feels wrong</string>
     <string name="voice_remove_trait">Remove</string>
     <string name="voice_restore_traits">Restore removed traits</string>
-    <string name="voice_stored_summary_note">Only this summary is stored, encrypted on your phone and left out of backups. No messages are kept.</string>
+    <string name="voice_stored_summary_note">Only this summary is stored, encrypted on your phone. It leaves only in a Parlance backup you make yourself. No messages are kept.</string>
     <string name="voice_delete_style_button">Delete %1$s style</string>
     <string name="voice_controls_heading">Controls</string>
     <string name="voice_pause_label">Pause X Voice</string>

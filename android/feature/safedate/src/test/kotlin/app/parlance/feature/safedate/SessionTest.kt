@@ -48,4 +48,18 @@ class SessionTest {
         assertTrue(runCatching { draft.copy(number = "123;000").build(at(0), ZoneOffset.UTC) }.isFailure)
         assertTrue(runCatching { draft.build(at(130), ZoneOffset.UTC) }.isFailure)
     }
+
+    @Test
+    fun wallTimeMustBeUniqueAndEndMustFollowStart() {
+        val zone = java.time.ZoneId.of("America/Chicago")
+        for ((start, end) in listOf(
+            "2026-03-08 02:30" to "2026-03-08 04:00",
+            "2026-11-01 01:30" to "2026-11-01 03:00",
+            "2026-06-01 17:00" to "2026-06-01 16:00",
+        )) {
+            org.junit.Assert.assertTrue(runCatching { Draft(start, end).build(Instant.EPOCH, zone) }.isFailure)
+        }
+        val valid = Draft("2026-03-08 01:30", "2026-03-08 03:30").build(Instant.EPOCH, zone)
+        org.junit.Assert.assertEquals(3_600_000L, valid.end - valid.start)
+    }
 }

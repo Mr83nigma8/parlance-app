@@ -26,6 +26,9 @@ import app.parlance.core.checkin.Place
 import app.parlance.core.checkin.State
 import app.parlance.core.designsystem.adaptive.AdaptivePanes
 import java.time.Duration
+import app.parlance.core.designsystem.inputs.DateTimeFields
+import app.parlance.core.designsystem.inputs.dateTimeLabel
+import java.time.LocalDateTime
 import java.time.Instant
 import java.time.ZoneId
 import kotlinx.coroutines.delay
@@ -145,7 +148,7 @@ private fun Countdown(session: Session, now: Instant, contact: (String) -> Unit)
         else -> stringResource(R.string.safedate_remaining, minutes(status.nextCheckIn ?: status.expectedEnd))
     }
     Text(title, style = MaterialTheme.typography.headlineMedium)
-    Text(stringResource(R.string.safedate_ends, dateFormat.format(status.expectedEnd.atZone(ZoneId.systemDefault()))))
+    Text(stringResource(R.string.safedate_ends, dateTimeLabel(status.expectedEnd.atZone(ZoneId.systemDefault()).toLocalDateTime())))
     if (status.proposal != null && session.phone.isNotBlank()) {
         OutlinedButton(onClick = { contact(session.phone) }) {
             Text(stringResource(R.string.safedate_draft, session.name.ifBlank { session.phone }))
@@ -168,8 +171,14 @@ private fun PlanFields(value: Draft, update: (Draft) -> Unit) {
     }
     FilterChip(value.first, { update(value.copy(first = !value.first)) }, { Text(stringResource(R.string.safedate_first)) })
     if (value.suggestsPublic()) Text(stringResource(R.string.safedate_advice))
-    OutlinedTextField(value.start, { update(value.copy(start = it)) }, label = { Text(stringResource(R.string.safedate_start)) })
-    OutlinedTextField(value.end, { update(value.copy(end = it)) }, label = { Text(stringResource(R.string.safedate_finish)) })
+    Text(stringResource(R.string.safedate_start))
+    DateTimeFields(LocalDateTime.parse(value.start, dateFormat), {
+        update(value.copy(start = dateFormat.format(it)))
+    }, "safe_start")
+    Text(stringResource(R.string.safedate_finish))
+    DateTimeFields(LocalDateTime.parse(value.end, dateFormat), {
+        update(value.copy(end = dateFormat.format(it)))
+    }, "safe_end")
     Text(stringResource(R.string.safedate_how))
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         listOf(15, 30, 60).forEach { minutes ->

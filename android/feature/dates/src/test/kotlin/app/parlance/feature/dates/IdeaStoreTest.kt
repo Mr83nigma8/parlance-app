@@ -34,6 +34,21 @@ class IdeaStoreTest {
     }
 
     @Test
+    fun backupDropsUnrestoredPeopleAndKeepsGeneralMarksSeparate() = runBlocking {
+        val store = open()
+        val fresh = ConnectionId.random()
+        val part = DateIdeasBackupModule.part(store)
+        store.set(null, "TEST DATA general", Mark.SAVED)
+        store.set(id, "TEST DATA first", Mark.DONE)
+        store.set(ConnectionId.random(), "TEST DATA other", Mark.DISMISSED)
+        val bytes = checkNotNull(part.export())
+        assertTrue(part.restore(bytes, mapOf(id.value to fresh.value), replace = true))
+        assertEquals(setOf("", fresh.value), store.forBackup().lists.keys)
+        assertEquals(mapOf("TEST DATA general" to Mark.SAVED), store.load(null).byTitle)
+        assertEquals(mapOf("TEST DATA first" to Mark.DONE), store.load(fresh).byTitle)
+    }
+
+    @Test
     fun listsAreEncryptedAndScopedAcrossRestartsAndChanges() = runBlocking {
         val other = ConnectionId.random()
         assertEquals(Marks(), open().load(null))

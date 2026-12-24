@@ -95,4 +95,34 @@ class FaceOffScreenTest {
             folder.deleteRecursively()
         }
     }
+
+    @Test
+    fun missingPhotoPickerShowsErrorInsteadOfCrashing() {
+        val folder = Files.createTempDirectory("faceoff-missing-picker").toFile()
+        try {
+            val key = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
+            val store = FaceOffStore({ folder }, AesGcmKeyWrapper("test", { key }, { key }))
+            val model = FaceOffViewModel(compose.activity.applicationContext, store)
+            val end = System.nanoTime() + 10_000_000_000L
+            while (model.busy || model.archive == null) {
+                check(System.nanoTime() < end) { "Timed out loading empty face-off store" }
+                org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+                Thread.sleep(5)
+            }
+            compose.setContent {
+                ParlanceTheme {
+                    FaceOffContent(
+                        model = model,
+                        onBack = {},
+                        launchPicker = { throw android.content.ActivityNotFoundException("TEST DATA no picker") },
+                    )
+                }
+            }
+            compose.onNodeWithText("Choose photos").performScrollTo().performClick()
+            compose.waitForIdle()
+            assertEquals(R.string.faceoff_error, model.error)
+        } finally {
+            folder.deleteRecursively()
+        }
+    }
 }

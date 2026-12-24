@@ -58,6 +58,26 @@ class SafeDateScreenTest {
     }
 
     @Test
+    @Config(qualifiers = "w751dp-h475dp")
+    fun cancellingAndConfirmingLeaveTheOtherEndpointAlone() {
+        val initial = Draft("2026-12-24 17:15", "2026-12-24 19:00")
+        var draft = initial
+        compose.setContent {
+            ParlanceTheme {
+                SafeDateContent(
+                    initial, { draft = it }, TimerSnapshot(null, Instant.EPOCH, true), null, true,
+                    {}, {}, {}, {},
+                )
+            }
+        }
+        compose.onNodeWithTag("safe_start_date").performScrollTo().performClick()
+        compose.onNodeWithTag("picker_cancel").performClick()
+        compose.onNodeWithTag("safe_end_time").performScrollTo().performClick()
+        compose.onNodeWithTag("picker_ok").performClick()
+        compose.runOnIdle { assertEquals(initial, draft) }
+    }
+
+    @Test
     fun staleActionDoesNotAnswerReplacementAndPublicNoticeIsGeneric() = kotlinx.coroutines.runBlocking {
         val context = compose.activity.applicationContext
         val dir = java.nio.file.Files.createTempDirectory("test-data").toFile()

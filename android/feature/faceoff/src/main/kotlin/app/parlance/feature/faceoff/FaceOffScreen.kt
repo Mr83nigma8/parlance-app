@@ -1,5 +1,6 @@
 package app.parlance.feature.faceoff
 
+import android.content.ActivityNotFoundException
 import android.graphics.Bitmap
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -34,7 +35,12 @@ fun FaceOffScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
 }
 
 @Composable
-internal fun FaceOffContent(model: FaceOffViewModel, onBack: () -> Unit, modifier: Modifier = Modifier) {
+internal fun FaceOffContent(
+    model: FaceOffViewModel,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+    launchPicker: (() -> Unit)? = null,
+) {
     val picker = rememberLauncherForActivityResult(PickMultipleVisualMedia(20), model::start)
     val archive = model.archive
     val round = archive?.active
@@ -59,7 +65,15 @@ internal fun FaceOffContent(model: FaceOffViewModel, onBack: () -> Unit, modifie
         }
         when {
             archive == null -> Text(stringResource(R.string.faceoff_opening))
-            round == null -> Start(model, archive) { picker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly)) }
+            round == null -> Start(model, archive) {
+                try {
+                    if (launchPicker != null) launchPicker() else picker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly))
+                } catch (_: ActivityNotFoundException) {
+                    model.onPickerMissing()
+                } catch (_: SecurityException) {
+                    model.onPickerMissing()
+                }
+            }
             locked && !model.passed -> {
                 Text(stringResource(R.string.faceoff_pass), Modifier.semantics { heading() }, style = MaterialTheme.typography.displaySmall)
                 Text(stringResource(R.string.faceoff_explain))

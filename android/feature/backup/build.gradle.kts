@@ -19,6 +19,7 @@ tasks.withType<Test>().configureEach {
 }
 
 dependencies {
+    api(project(":core:backupparts"))
     implementation(project(":core:designsystem"))
     implementation(project(":core:model"))
     implementation(project(":core:vault"))

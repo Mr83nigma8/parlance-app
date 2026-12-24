@@ -2,7 +2,23 @@
 <resources>
     <string name="backup_title">Backup</string>
     <string name="backup_back">Back</string>
-    <string name="backup_intro">Keep a copy of everyone in People, with their details and usernames. Photos, reminders, your style, results and settings aren\'t in it.</string>
+    <string name="backup_intro">One password protects People, reminders, writing styles, insights, saved ideas, topic marks, makeover reports, rankings, keyboard rules and Keep in touch. Your Gemini key, photos and chats are never included.</string>
+    <string name="backup_people">Add missing people</string>
+    <string name="backup_restore_selected">Restore selected</string>
+    <string name="backup_part_note">Only items linked to newly restored people can follow them. Unlinked items can always be restored. Replace overwrites that section on this phone.</string>
+    <string name="backup_replace">Replace %1$s</string>
+    <string name="backup_locked">%1$s is unavailable on this phone</string>
+    <string name="backup_counts">Sections restored %1$d, skipped %2$d, failed %3$d.</string>
+    <string name="backup_unknown">Other data</string>
+    <string name="backup_part_dashboard">Dashboard reminders</string>
+    <string name="backup_part_voice">Writing styles</string>
+    <string name="backup_part_insights">Profile insights</string>
+    <string name="backup_part_dates">Saved date ideas</string>
+    <string name="backup_part_topics">Topic marks</string>
+    <string name="backup_part_makeover">Makeover reports</string>
+    <string name="backup_part_faceoff">Photo face-off rankings</string>
+    <string name="backup_part_keyboardrules">Keyboard rules</string>
+    <string name="backup_part_keepintouch">Keep in touch</string>
     <string name="backup_save_heading">Save a backup</string>
     <string name="backup_password_note">Pick a password only you know. Without it, nobody can open the backup, and nobody can recover it for you.</string>
     <string name="backup_password">Password (%1$d characters or more)</string>
@@ -19,10 +35,6 @@
     <plurals name="backup_found">
         <item quantity="one">This backup has %1$d person.</item>
         <item quantity="other">This backup has %1$d people.</item>
-    </plurals>
-    <plurals name="backup_restore">
-        <item quantity="one">Add %1$d person</item>
-        <item quantity="other">Add %1$d people</item>
     </plurals>
     <string name="backup_saving">Saving your backup…</string>
     <string name="backup_opening">Opening the backup…</string>
@@ -43,7 +55,7 @@
         <item quantity="one">%1$d person couldn\'t be added. Try again.</item>
         <item quantity="other">%1$d people couldn\'t be added. Try again.</item>
     </plurals>
-    <string name="backup_nobody">There\'s nobody in People yet, so there\'s nothing to back up.</string>
+    <string name="backup_nobody">There\'s nobody in People and no other data to back up yet.</string>
     <string name="backup_save_failed">The backup wasn\'t saved. Try another place, and delete the unfinished file.</string>
     <string name="backup_people_unreadable">People can\'t be opened right now, so nothing was done.</string>
     <string name="backup_too_big">There\'s more here than one backup can hold.</string>

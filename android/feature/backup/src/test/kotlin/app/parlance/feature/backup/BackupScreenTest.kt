@@ -2,6 +2,8 @@ package app.parlance.feature.backup
 
 import android.os.Looper
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -11,6 +13,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import app.parlance.core.backupparts.StoredPart
 import app.parlance.core.designsystem.theme.ParlanceTheme
 import java.util.concurrent.TimeUnit
 import org.junit.After
@@ -34,7 +37,12 @@ class BackupScreenTest {
 
     private val phone = TestPhone()
     private val documents = FakeDocuments()
-    private val model by lazy { BackupViewModel(phone.vault, documents) }
+    @Volatile private var section = ""
+    private val part = StoredPart<String>(
+        "voice", read = { section }, empty = { it.isBlank() }, encode = { it }, decode = { it },
+        save = { section = it; true },
+    )
+    private val model by lazy { BackupViewModel(phone.vault, documents, setOf(part)) }
 
     @After
     fun close() = phone.close()
@@ -66,6 +74,7 @@ class BackupScreenTest {
     }
 
     private fun savesAndRestores() {
+        section = "TEST DATA original"
         phone.add("Orla Testwell", "orla.t", "Likes tea")
         show()
         type(BackupTags.PASSWORD, PASSWORD)
@@ -77,6 +86,7 @@ class BackupScreenTest {
         assertEquals("The password isn't kept", "", model.password)
         assertFalse(documents.files.getValue(TEST_FILE).toString(Charsets.ISO_8859_1).contains("Orla"))
 
+        section = "TEST DATA local"
         phone.removeEveryone()
         phone.add("Bo Sample")
         tap(BackupTags.PICK)
@@ -88,7 +98,15 @@ class BackupScreenTest {
         tap(BackupTags.OPEN)
         assertEquals(RestorePlan(inBackup = 1, alreadyHere = 0), model.plan)
         assertEquals("Nothing changes before Add is tapped", 1, phone.everyone().size)
+        compose.onNodeWithTag("backup_part_voice").performScrollTo().assertIsOff()
+        tap("backup_part_people")
+        compose.onNodeWithTag(BackupTags.RESTORE).assertIsNotEnabled()
+        tap("backup_part_people")
+        tap("backup_part_voice")
+        compose.onNodeWithTag("backup_part_voice").assertIsOn()
+        assertEquals("TEST DATA local", section)
         tap(BackupTags.RESTORE)
+        assertEquals("TEST DATA original", section)
         says("Added 1 person.")
         assertEquals(listOf("Bo Sample", "Orla Testwell"), phone.everyone().map { it.first })
         assertFalse(model.filePicked)

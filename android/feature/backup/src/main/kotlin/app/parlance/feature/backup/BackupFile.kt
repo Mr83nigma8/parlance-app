@@ -27,14 +27,22 @@ internal object BackupFile {
     const val MIN_PASSWORD_LENGTH = 10
 
     /** Larger than any backup [app.parlance.core.vaultexport.VaultExportCodec] writes. */
-    const val MAX_FILE_BYTES = 6 * 1024 * 1024
+    const val MAX_FILE_BYTES = 16 * 1024 * 1024
+    const val MAX_BODY_BYTES = MAX_FILE_BYTES - 56
 
-    fun seal(text: String, password: String, iterations: Int = ITERATIONS): ByteArray {
+    // Preserve the original format for legacy interoperability tests.
+    fun seal(text: String, password: String, iterations: Int = ITERATIONS): ByteArray =
+        encrypt(text.encodeToByteArray(), password, iterations, MAGIC)
+
+    fun sealParts(plain: ByteArray, password: String): ByteArray =
+        encrypt(plain, password, ITERATIONS, PARTS_MAGIC)
+
+    private fun encrypt(plain: ByteArray, password: String, iterations: Int, magic: ByteArray): ByteArray {
+        require(plain.size <= MAX_BODY_BYTES)
         val random = SecureRandom()
         val salt = ByteArray(SALT_BYTES).also(random::nextBytes)
         val nonce = ByteArray(NONCE_BYTES).also(random::nextBytes)
-        val header = ByteBuffer.allocate(HEADER_BYTES).put(MAGIC).putInt(iterations).put(salt).put(nonce).array()
-        val plain = text.encodeToByteArray()
+        val header = ByteBuffer.allocate(HEADER_BYTES).put(magic).putInt(iterations).put(salt).put(nonce).array()
         try {
             return header + cipher(Cipher.ENCRYPT_MODE, password, salt, nonce, iterations, header).doFinal(plain)
         } finally {
@@ -44,6 +52,15 @@ internal object BackupFile {
 
     /** @throws NotABackupException @throws WrongPasswordException */
     fun open(file: ByteArray, password: String): String {
+        val plain = decrypt(file, password)
+        return try {
+            plain.decodeToString(throwOnInvalidSequence = true)
+        } finally {
+            plain.fill(0)
+        }
+    }
+
+    fun decrypt(file: ByteArray, password: String): ByteArray {
         if (!looksRight(file)) throw NotABackupException()
         val header = file.copyOf(HEADER_BYTES)
         val fields = ByteBuffer.wrap(header, MAGIC.size, HEADER_BYTES - MAGIC.size)
@@ -52,21 +69,19 @@ internal object BackupFile {
         if (iterations !in FEWEST_ITERATIONS..MOST_ITERATIONS) throw NotABackupException()
         val salt = ByteArray(SALT_BYTES).also(fields::get)
         val nonce = ByteArray(NONCE_BYTES).also(fields::get)
-        val plain = try {
+        return try {
             cipher(Cipher.DECRYPT_MODE, password, salt, nonce, iterations, header)
                 .doFinal(file, HEADER_BYTES, file.size - HEADER_BYTES)
         } catch (wrong: GeneralSecurityException) {
             throw WrongPasswordException()
         }
-        try {
-            return plain.decodeToString()
-        } finally {
-            plain.fill(0)
-        }
     }
 
     fun looksRight(file: ByteArray): Boolean =
-        file.size in (HEADER_BYTES + TAG_BITS / 8)..MAX_FILE_BYTES && file.copyOf(MAGIC.size).contentEquals(MAGIC)
+        file.size in (HEADER_BYTES + TAG_BITS / 8)..MAX_FILE_BYTES &&
+            (file.copyOf(MAGIC.size).contentEquals(MAGIC) || hasParts(file))
+
+    fun hasParts(file: ByteArray) = file.copyOf(PARTS_MAGIC.size).contentEquals(PARTS_MAGIC)
 
     private fun cipher(mode: Int, password: String, salt: ByteArray, nonce: ByteArray, iterations: Int, header: ByteArray): Cipher {
         val spec = PBEKeySpec(password.toCharArray(), salt, iterations, KEY_BITS)
@@ -85,6 +100,7 @@ internal object BackupFile {
         }
     }
 
+    private val PARTS_MAGIC = "PARLBK02".encodeToByteArray()
     private val MAGIC = "PARLBK01".encodeToByteArray()
     private const val SALT_BYTES = 16
     private const val NONCE_BYTES = 12

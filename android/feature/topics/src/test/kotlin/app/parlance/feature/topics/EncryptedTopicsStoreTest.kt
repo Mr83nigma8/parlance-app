@@ -62,6 +62,18 @@ class EncryptedTopicsStoreTest {
     )
 
     @Test
+    fun backupRekeysBothBucketsAndDropsMissingIds() = runTest {
+        val store = store()
+        val part = TopicMarksBackupModule.part(store)
+        val marks = mapOf("general" to setOf("a"), "old" to setOf("b"), "lost" to setOf("c"))
+        assertTrue(store.save(StoredTopicsMarks(marks, marks)))
+        val bytes = checkNotNull(part.export())
+        assertTrue(part.restore(bytes, mapOf("old" to "fresh"), replace = true))
+        val expected = mapOf("general" to setOf("a"), "fresh" to setOf("b"))
+        assertEquals(StoredTopicsMarks(expected, expected), store.load())
+    }
+
+    @Test
     fun missingFileReturnsEmptyMarksWithoutTouchingKeystore() = runTest {
         assertEquals(StoredTopicsMarks(), store().load())
         assertEquals(0, keyRequests)
