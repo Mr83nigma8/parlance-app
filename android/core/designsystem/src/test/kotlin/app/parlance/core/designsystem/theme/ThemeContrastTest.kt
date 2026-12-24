@@ -7,9 +7,17 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ThemeContrastTest {
-    @Test fun lightSchemeHasReadableContrast() = checkScheme(LightColors)
+    @Test fun theSchemeHasReadableContrast() = checkScheme(ObsidianAndGold)
 
-    @Test fun darkSchemeHasReadableContrast() = checkScheme(DarkColors)
+    /** A dark, warm fill is what looked brown. Dark surfaces are neutral, and only the error one has a color. */
+    @Test fun noDarkSurfaceIsBrown() = with(ObsidianAndGold) {
+        for (fill in listOf(
+            background, surface, surfaceVariant, surfaceDim, surfaceBright, surfaceContainerLowest, surfaceContainerLow,
+            surfaceContainer, surfaceContainerHigh, surfaceContainerHighest, secondaryContainer, tertiaryContainer,
+        )) {
+            assertTrue("$fill isn't neutral", fill.red == fill.green && fill.green == fill.blue)
+        }
+    }
 
     private fun checkScheme(colors: ColorScheme) = with(colors) {
         checkPair(onPrimary, primary)
