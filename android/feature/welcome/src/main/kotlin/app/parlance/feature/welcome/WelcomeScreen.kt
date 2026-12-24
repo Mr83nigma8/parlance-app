@@ -3,6 +3,7 @@ package app.parlance.feature.welcome
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -48,6 +49,9 @@ object WelcomeScreenTags {
     const val CONTENT = "welcome_content"
 }
 
+/** A feature's button on the welcome screen, under Get reply ideas. */
+class HomeLink(val label: String, val onOpen: () -> Unit)
+
 /**
  * Welcome screen. Both decorations are excluded from accessibility and carry no actions.
  *
@@ -55,6 +59,7 @@ object WelcomeScreenTags {
  * @param versionName the app's version, shown under the buttons.
  * @param onGetReplyIdeas opens the reply screen.
  * @param onOpenPeople opens People, X Vault's list of people.
+ * @param more the other features, in two columns after People.
  */
 @Composable
 fun WelcomeScreen(
@@ -63,6 +68,7 @@ fun WelcomeScreen(
     onGetReplyIdeas: () -> Unit,
     onOpenPeople: () -> Unit,
     modifier: Modifier = Modifier,
+    more: List<HomeLink> = emptyList(),
 ) {
     val scheme = MaterialTheme.colorScheme
     Box(modifier.fillMaxSize().background(scheme.surface)) {
@@ -85,7 +91,7 @@ fun WelcomeScreen(
                     .testTag(WelcomeScreenTags.SCREEN),
                 contentAlignment = Alignment.Center,
             ) {
-                WelcomeContent(appName, versionName, onGetReplyIdeas, onOpenPeople, compact, showCrest)
+                WelcomeContent(appName, versionName, onGetReplyIdeas, listOf(HomeLink(stringResource(R.string.welcome_people), onOpenPeople)) + more, compact, showCrest)
             }
         }
     }
@@ -96,7 +102,7 @@ private fun WelcomeContent(
     appName: String,
     versionName: String,
     onGetReplyIdeas: () -> Unit,
-    onOpenPeople: () -> Unit,
+    links: List<HomeLink>,
     compact: Boolean,
     showCrest: Boolean,
 ) {
@@ -146,8 +152,14 @@ private fun WelcomeContent(
         ) {
             Text(stringResource(R.string.welcome_get_reply_ideas))
         }
-        OutlinedButton(onClick = onOpenPeople, modifier = button, shape = shape) {
-            Text(stringResource(R.string.welcome_people))
+        links.chunked(2).forEach { pair ->
+            Row(modifier = Modifier.widthIn(max = 316.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                pair.forEach { link ->
+                    OutlinedButton(onClick = link.onOpen, modifier = Modifier.weight(1f).heightIn(min = 54.dp), shape = shape) {
+                        Text(link.label, textAlign = TextAlign.Center)
+                    }
+                }
+            }
         }
         Text(
             text = stringResource(R.string.welcome_version, versionName),
