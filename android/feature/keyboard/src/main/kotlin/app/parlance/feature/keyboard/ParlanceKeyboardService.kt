@@ -9,6 +9,10 @@ import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputMethodManager
 import app.parlance.feature.keyboard.di.KeyboardDependencies
 import dagger.hilt.android.EntryPointAccessors
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 
 /**
  * Parlance Keyboard in visit mode (issue #27). The owner taps Use with Parlance Keyboard under a
@@ -29,15 +33,23 @@ class ParlanceKeyboardService : InputMethodService() {
     private val mainThread = Handler(Looper.getMainLooper())
     private lateinit var keyboardSetup: KeyboardSetup
     private lateinit var session: KeyboardSession
+    private lateinit var appRules: KeyboardAppRules
+    private val scope = MainScope()
+    private var checking: Job? = null
+
+    /** Why this app is off limits. Closed until its rule has been read. */
+    private var appBlock: BlockReason? = BlockReason.CHECKING_APP
 
     override fun onCreate() {
         super.onCreate()
         val dependencies = EntryPointAccessors.fromApplication(this, KeyboardDependencies::class.java)
         keyboardSetup = dependencies.keyboardSetup()
+        appRules = dependencies.keyboardAppRules()
         session = KeyboardSession(
             handoff = dependencies.replyHandoff(),
             target = CurrentBox(),
             keyboardReturn = KeyboardReturn(switcher = AndroidSwitcher(), scheduler = MainThreadScheduler()),
+            appBlock = { appBlock },
         )
     }
 
@@ -45,10 +57,22 @@ class ParlanceKeyboardService : InputMethodService() {
 
     override fun onStartInputView(info: EditorInfo, restarting: Boolean) {
         super.onStartInputView(info, restarting)
+        checkApp(info.packageName.orEmpty())
         session.startView()
     }
 
+    private fun checkApp(packageName: String) {
+        checking?.cancel()
+        appBlock = BlockReason.CHECKING_APP
+        checking = scope.launch {
+            appBlock = if (appRules.allows(packageName)) null else BlockReason.APP_NOT_ALLOWED
+            session.startView()
+        }
+    }
+
     override fun onFinishInputView(finishingInput: Boolean) {
+        // A late answer must not bring the reply's text back to a closed panel.
+        checking?.cancel()
         session.finishView()
         super.onFinishInputView(finishingInput)
     }
@@ -57,6 +81,7 @@ class ParlanceKeyboardService : InputMethodService() {
     override fun onEvaluateFullscreenMode(): Boolean = false
 
     override fun onDestroy() {
+        scope.cancel()
         session.close()
         mainThread.removeCallbacksAndMessages(null)
         super.onDestroy()

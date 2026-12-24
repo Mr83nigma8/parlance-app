@@ -4,7 +4,11 @@ import app.parlance.MainActivity
 import app.parlance.core.common.ConversationHandoff
 import app.parlance.core.common.ReplyHandoff
 import app.parlance.core.gateway.WritingStyle
+import app.parlance.core.keyboardprefs.FieldPolicyInput
+import app.parlance.core.keyboardprefs.KeyboardDecision
 import app.parlance.feature.assist.ReplyScreenLauncher
+import app.parlance.feature.keyboard.KeyboardAppRules
+import app.parlance.feature.keyboardrules.KeyboardRules
 import app.parlance.feature.voice.VoiceStyleSource
 import dagger.Module
 import dagger.Provides
@@ -30,6 +34,12 @@ object AppModule {
     /** Reply ideas use the style he chose in Your style (issue #142). */
     @Provides
     fun provideWritingStyle(source: VoiceStyleSource): WritingStyle = WritingStyle { source.guidance() }
+
+    /** The keyboard follows Keyboard rules (issue #167). The box itself is checked by the keyboard. */
+    @Provides
+    fun provideKeyboardAppRules(rules: KeyboardRules): KeyboardAppRules = KeyboardAppRules { packageName ->
+        rules.evaluate(packageName, FieldPolicyInput()) is KeyboardDecision.AllowInsert
+    }
 
     /** The bubble opens the reply screen in a fresh window of its own; Back returns to the chat. */
     @Provides

@@ -62,4 +62,22 @@ class HomeLinksTest {
 
     @Test
     fun setupOpens() = opensAndReturns("Setup")
+
+    @Test
+    fun topicsOpen() = opensAndReturns("Things to talk about")
+
+    @Test
+    fun keepInTouchOpens() = opensAndReturns("Keep in touch")
+
+    @Test
+    fun planFinderOpens() = opensAndReturns("Plan finder")
+
+    @Test
+    fun faceOffOpens() = opensAndReturns("Photo face-off")
+
+    @Test
+    fun makeoverOpens() = opensAndReturns("Profile makeover")
+
+    @Test
+    fun keyboardRulesOpen() = opensAndReturns("Keyboard rules")
 }

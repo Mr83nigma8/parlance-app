@@ -3,6 +3,7 @@ package app.parlance.feature.keyboard.di
 import android.content.Context
 import app.parlance.core.common.ReplyHandoff
 import app.parlance.feature.keyboard.AndroidKeyboardSetup
+import app.parlance.feature.keyboard.KeyboardAppRules
 import app.parlance.feature.keyboard.KeyboardSetup
 import dagger.Module
 import dagger.Provides
@@ -32,4 +33,6 @@ interface KeyboardDependencies {
     fun replyHandoff(): ReplyHandoff
 
     fun keyboardSetup(): KeyboardSetup
+
+    fun keyboardAppRules(): KeyboardAppRules
 }

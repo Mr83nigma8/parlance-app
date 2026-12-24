@@ -32,7 +32,8 @@ class KeyboardSessionTest {
     private val target = FakeInputTarget()
     private val switcher = FakeSwitcher()
     private val scheduler = FakeScheduler()
-    private val session = KeyboardSession(handoff, target, KeyboardReturn(switcher, scheduler))
+    private var appBlock: BlockReason? = null
+    private val session = KeyboardSession(handoff, target, KeyboardReturn(switcher, scheduler), appBlock = { appBlock })
 
     private val reply = "Friday at 7 works for me!"
     private val switchToMain = "switchInputMethod($TEST_MAIN_KEYBOARD)"
@@ -55,6 +56,22 @@ class KeyboardSessionTest {
     private fun View.message(): String = findViewById<TextView>(R.id.keyboard_message).text.toString()
 
     private fun View.shownReply(): TextView = findViewById(R.id.keyboard_reply)
+
+    @Test
+    fun anAppThatsOffLimitsNeverGetsTheReplyUntilItsRuleAllowsIt() {
+        handoff.offer(reply)
+        for (reason in listOf(BlockReason.CHECKING_APP, BlockReason.APP_NOT_ALLOWED)) {
+            appBlock = reason
+            openKeyboard()
+            assertEquals(PanelState.Refused(reason), session.currentPanel!!.state)
+            assertEquals(InsertResult.REFUSED, session.insert())
+        }
+        assertTrue(target.box!!.committed.isEmpty())
+
+        appBlock = null
+        session.startView()
+        assertEquals(InsertResult.INSERTED, session.insert())
+    }
 
     @Test
     fun insertPutsTheReplyInTheBoxThenSwitchesBackToTheMainKeyboard() {

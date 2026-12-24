@@ -77,11 +77,12 @@ class ReplyProfileViewModelTest {
             ),
         ),
         vault: ConnectionVault = testVault.vault,
+        shared: SharedConversationInbox = SharedConversationInbox(),
     ): ReplyViewModel = ReplyViewModel(
         repository = repository,
         chatReader = FakeChatReader(),
         keyboardHandoff = ReplyHandoff(),
-        sharedConversations = SharedConversationInbox(),
+        sharedConversations = shared,
         capturedConversations = captures,
         keyboardSetup = FakeKeyboardSetup(),
         screenshotPreparer = FakeScreenshotPreparer(),
@@ -130,6 +131,15 @@ class ReplyProfileViewModelTest {
         assertFalse("Another person's note must never leak", ReplyTestPeople.CELINE_NOTE in factTexts)
         assertFalse("Another person's date idea must never leak", ReplyTestPeople.CELINE_DATE_IDEA in factTexts)
         assertTrue(sent.askForLearnedFacts)
+    }
+
+    @Test
+    fun openingForSomeoneFromAnotherScreenChoosesOnlyThem() {
+        val ciciId = testVault.seedCici()
+        testVault.seedCeline()
+        val vm = viewModel(shared = SharedConversationInbox().apply { deliverStart(ReplyStart(ciciId)) })
+        waitUntil { vm.state.selectedPerson?.id == ciciId }
+        assertTrue(vm.state.isOpenerMode)
     }
 
     @Test

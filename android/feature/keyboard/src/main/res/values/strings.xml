@@ -14,6 +14,8 @@
     <string name="keyboard_refused_code">Not available in one-time code boxes.</string>
     <string name="keyboard_refused_number">Not available in number-only boxes.</string>
     <string name="keyboard_refused_private">Not available in incognito or private boxes.</string>
+    <string name="keyboard_refused_app">Off in this app. Change it in Parlance under Keyboard rules.</string>
+    <string name="keyboard_checking_app">Checking this app\'s rule…</string>
 
     <!-- Panel buttons. -->
     <string name="keyboard_insert">Insert reply</string>

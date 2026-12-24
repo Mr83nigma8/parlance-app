@@ -57,7 +57,7 @@ import java.util.Locale
 internal object KeyboardRulesTags {
     const val BACK = "keyboard_rules_back"
     const val NOTICE = "keyboard_rules_notice"
-    const val NOT_CONNECTED_BANNER = "keyboard_rules_not_connected"
+    const val IN_USE_BANNER = "keyboard_rules_in_use"
     const val SENSITIVE_FIELDS_NOTE = "keyboard_rules_sensitive_fields"
     const val UNREADABLE_BANNER = "keyboard_rules_unreadable_banner"
     const val UNREADABLE_RESET = "keyboard_rules_unreadable_reset"
@@ -240,12 +240,12 @@ private fun AppsListPane(viewModel: KeyboardRulesViewModel) {
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
         ) {
             Text(
-                text = stringResource(R.string.keyboard_rules_not_connected),
+                text = stringResource(R.string.keyboard_rules_in_use),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSecondaryContainer,
                 modifier = Modifier
                     .padding(12.dp)
-                    .testTag(KeyboardRulesTags.NOT_CONNECTED_BANNER),
+                    .testTag(KeyboardRulesTags.IN_USE_BANNER),
             )
         }
 

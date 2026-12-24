@@ -14,6 +14,12 @@
     <string name="home_studio">Photo editor</string>
     <string name="home_camera">Camera</string>
     <string name="home_setup">Setup</string>
+    <string name="home_topics">Things to talk about</string>
+    <string name="home_keep_in_touch">Keep in touch</string>
+    <string name="home_plan_finder">Plan finder</string>
+    <string name="home_face_off">Photo face-off</string>
+    <string name="home_makeover">Profile makeover</string>
+    <string name="home_keyboard_rules">Keyboard rules</string>
     <string name="home_section_chats">Chats</string>
     <string name="home_section_dates">Dates</string>
     <string name="home_section_photos">Your profile</string>

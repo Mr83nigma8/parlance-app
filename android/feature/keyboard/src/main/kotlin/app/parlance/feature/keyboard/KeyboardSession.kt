@@ -43,6 +43,7 @@ class KeyboardSession(
     private val handoff: ReplyHandoff,
     private val target: InputTarget,
     private val keyboardReturn: KeyboardReturn,
+    private val appBlock: () -> BlockReason? = { null },
 ) {
     private var panel: KeyboardPanel? = null
 
@@ -75,9 +76,12 @@ class KeyboardSession(
         panel = null
     }
 
+    /** The box comes first: no app rule opens a password box. */
+    private fun blockReason(): BlockReason? = FieldGuard.blockReason(target.editorInfo()) ?: appBlock()
+
     /** What the panel should show for the current box. */
     fun panelState(): PanelState {
-        FieldGuard.blockReason(target.editorInfo())?.let { return PanelState.Refused(it) }
+        blockReason()?.let { return PanelState.Refused(it) }
         val reply = handoff.peek() ?: return PanelState.NoReply
         return PanelState.Ready(reply)
     }
@@ -87,7 +91,7 @@ class KeyboardSession(
      * and switches back to the owner's keyboard. Nothing is sent: the owner sends the message.
      */
     fun insert(): InsertResult {
-        if (FieldGuard.blockReason(target.editorInfo()) != null) {
+        if (blockReason() != null) {
             startView()
             return InsertResult.REFUSED
         }

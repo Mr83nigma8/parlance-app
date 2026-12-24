@@ -95,8 +95,8 @@ class KeyboardRulesScreenTest {
     private fun runBannersSensitiveReasonAndBlockFlow() {
         show()
 
-        composeRule.onNodeWithTag(KeyboardRulesTags.NOT_CONNECTED_BANNER).performScrollTo()
-            .assertTextContains("Not connected to Parlance Keyboard yet", substring = true)
+        composeRule.onNodeWithTag(KeyboardRulesTags.IN_USE_BANNER).performScrollTo()
+            .assertTextContains("Parlance Keyboard follows these rules", substring = true)
         composeRule.onNodeWithTag(KeyboardRulesTags.SENSITIVE_FIELDS_NOTE).performScrollTo()
             .assertTextContains("always off limits", substring = true)
 

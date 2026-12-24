@@ -5,7 +5,7 @@
     <string name="keyboard_rules_back">Back</string>
 
     <!-- Status banners -->
-    <string name="keyboard_rules_not_connected">Not connected to Parlance Keyboard yet — your rules are saved on this phone and ready once connected.</string>
+    <string name="keyboard_rules_in_use">Parlance Keyboard follows these rules. Passwords, codes and other private boxes are always off limits.</string>
     <string name="keyboard_rules_sensitive_fields_title">Sensitive fields are always off limits</string>
     <string name="keyboard_rules_sensitive_fields_body">Password, one-time code, PIN, card, and private fields are always off limits, whatever you set here.</string>
 

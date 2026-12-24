@@ -94,6 +94,8 @@ class KeyboardPanel private constructor(val root: View) {
                 BlockReason.ONE_TIME_CODE -> R.string.keyboard_refused_code
                 BlockReason.NUMBER_ONLY -> R.string.keyboard_refused_number
                 BlockReason.PRIVATE_FIELD -> R.string.keyboard_refused_private
+                BlockReason.APP_NOT_ALLOWED -> R.string.keyboard_refused_app
+                BlockReason.CHECKING_APP -> R.string.keyboard_checking_app
             }
         }
 

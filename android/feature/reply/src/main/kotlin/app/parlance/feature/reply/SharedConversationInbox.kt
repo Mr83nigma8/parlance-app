@@ -1,8 +1,14 @@
 package app.parlance.feature.reply
 
 import android.net.Uri
+import app.parlance.core.model.ConnectionId
 import javax.inject.Inject
 import javax.inject.Singleton
+
+/** Where a reply starts when it's opened from another Parlance screen. [toString] shows neither part. */
+class ReplyStart(val person: ConnectionId?, val topic: String? = null) {
+    override fun toString(): String = "ReplyStart(person: ${person != null}, topic: ${topic != null})"
+}
 
 /**
  * Passes a conversation shared into Parlance from another app (Android's share sheet) to the reply
@@ -19,6 +25,7 @@ class SharedConversationInbox @Inject constructor() {
 
     private var pending: String? = null
     private var pendingScreenshots: List<Uri> = emptyList()
+    private var pendingStart: ReplyStart? = null
 
     /** Keeps [text] for the reply screen: at most its last [MAX_CHARS] characters. */
     @Synchronized
@@ -33,6 +40,18 @@ class SharedConversationInbox @Inject constructor() {
         pendingScreenshots = uris.toList()
         pending = null
     }
+
+    /** Keeps who the reply is for, or something to bring up, chosen on another Parlance screen. */
+    @Synchronized
+    fun deliverStart(start: ReplyStart) {
+        pendingStart = start
+        pending = null
+        pendingScreenshots = emptyList()
+    }
+
+    /** The waiting start, which is then forgotten. Null if there's none. */
+    @Synchronized
+    fun takeStart(): ReplyStart? = pendingStart.also { pendingStart = null }
 
     /** The waiting conversation, which is then forgotten. Null if there's none. */
     @Synchronized
