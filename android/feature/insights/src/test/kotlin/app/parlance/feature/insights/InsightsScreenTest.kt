@@ -11,7 +11,6 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
-import androidx.compose.ui.test.performTextReplacement
 import app.parlance.core.designsystem.theme.ParlanceTheme
 import app.parlance.core.insights.Metric
 import app.parlance.core.security.AesGcmKeyWrapper
@@ -99,13 +98,13 @@ class InsightsScreenTest {
         composeRule.onNodeWithTag(InsightsTags.EMPTY_ADD_BUTTON).performScrollTo().performClick()
         composeRule.waitForIdle()
 
-        // Add version: Photo set on Hinge live 2026-11-01 to 2026-11-10
+        // TEST DATA. Confirm the default start and keep the end open.
         composeRule.onNodeWithTag(InsightsTags.VERSION_NAME_INPUT).performScrollTo()
             .performTextInput("Coastal sunset lead (TEST DATA)")
-        composeRule.onNodeWithTag(InsightsTags.periodStartInput(0)).performScrollTo()
-            .performTextReplacement("2026-11-01")
-        composeRule.onNodeWithTag(InsightsTags.periodEndInput(0)).performScrollTo()
-            .performTextReplacement("2026-11-10")
+        composeRule.onNodeWithTag(InsightsTags.periodStartInput(0)).performScrollTo().performClick()
+        composeRule.onNodeWithTag("picker_ok").assertIsDisplayed().performClick()
+        composeRule.onNodeWithTag(InsightsTags.periodEndInput(0)).performScrollTo().performClick()
+        composeRule.onNodeWithTag("picker_cancel").assertIsDisplayed().performClick()
         composeRule.onNodeWithTag(InsightsTags.periodSourceChip(0, StoredProvenance.ACTUAL))
             .performScrollTo().performClick()
         composeRule.onNodeWithTag(InsightsTags.VERSION_SAVE).performScrollTo().performClick()

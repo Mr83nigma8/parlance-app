@@ -1,0 +1,5 @@
+<resources>
+    <string name="input_date">Date</string>
+    <string name="input_time">Time</string>
+    <string name="input_clear">Clear date</string>
+</resources>
