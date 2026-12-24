@@ -30,6 +30,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -64,7 +65,7 @@ class HomeSection(val title: String, val links: List<HomeLink>)
  * @param versionName the app's version, shown under the buttons.
  * @param onGetReplyIdeas opens the reply screen.
  * @param onOpenPeople opens People, X Vault's list of people.
- * @param sections the other features, in two columns under their headings, after People.
+ * @param sections the other features, in one or two columns under their headings, after People.
  */
 @Composable
 fun WelcomeScreen(
@@ -134,6 +135,7 @@ private fun WelcomeContent(
         }
         Text(
             text = appName,
+            modifier = Modifier.semantics { heading() },
             color = if (dark) scheme.onPrimaryContainer else scheme.onSurface,
             fontSize = if (compact) 36.sp else 48.sp,
             lineHeight = if (compact) 42.sp else 58.sp,
@@ -161,6 +163,7 @@ private fun WelcomeContent(
         OutlinedButton(onClick = onOpenPeople, modifier = button, shape = shape) {
             Text(stringResource(R.string.welcome_people))
         }
+        val columns = if (LocalDensity.current.fontScale > 1.25f) 1 else 2
         sections.forEach { section ->
             Text(
                 text = section.title,
@@ -168,7 +171,7 @@ private fun WelcomeContent(
                 style = MaterialTheme.typography.titleSmall,
                 color = scheme.onSurfaceVariant,
             )
-            section.links.chunked(2).forEach { pair ->
+            section.links.chunked(columns).forEach { pair ->
                 Row(modifier = Modifier.widthIn(max = 316.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     pair.forEach { link ->
                         OutlinedButton(onClick = link.onOpen, modifier = Modifier.weight(1f).heightIn(min = 54.dp), shape = shape) {
