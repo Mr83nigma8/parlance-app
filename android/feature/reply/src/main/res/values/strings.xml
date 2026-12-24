@@ -215,4 +215,12 @@
     <string name="reply_problem_blocked">Gemini\'s safety filters wouldn\'t suggest replies for this conversation.</string>
     <string name="reply_problem_unavailable">Reply ideas aren\'t available right now. Try again in a moment.</string>
     <string name="reply_open_settings">Open Settings</string>
+
+    <!-- On-device draft and reply tips (issue #188). -->
+    <string name="reply_check_own_title">Check my own message</string>
+    <string name="reply_check_own_note">Runs on your phone only. Never saved or sent, and never blocks copying.</string>
+    <string name="reply_check_own_hint">Write or paste a message you plan to send</string>
+    <string name="reply_tip_caution">Heads up</string>
+    <string name="reply_tip_info">Tip</string>
+    <string name="reply_tip_dismiss">Dismiss</string>
 </resources>

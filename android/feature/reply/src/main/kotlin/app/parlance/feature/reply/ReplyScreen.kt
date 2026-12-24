@@ -82,6 +82,8 @@ import app.parlance.core.gateway.ReplySuggestion
 import app.parlance.core.gateway.ReplyTone
 import app.parlance.core.gateway.Speaker
 import app.parlance.core.model.ConnectionId
+import app.parlance.core.replycheck.ReplyTip
+import app.parlance.core.replycheck.ReplyTipKind
 import app.parlance.feature.keyboard.KeyboardReadiness
 import app.parlance.feature.keyboard.openKeyboardList
 
@@ -327,6 +329,15 @@ fun ReplyScreen(
         onConfirmCreateLink = viewModel::onConfirmCreateLink,
         onSaveLearnedFact = viewModel::onSaveLearnedFact,
         onDismissLearnedFact = viewModel::onDismissLearnedFact,
+        onDraftCheckChange = viewModel::onDraftCheckChange,
+        onDraftCheckPaste = { readClipboardText(context)?.let(viewModel::onDraftCheckChange) },
+        onDraftCheckCopy = {
+            copyToClipboard(context, clipLabel, viewModel.state.draftCheckText)
+            viewModel.onDraftCheckCopied()
+        },
+        onDraftCheckClear = viewModel::onClearDraftCheck,
+        onDismissDraftTip = viewModel::onDismissDraftTip,
+        onDismissSuggestionTip = viewModel::onDismissSuggestionTip,
         paneLayout = currentPaneLayout(),
         modifier = modifier,
     )
@@ -379,6 +390,12 @@ private fun ReplyContent(
     onConfirmCreateLink: () -> Unit,
     onSaveLearnedFact: (Int) -> Unit,
     onDismissLearnedFact: (Int) -> Unit,
+    onDraftCheckChange: (String) -> Unit,
+    onDraftCheckPaste: () -> Unit,
+    onDraftCheckCopy: () -> Unit,
+    onDraftCheckClear: () -> Unit,
+    onDismissDraftTip: (ReplyTipKind) -> Unit,
+    onDismissSuggestionTip: (Int, ReplyTipKind) -> Unit,
     paneLayout: PaneLayout,
     modifier: Modifier = Modifier,
 ) {
@@ -502,17 +519,30 @@ private fun ReplyContent(
                 }
             },
             second = {
-                Results(
-                    state = state,
-                    showEmptyHint = paneLayout == PaneLayout.TWO_PANE,
-                    onOpenSettings = onOpenSettings,
-                    onRefreshIdeas = onGetReplies,
-                    onCopy = onCopy,
-                    onUseWithKeyboard = onUseWithKeyboard,
-                    onOpenKeyboardList = onOpenKeyboardList,
-                    onSaveLearnedFact = onSaveLearnedFact,
-                    onDismissLearnedFact = onDismissLearnedFact,
-                )
+                Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Results(
+                        state = state,
+                        showEmptyHint = paneLayout == PaneLayout.TWO_PANE,
+                        onOpenSettings = onOpenSettings,
+                        onRefreshIdeas = onGetReplies,
+                        onCopy = onCopy,
+                        onUseWithKeyboard = onUseWithKeyboard,
+                        onOpenKeyboardList = onOpenKeyboardList,
+                        onSaveLearnedFact = onSaveLearnedFact,
+                        onDismissLearnedFact = onDismissLearnedFact,
+                        onDismissSuggestionTip = onDismissSuggestionTip,
+                    )
+                    CheckMyOwnMessageCard(
+                        draftText = state.draftCheckText,
+                        tips = state.draftCheckTips,
+                        copied = state.draftCheckCopied,
+                        onDraftChange = onDraftCheckChange,
+                        onPaste = onDraftCheckPaste,
+                        onCopy = onDraftCheckCopy,
+                        onClear = onDraftCheckClear,
+                        onDismissTip = onDismissDraftTip,
+                    )
+                }
             },
         )
         // Below the panes rather than over them, so it never covers Get reply ideas or a message: the
@@ -1063,6 +1093,7 @@ private fun Results(
     onOpenKeyboardList: () -> Unit,
     onSaveLearnedFact: (Int) -> Unit,
     onDismissLearnedFact: (Int) -> Unit,
+    onDismissSuggestionTip: (Int, ReplyTipKind) -> Unit,
 ) {
     val outcome = state.outcome
     when {
@@ -1086,6 +1117,7 @@ private fun Results(
             }
             SuggestionList(
                 suggestions = outcome.suggestions,
+                suggestionTips = state.suggestionTips,
                 copiedIndex = state.copiedIndex,
                 savedForKeyboardIndex = state.savedForKeyboardIndex,
                 keyboardReadiness = state.keyboardReadiness,
@@ -1093,6 +1125,7 @@ private fun Results(
                 onUseWithKeyboard = onUseWithKeyboard,
                 onOpenKeyboardList = onOpenKeyboardList,
                 onOpenSettings = onOpenSettings,
+                onDismissSuggestionTip = onDismissSuggestionTip,
             )
             val person = state.selectedPerson
             if (person != null && state.learnedFacts.isNotEmpty()) {
@@ -1155,6 +1188,7 @@ private fun ReplyOutcome.settingsCanFix(): Boolean = when (this) {
 @Composable
 private fun SuggestionList(
     suggestions: List<ReplySuggestion>,
+    suggestionTips: Map<Int, List<ReplyTip>>,
     copiedIndex: Int?,
     savedForKeyboardIndex: Int?,
     keyboardReadiness: KeyboardReadiness,
@@ -1162,12 +1196,14 @@ private fun SuggestionList(
     onUseWithKeyboard: (Int) -> Unit,
     onOpenKeyboardList: () -> Unit,
     onOpenSettings: () -> Unit,
+    onDismissSuggestionTip: (Int, ReplyTipKind) -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         suggestions.forEachIndexed { index, suggestion ->
             SuggestionCard(
                 index = index,
                 suggestion = suggestion,
+                tips = suggestionTips[index].orEmpty(),
                 copied = copiedIndex == index,
                 savedForKeyboard = savedForKeyboardIndex == index,
                 keyboardReadiness = keyboardReadiness,
@@ -1175,6 +1211,7 @@ private fun SuggestionList(
                 onUseWithKeyboard = { onUseWithKeyboard(index) },
                 onOpenKeyboardList = onOpenKeyboardList,
                 onOpenSettings = onOpenSettings,
+                onDismissTip = { kind -> onDismissSuggestionTip(index, kind) },
             )
         }
         Text(
@@ -1189,6 +1226,7 @@ private fun SuggestionList(
 private fun SuggestionCard(
     index: Int,
     suggestion: ReplySuggestion,
+    tips: List<ReplyTip>,
     copied: Boolean,
     savedForKeyboard: Boolean,
     keyboardReadiness: KeyboardReadiness,
@@ -1196,11 +1234,24 @@ private fun SuggestionCard(
     onUseWithKeyboard: () -> Unit,
     onOpenKeyboardList: () -> Unit,
     onOpenSettings: () -> Unit,
+    onDismissTip: (ReplyTipKind) -> Unit,
 ) {
     var showWhy by remember(suggestion) { mutableStateOf(false) }
     Card(modifier = Modifier.fillMaxWidth().testTag(ReplyScreenTags.suggestion(index))) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(suggestion.text, style = MaterialTheme.typography.bodyLarge)
+            if (tips.isEmpty()) {
+                Text(suggestion.text, style = MaterialTheme.typography.bodyLarge)
+            } else {
+                Text(
+                    text = buildHighlightedReplyText(suggestion.text, tips),
+                    style = MaterialTheme.typography.bodyLarge,
+                )
+                SuggestionTipsSection(
+                    suggestionIndex = index,
+                    tips = tips,
+                    onDismiss = onDismissTip,
+                )
+            }
             val why = suggestion.why
             if (why != null) {
                 TextButton(onClick = { showWhy = !showWhy }, modifier = Modifier.testTag(ReplyScreenTags.why(index))) {
