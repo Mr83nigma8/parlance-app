@@ -4,6 +4,8 @@ Newest first. "Owner" means the product owner decided. "Technical" means Claude 
 
 | Date | Area | Decision | Decided by |
 | --- | --- | --- | --- |
+| 2026-12-24 | Setup readiness (#162) | Evaluate core onboarding capabilities on each resume. Read overlay, accessibility, keyboard and notification states in Android. The coordinator supplies SetupStatus for three yes or no values and callbacks for settings and People. A failed read marks that step unavailable without blocking the others. | Technical |
+| 2026-12-24 | Setup skip choices (#162) | Reconcile completed steps through the engine. Store only the engine preference codec in an authenticated no-backup file. If Keystore or decoding fails, skip and resume work for this screen only. | Technical |
 | 2026-12-24 | Helpers work through their queues | The owner wants Codex and Gemini to keep working without waiting. Each takes its issues in order, one pull request per issue, and goes straight on to the next. | Owner |
 | 2026-12-24 | Signing key | The owner chose to keep the checked-in test signing key now that the repository is public. Parlance is installed only from the parlance-latest release. | Owner |
 | 2026-12-24 | Chat check input and privacy (#151) | `:feature:chatcheck` reads only text from the clipboard and only on Paste. Each nonblank line is a message, oldest first. Only explicit Me or Them labels set a sender. Taps can correct any line or put it back to Not sure. An edit keeps corrections for unchanged lines at the same position. A new paste starts fresh. The navigation entry’s ViewModel holds the chat in memory. Clear and Back drop the chat, results and editor history. No file, vault, key or network access. | Technical |
