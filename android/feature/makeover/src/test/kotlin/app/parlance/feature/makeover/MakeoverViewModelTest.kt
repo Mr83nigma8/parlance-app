@@ -1,8 +1,13 @@
 package app.parlance.feature.makeover
 
+import app.parlance.core.gateway.GeminiProblem
+import app.parlance.core.gateway.ProfileWriter
+import app.parlance.core.gateway.ProfileWritingOutcome
+import app.parlance.core.gateway.ProfileWritingRequest
 import app.parlance.core.makeover.ReadinessStatus
 import app.parlance.feature.makeover.di.MakeoverClock
 import java.time.LocalDate
+import java.util.Optional
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -24,6 +29,16 @@ class MakeoverViewModelTest {
     private val clock = object : MakeoverClock {
         override fun today(): LocalDate = LocalDate.of(2026, 12, 24)
     }
+    private val idleWriter = object : ProfileWriter {
+        override suspend fun suggestProfileWording(request: ProfileWritingRequest): ProfileWritingOutcome =
+            ProfileWritingOutcome.Failed(GeminiProblem.NoKey)
+    }
+
+    private fun makeVm(
+        store: MakeoverStore = FakeMakeoverStore(),
+        writer: ProfileWriter = idleWriter,
+        photos: Optional<ProfilePhotos> = Optional.empty(),
+    ) = MakeoverViewModel(store, clock, writer, photos)
 
     @Before
     fun setUp() {
@@ -66,7 +81,7 @@ class MakeoverViewModelTest {
     @Test
     fun switchingAppsEditingLimitsSavingComparingAndDeletingSnapshotsWorks() {
         val store = FakeMakeoverStore()
-        val vm = MakeoverViewModel(store, clock)
+        val vm = makeVm(store)
         assertTrue(vm.loaded)
 
         vm.selectAppPreset(MakeoverAppPreset.TINDER)
@@ -104,7 +119,7 @@ class MakeoverViewModelTest {
 
     @Test
     fun lineupSummaryScoresPhotosOnlyAfterTwoSlots() {
-        val vm = MakeoverViewModel(FakeMakeoverStore(), clock)
+        val vm = makeVm()
         vm.addPhotoSlot()
         assertEquals(ReadinessStatus.NOT_ENOUGH_DATA, vm.evaluation.report.photos.status)
 
@@ -115,7 +130,7 @@ class MakeoverViewModelTest {
     @Test
     fun unreadableStoreAndLinkageErrorStayUsable() {
         val unreadable = FakeMakeoverStore(state = null)
-        val vm1 = MakeoverViewModel(unreadable, clock)
+        val vm1 = makeVm(unreadable)
         assertTrue(vm1.storageUnreadable)
         vm1.onBioTextChange("Hiking and coffee.")
         vm1.saveSnapshot()
@@ -127,12 +142,12 @@ class MakeoverViewModelTest {
         assertEquals(1, unreadable.deleteAllCalls)
 
         val brokenLoad = FakeMakeoverStore(throwLinkageOnLoad = true)
-        val vm2 = MakeoverViewModel(brokenLoad, clock)
+        val vm2 = makeVm(brokenLoad)
         assertTrue(vm2.loaded)
         assertTrue(vm2.storageUnreadable)
 
         val brokenSave = FakeMakeoverStore(throwLinkageOnSave = true)
-        val vm3 = MakeoverViewModel(brokenSave, clock)
+        val vm3 = makeVm(brokenSave)
         vm3.onBioTextChange("Hiking and coffee.")
         vm3.saveSnapshot()
         assertEquals(MakeoverNotice.SAVE_FAILED, vm3.notice)
@@ -142,7 +157,7 @@ class MakeoverViewModelTest {
     fun toStringNeverLeaksPersonalBioPromptOrSnapshotLabels() {
         val secretBio = "SecretBioTextHarbor123"
         val secretPrompt = "SecretPromptAnswer456"
-        val vm = MakeoverViewModel(FakeMakeoverStore(), clock)
+        val vm = makeVm()
         vm.onBioTextChange(secretBio)
         vm.addPrompt()
         vm.onPromptAnswerChange(vm.draft.prompts.single().id, secretPrompt)

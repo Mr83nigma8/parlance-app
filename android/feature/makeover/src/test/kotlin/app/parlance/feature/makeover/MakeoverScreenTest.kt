@@ -13,11 +13,16 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import app.parlance.core.designsystem.theme.ParlanceTheme
+import app.parlance.core.gateway.GeminiProblem
+import app.parlance.core.gateway.ProfileWriter
+import app.parlance.core.gateway.ProfileWritingOutcome
+import app.parlance.core.gateway.ProfileWritingRequest
 import app.parlance.core.security.AesGcmKeyWrapper
 import app.parlance.feature.makeover.di.MakeoverClock
 import java.io.File
 import java.nio.file.Files
 import java.time.LocalDate
+import java.util.Optional
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import kotlinx.coroutines.Dispatchers
@@ -54,6 +59,10 @@ class MakeoverScreenTest {
     private val clock = object : MakeoverClock {
         override fun today(): LocalDate = LocalDate.of(2026, 12, 24)
     }
+    private val idleWriter = object : ProfileWriter {
+        override suspend fun suggestProfileWording(request: ProfileWritingRequest): ProfileWritingOutcome =
+            ProfileWritingOutcome.Failed(GeminiProblem.NoKey)
+    }
 
     @Before
     fun setUp() {
@@ -71,7 +80,7 @@ class MakeoverScreenTest {
             deleteKey = { keystoreKey = null },
             io = Dispatchers.Unconfined,
         )
-        viewModel = MakeoverViewModel(store, clock)
+        viewModel = MakeoverViewModel(store, clock, idleWriter, Optional.empty())
     }
 
     @After
