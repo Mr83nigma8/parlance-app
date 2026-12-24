@@ -6,7 +6,8 @@ Claude is Parlance's lead developer, and owns the architecture, design, integrat
 - The owner starts each helper himself, and that is authorized:
   - **Codex:** directly in ChatGPT (the usual way), or with an `@codex` comment on the issue. A typical request: "Do the next open `agent: codex` issue in Mr83nigma8/parlance-app, following AGENTS.md."
   - **Gemini:** in a remote conversation at antigravity.google.com with this repository attached. A typical request: "Do the next open `agent: gemini` issue in Mr83nigma8/parlance-app, following AGENTS.md."
-- Take only issues labeled for you. Among them, take the open issue with the lowest order number ("Codex order" or "Gemini order") that has no open pull request and whose "Starts after" conditions are met. Work on one assignment at a time. If none is ready, say so and stop.
+- Take only issues labeled for you. Among them, take the open issue with the lowest order number ("Codex order" or "Gemini order") that has no open pull request and whose "Starts after" conditions are met. Work through your whole queue without stopping (owner decision, 2026-12-24): when a pull request is open, start the next issue on a new branch from `main` right away. Don't wait for CI, a review or a merge. Between issues, check your open pull requests and fix any that failed. Stop only when no open issue labeled for you is left without a pull request, and then say so.
+- Several of your pull requests can be open together. They'll conflict in the docs and in `settings.gradle.kts`: leave that to Claude.
 - If the owner asks for a proposal outside the repository, such as a design study, that's fine. Its implementation still goes through an issue and a pull request.
 
 ## Rules for helpers
