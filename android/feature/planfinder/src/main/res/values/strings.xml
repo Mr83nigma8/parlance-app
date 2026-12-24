@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="plan_finder_title">Plan finder</string>
+    <string name="plan_finder_subtitle">Turn a message into a calendar draft</string>
+    <string name="plan_finder_back">Back</string>
+
+    <!-- Notices -->
+    <string name="plan_finder_notice_opened">Opened your calendar app with the event filled in.</string>
+    <string name="plan_finder_notice_no_calendar">No calendar app on this phone could open the event. Install or enable a calendar app and try again.</string>
+    <string name="plan_finder_notice_clipboard_empty">Nothing to paste from the clipboard right now.</string>
+    <string name="plan_finder_notice_dismiss">Dismiss</string>
+
+    <!-- Message paste pane -->
+    <string name="plan_finder_paste_heading">Message or chat</string>
+    <string name="plan_finder_paste_hint">Paste a message mentioning a day or time (for example: Coffee Friday at 7pm)</string>
+    <string name="plan_finder_paste_button">Paste</string>
+    <string name="plan_finder_clear_button">Clear</string>
+    <string name="plan_finder_highlight_heading">Matched words</string>
+    <string name="plan_finder_found_heading">Times found (%1$d)</string>
+    <string name="plan_finder_none_found">No date or time found yet. Try pasting a message with a day or clock time.</string>
+    <string name="plan_finder_all_day_label">All day</string>
+    <string name="plan_finder_time_range">%1$s · %2$s – %3$s</string>
+
+    <!-- Plan categories -->
+    <string name="plan_finder_cat_coffee">Coffee</string>
+    <string name="plan_finder_cat_drinks">Drinks</string>
+    <string name="plan_finder_cat_dinner">Dinner</string>
+    <string name="plan_finder_cat_movie">Movie</string>
+    <string name="plan_finder_cat_walk">Walk</string>
+    <string name="plan_finder_cat_other">Meetup</string>
+
+    <!-- Check & edit pane -->
+    <string name="plan_finder_check_heading">Check before adding</string>
+    <string name="plan_finder_check_empty">Paste a message with a date or time to review a calendar event here.</string>
+    <string name="plan_finder_ambiguous_heading">This phrase could mean two dates — pick one:</string>
+    <string name="plan_finder_choice_month_day">%1$s (month/day)</string>
+    <string name="plan_finder_choice_day_month">%1$s (day/month)</string>
+    <string name="plan_finder_choice_this_week">%1$s (this week)</string>
+    <string name="plan_finder_choice_next_week">%1$s (next week)</string>
+
+    <string name="plan_finder_field_title">Title</string>
+    <string name="plan_finder_field_date">Date (YYYY-MM-DD)</string>
+    <string name="plan_finder_field_all_day">All-day event</string>
+    <string name="plan_finder_field_start">Start time (e.g. 19:00 or 7:00 PM)</string>
+    <string name="plan_finder_field_end">End time (e.g. 20:00 or 8:00 PM)</string>
+    <string name="plan_finder_field_place">Place (optional)</string>
+    <string name="plan_finder_add_to_calendar">Add to calendar</string>
+
+    <!-- DST & past-time notices -->
+    <string name="plan_finder_past_warning">This time has already passed.</string>
+    <string name="plan_finder_move_upcoming">Move to next day</string>
+    <string name="plan_finder_dst_spring">Clocks spring forward at this time — adjusted to %1$s (%2$s).</string>
+    <string name="plan_finder_dst_fall">Clocks fall back during this hour (%1$s). Check the time in your calendar app.</string>
+
+    <!-- Validation errors -->
+    <string name="plan_finder_err_title">Enter a title for the event.</string>
+    <string name="plan_finder_err_date">Use YYYY-MM-DD for the date (for example 2026-12-25).</string>
+    <string name="plan_finder_err_start">Enter a valid start time (for example 19:00 or 7:00 PM).</string>
+    <string name="plan_finder_err_end">Enter a valid end time (for example 20:00 or 8:00 PM).</string>
+    <string name="plan_finder_err_end_before">End time must be after start time.</string>
+
+    <!-- Privacy note -->
+    <string name="plan_finder_privacy_note">Pasted text stays in memory only and disappears when you leave this screen. Nothing is saved or sent, and nothing is added without you confirming in your calendar app.</string>
+</resources>

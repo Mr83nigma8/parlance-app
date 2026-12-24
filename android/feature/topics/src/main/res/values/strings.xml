@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="topics_title">Things to talk about</string>
+    <string name="topics_subtitle">Starting points to put in your own words</string>
+    <string name="topics_back">Back</string>
+
+    <!-- Honesty banner -->
+    <string name="topics_starting_points_note">These are starting points to put in your own words. Nothing is sent.</string>
+
+    <!-- Unreadable encrypted store -->
+    <string name="topics_unreadable_title">Saved topic marks could not be read</string>
+    <string name="topics_unreadable_body">Your saved marks file is locked or unreadable on this device, so Parlance did not overwrite it. Delete saved marks to start fresh.</string>
+    <string name="topics_unreadable_reset">Delete saved marks</string>
+
+    <!-- Notices -->
+    <string name="topics_notice_copied">Copied to clipboard.</string>
+    <string name="topics_notice_saved">Saved for later.</string>
+    <string name="topics_notice_unsaved">Removed from saved.</string>
+    <string name="topics_notice_used">Marked as used — it won\'t be offered here again.</string>
+    <string name="topics_notice_restored">Moved back into suggestions.</string>
+    <string name="topics_notice_deleted_all">All saved and used marks and their encryption key were deleted.</string>
+    <string name="topics_notice_save_failed">Could not save encrypted topic marks on this device.</string>
+    <string name="topics_notice_delete_failed">Could not remove the topic marks file.</string>
+    <string name="topics_notice_dismiss">Dismiss</string>
+
+    <!-- Person picker -->
+    <string name="topics_person_heading">For a person (optional)</string>
+    <string name="topics_person_anyone">Anyone</string>
+    <string name="topics_people_unavailable">People could not be loaded right now. You can still browse all topics.</string>
+    <string name="topics_person_matched_for">Confirmed interests for %1$s: %2$s</string>
+    <string name="topics_person_no_matches">No confirmed interests, hobbies, or activities matched for %1$s yet.</string>
+    <string name="topics_person_load_failed">Could not load confirmed details for %1$s right now.</string>
+
+    <!-- Filters -->
+    <string name="topics_filters_heading">Filter topics</string>
+    <string name="topics_surprise_me">Surprise me</string>
+    <string name="topics_show_more">Show more</string>
+    <string name="topics_stage_label">Stage</string>
+    <string name="topics_tone_label">Tone</string>
+    <string name="topics_interest_label">Interests</string>
+    <string name="topics_any">Any</string>
+    <string name="topics_stage_first">First message</string>
+    <string name="topics_stage_getting">Getting to know</string>
+    <string name="topics_stage_deeper">Deeper</string>
+    <string name="topics_stage_date_prep">Date prep</string>
+    <string name="topics_tone_playful">Playful</string>
+    <string name="topics_tone_curious">Curious</string>
+    <string name="topics_tone_warm">Warm</string>
+
+    <!-- Tabs & prompts -->
+    <string name="topics_tab_browse">Suggestions</string>
+    <string name="topics_tab_saved">Saved (%1$d)</string>
+    <string name="topics_tab_used">Used (%1$d)</string>
+    <string name="topics_empty_browse">You have marked all matching prompts as used here. Try another filter or tap Surprise me.</string>
+    <string name="topics_empty_saved">No saved prompts here yet.</string>
+    <string name="topics_empty_used">No prompts marked as used here yet.</string>
+    <string name="topics_action_copy">Copy</string>
+    <string name="topics_action_save">Save</string>
+    <string name="topics_action_saved">Saved</string>
+    <string name="topics_action_used">Mark used</string>
+    <string name="topics_action_restore">Offer again</string>
+    <string name="topics_action_ask_my_way">Ask it my way</string>
+    <string name="topics_clipboard_label">Topic prompt</string>
+
+    <!-- Privacy & reset -->
+    <string name="topics_privacy_note">Saved and used marks are stored encrypted on this phone using IDs only. Nothing is sent to Gemini or any server.</string>
+    <string name="topics_delete_all">Clear all saved &amp; used marks</string>
+    <string name="topics_confirm_delete_all_title">Clear all saved and used marks?</string>
+    <string name="topics_confirm_delete_all_body">This permanently removes the encrypted marks file and its encryption key.</string>
+    <string name="topics_confirm_delete_button">Clear all</string>
+    <string name="topics_cancel">Cancel</string>
+</resources>

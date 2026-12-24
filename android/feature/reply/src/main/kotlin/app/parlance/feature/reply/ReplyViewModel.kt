@@ -141,6 +141,8 @@ data class ReplyUiState(
     val personError: PersonVaultError? = null,
     /** True when the chat is empty and a person is chosen: offers Start the conversation (issue #62). */
     val isOpenerMode: Boolean = false,
+    /** Something to bring up, chosen in Things to talk about (issue #166). */
+    val topic: String? = null,
     /** True when the chat, senders, goal, tone, names or person changed since the shown suggestions were made. */
     val ideasAreStale: Boolean = false,
     /** How many entries in Names to hide exceed 60 characters and won't be hidden. */
@@ -152,7 +154,7 @@ data class ReplyUiState(
 ) {
     val canClear: Boolean
         get() = conversationText.isNotEmpty() || namesText.isNotEmpty() || messages.isNotEmpty() ||
-            screenshots.isNotEmpty() || outcome != null || work != null || chatNotice != null ||
+            screenshots.isNotEmpty() || topic != null || outcome != null || work != null || chatNotice != null ||
             pickNote != null || selectedPerson != null || detectedPerson != null || learnedFacts.isNotEmpty()
 
     /** No request is running, so another may start. */
@@ -255,6 +257,7 @@ class ReplyViewModel @Inject constructor(
 
     // X Vault person & profile state (issue #62). Memory only.
     private var selectedPerson by mutableStateOf<ReplyPerson?>(null)
+    private var topic by mutableStateOf<String?>(null)
     private var maskPersonName by mutableStateOf(true)
     private var detectedPerson by mutableStateOf<DetectedPersonMatch?>(null)
     private var dismissedDetectedIds by mutableStateOf<Set<ConnectionId>>(emptySet())
@@ -306,10 +309,11 @@ class ReplyViewModel @Inject constructor(
             namesText = namesText,
             personId = selectedPerson?.id,
             maskPersonName = maskPersonName,
+            topic = topic,
         )
     }
 
-    private val isOpenerMode by derivedStateOf { messages.isEmpty() && selectedPerson != null }
+    private val isOpenerMode by derivedStateOf { messages.isEmpty() && (selectedPerson != null || topic != null) }
 
     /**
      * The request that works out the missing senders, or null when every sender a reply needs is known.
@@ -366,6 +370,7 @@ class ReplyViewModel @Inject constructor(
             personPicker = personPicker,
             personError = personError,
             isOpenerMode = isOpenerMode,
+            topic = topic,
             ideasAreStale = ideasAreStale,
             namesTooLongCount = namesInspection.tooLongCount,
             namesOverLimitCount = namesInspection.overLimitCount,
@@ -388,6 +393,7 @@ class ReplyViewModel @Inject constructor(
         val shared = sharedConversations.take()
         val sharedScreenshots = sharedConversations.takeScreenshots()
         val captured = capturedConversations.take()
+        val start = sharedConversations.takeStart()
         when {
             shared != null -> conversationText = shared
             // Screenshots shared from another app (issue #57) are read into memory now, exactly as
@@ -402,7 +408,16 @@ class ReplyViewModel @Inject constructor(
                 origin = captured.method.toOrigin()
                 loadOwnUsernames()
             }
+            start != null -> {
+                topic = start.topic
+                start.person?.let(::onSelectPerson)
+            }
         }
+    }
+
+    /** Leaves out what he meant to bring up. */
+    fun onRemoveTopic() {
+        topic = null
     }
 
     fun onConversationChange(text: String) {
@@ -1203,9 +1218,10 @@ class ReplyViewModel @Inject constructor(
             tone = tone,
             names = effectiveHiddenNames(person, maskPerson),
             profileFacts = person?.toProfileFacts().orEmpty(),
-            allowOpenerWithoutChat = person != null,
+            allowOpenerWithoutChat = person != null || topic != null,
             askForLearnedFacts = person != null,
             writingStyle = style,
+            topic = topic,
         )
 
     /** Ideas still come without his style if it can't be read. */
@@ -1279,6 +1295,7 @@ class ReplyViewModel @Inject constructor(
                 namesText = namesText,
                 personId = targetPersonId,
                 maskPersonName = targetMask,
+                topic = topic,
             )
             val prepared = buildRequestFor(verifiedPerson, targetMask, style)
             if (prepared == null) {
@@ -1402,6 +1419,7 @@ class ReplyViewModel @Inject constructor(
         ideasSignature = null
         beforeRemoval = null
         selectedPerson = null
+        topic = null
         maskPersonName = true
         detectedPerson = null
         dismissedDetectedIds = emptySet()
@@ -1435,6 +1453,7 @@ private data class RequestSignature(
     val namesText: String,
     val personId: ConnectionId?,
     val maskPersonName: Boolean,
+    val topic: String?,
 ) {
     override fun toString(): String =
         "RequestSignature(${messages.size} messages, goal=$goal, tone=$tone, person=${personId?.value}, mask=$maskPersonName)"

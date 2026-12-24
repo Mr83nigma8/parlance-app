@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="keyboard_rules_title">Keyboard rules</string>
+    <string name="keyboard_rules_subtitle">Choose where Parlance Keyboard may insert a reply</string>
+    <string name="keyboard_rules_back">Back</string>
+
+    <!-- Status banners -->
+    <string name="keyboard_rules_in_use">Parlance Keyboard follows these rules. Passwords, codes and other private boxes are always off limits.</string>
+    <string name="keyboard_rules_sensitive_fields_title">Sensitive fields are always off limits</string>
+    <string name="keyboard_rules_sensitive_fields_body">Password, one-time code, PIN, card, and private fields are always off limits, whatever you set here.</string>
+
+    <!-- Unreadable encrypted store -->
+    <string name="keyboard_rules_unreadable_title">Saved keyboard rules could not be read</string>
+    <string name="keyboard_rules_unreadable_body">Your saved rules file is locked or unreadable on this device, so Parlance did not overwrite it. Reset to the starting rules to begin fresh.</string>
+    <string name="keyboard_rules_unreadable_reset">Reset to starting rules</string>
+
+    <!-- Notices -->
+    <string name="keyboard_rules_notice_saved">Rule saved on this phone.</string>
+    <string name="keyboard_rules_notice_cap">You reached the limit of 200 custom app rules.</string>
+    <string name="keyboard_rules_notice_reset">Reset to the starting rules.</string>
+    <string name="keyboard_rules_notice_save_failed">Could not save encrypted keyboard rules on this device.</string>
+    <string name="keyboard_rules_notice_reset_failed">Could not reset the keyboard rules file.</string>
+    <string name="keyboard_rules_notice_dismiss">Dismiss</string>
+
+    <!-- Search & list -->
+    <string name="keyboard_rules_search_label">Search apps</string>
+    <string name="keyboard_rules_search_hint">Type an app name</string>
+    <string name="keyboard_rules_apps_heading">Apps on this phone (%1$d)</string>
+    <string name="keyboard_rules_empty_apps">No launcher apps found.</string>
+    <string name="keyboard_rules_empty_search">No apps match your search.</string>
+
+    <!-- Effective status & sensitive app reasons -->
+    <string name="keyboard_rules_status_allowed">Allowed</string>
+    <string name="keyboard_rules_status_visit_only">Visit only (inserts one reply)</string>
+    <string name="keyboard_rules_status_blocked">Blocked by you</string>
+    <string name="keyboard_rules_status_paused">Paused until %1$s</string>
+    <string name="keyboard_rules_status_invalid">Unavailable</string>
+    <string name="keyboard_rules_default_blocked_banking">Blocked by default — banking or finance app</string>
+    <string name="keyboard_rules_default_blocked_passwords">Blocked by default — password manager</string>
+    <string name="keyboard_rules_default_blocked_2fa">Blocked by default — 2FA authenticator</string>
+    <string name="keyboard_rules_default_blocked_crypto">Blocked by default — crypto or wallet app</string>
+    <string name="keyboard_rules_sensitive_reason_note">Why it starts blocked: %1$s. You can still change it below if you want.</string>
+
+    <!-- Detail pane controls -->
+    <string name="keyboard_rules_detail_heading">Rule for this app</string>
+    <string name="keyboard_rules_select_prompt">Pick an app to view or change its rule.</string>
+    <string name="keyboard_rules_mode_label">Mode</string>
+    <string name="keyboard_rules_mode_default">Starting rule</string>
+    <string name="keyboard_rules_mode_allowed">Allowed</string>
+    <string name="keyboard_rules_mode_visit_only">Visit only</string>
+    <string name="keyboard_rules_mode_blocked">Blocked</string>
+    <string name="keyboard_rules_pause_label">Pause for a time</string>
+    <string name="keyboard_rules_pause_1h">1 hour</string>
+    <string name="keyboard_rules_pause_8h">8 hours</string>
+    <string name="keyboard_rules_pause_24h">24 hours</string>
+
+    <!-- Reset & privacy -->
+    <string name="keyboard_rules_privacy_note">Rules are stored encrypted on this phone only. Nothing is sent to Gemini or any server.</string>
+    <string name="keyboard_rules_reset_all">Reset to the starting rules</string>
+    <string name="keyboard_rules_confirm_reset_title">Reset to the starting rules?</string>
+    <string name="keyboard_rules_confirm_reset_body">This removes every custom app rule, the encrypted file, and its encryption key. Banking apps, password managers, authenticators, and wallets will be blocked by default again.</string>
+    <string name="keyboard_rules_confirm_reset_button">Reset</string>
+    <string name="keyboard_rules_cancel">Cancel</string>
+</resources>

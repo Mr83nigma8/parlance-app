@@ -19,6 +19,12 @@ enum class BlockReason {
 
     /** The app asked keyboards not to learn from this box, as incognito tabs do. */
     PRIVATE_FIELD,
+
+    /** The owner's rules, or Parlance's starting rules, keep the keyboard out of this app (issue #167). */
+    APP_NOT_ALLOWED,
+
+    /** The rule for this app is still being read, which takes a moment. */
+    CHECKING_APP,
 }
 
 /**

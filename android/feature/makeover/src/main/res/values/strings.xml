@@ -1,0 +1,112 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="makeover_title">X Makeover</string>
+    <string name="makeover_subtitle">Profile check and what to fix first</string>
+    <string name="makeover_back">Back</string>
+
+    <!-- Empty state -->
+    <string name="makeover_empty_heading">Start your profile check</string>
+    <string name="makeover_empty_body">Paste your bio or a prompt answer first to get live tips. You can also add a quick summary of your photos to see your full readiness report and top fixes.</string>
+
+    <!-- Unreadable encrypted store -->
+    <string name="makeover_unreadable_title">Saved reports could not be read</string>
+    <string name="makeover_unreadable_body">Your saved file is locked or unreadable on this device, so Parlance did not overwrite it. Delete saved data to start fresh.</string>
+    <string name="makeover_unreadable_reset">Delete saved data</string>
+
+    <!-- Notices -->
+    <string name="makeover_notice_saved">Report saved on this phone.</string>
+    <string name="makeover_notice_deleted">Saved report deleted.</string>
+    <string name="makeover_notice_deleted_all">All Makeover drafts, reports, and encryption keys were deleted.</string>
+    <string name="makeover_notice_save_failed">Could not save encrypted Makeover data on this device.</string>
+    <string name="makeover_notice_delete_failed">Could not remove the Makeover file.</string>
+    <string name="makeover_notice_dismiss">Dismiss</string>
+
+    <!-- App & limits -->
+    <string name="makeover_writing_heading">Bio and prompts</string>
+    <string name="makeover_app_label">App</string>
+    <string name="makeover_custom_app_label">App name</string>
+    <string name="makeover_custom_app_hint">e.g. Coffee Meets Bagel</string>
+    <string name="makeover_limits_note">Starting limits are approximate because apps change them. You can edit either limit below.</string>
+    <string name="makeover_bio_limit_label">Bio limit</string>
+    <string name="makeover_prompt_limit_label">Prompt limit</string>
+    <string name="makeover_char_count">%1$d / %2$d characters</string>
+
+    <!-- Bio & prompts -->
+    <string name="makeover_bio_label">Bio</string>
+    <string name="makeover_bio_hint">Write or paste your bio here</string>
+    <string name="makeover_prompts_heading">Prompt answers</string>
+    <string name="makeover_add_prompt">Add prompt</string>
+    <string name="makeover_remove_prompt">Remove</string>
+    <string name="makeover_prompt_question_label">Prompt question</string>
+    <string name="makeover_prompt_answer_label">Your answer</string>
+    <string name="makeover_live_tips_heading">Live tips</string>
+    <string name="makeover_live_tips_none">Looking good — no writing flags for this entry.</string>
+    <string name="makeover_severity_caution">Caution</string>
+    <string name="makeover_severity_info">Tip</string>
+
+    <!-- Lineup summary -->
+    <string name="makeover_photos_heading">Photo lineup summary (optional)</string>
+    <string name="makeover_photos_note">Leave this blank if you only want writing checks. Add at least two photos to score photo readiness.</string>
+    <string name="makeover_add_photo">Add photo slot</string>
+    <string name="makeover_photo_slot_title">Photo %1$d</string>
+    <string name="makeover_photo_solo_face">Alone with clear face</string>
+    <string name="makeover_photo_duplicate">Looks like another photo</string>
+    <string name="makeover_photo_clarity_label">Clarity and lighting</string>
+    <string name="makeover_clarity_clear">Sharp &amp; well-lit</string>
+    <string name="makeover_clarity_okay">Okay</string>
+    <string name="makeover_clarity_blurry">Blurry or dim</string>
+    <string name="makeover_photo_categories_label">What it shows</string>
+    <string name="makeover_cat_primary">Main</string>
+    <string name="makeover_cat_everyday">Everyday</string>
+    <string name="makeover_cat_full_body">Full body</string>
+    <string name="makeover_cat_hobbies">Hobbies</string>
+    <string name="makeover_cat_travel">Travel</string>
+    <string name="makeover_cat_sports">Sports &amp; fitness</string>
+    <string name="makeover_cat_pets">Pets</string>
+    <string name="makeover_cat_outdoors">Outdoors</string>
+    <string name="makeover_cat_formal">Work / dressy</string>
+    <string name="makeover_cat_social">Friends / social</string>
+    <string name="makeover_cat_vibe">Vibe</string>
+    <string name="makeover_cat_custom">Other</string>
+
+    <!-- Report card -->
+    <string name="makeover_report_heading">Readiness report</string>
+    <string name="makeover_score_photos">Photos</string>
+    <string name="makeover_score_writing">Writing</string>
+    <string name="makeover_score_overall">Overall</string>
+    <string name="makeover_score_value">%1$d / 100</string>
+    <string name="makeover_not_enough_data">Not enough data</string>
+    <string name="makeover_photos_missing_note">Add at least two photos in the lineup summary to score photos and overall readiness.</string>
+    <string name="makeover_priorities_heading">What to fix first</string>
+    <string name="makeover_priorities_none">No top fixes flagged right now.</string>
+    <string name="makeover_priority_item">%1$d. %2$s</string>
+    <string name="makeover_priority_photo_prefix">Photo %1$d: %2$s</string>
+    <string name="makeover_section_photos">Photos</string>
+    <string name="makeover_section_writing">Writing</string>
+    <string name="makeover_disclaimer">Readiness checks craft and variety — it isn\'t attractiveness and doesn\'t predict matches.</string>
+
+    <!-- Save & compare reports -->
+    <string name="makeover_snapshots_heading">Saved reports &amp; progress</string>
+    <string name="makeover_snapshot_label_hint">Optional label (e.g. Before weekend edits)</string>
+    <string name="makeover_save_report">Save report</string>
+    <string name="makeover_compare_pick">Compare current draft with</string>
+    <string name="makeover_diff_heading">Changes since %1$s</string>
+    <string name="makeover_diff_fixed">Fixed (%1$d)</string>
+    <string name="makeover_diff_open">Still open (%1$d)</string>
+    <string name="makeover_diff_new">New (%1$d)</string>
+    <string name="makeover_diff_none">None</string>
+    <string name="makeover_diff_deltas">Score changes: %1$s</string>
+    <string name="makeover_delete">Delete</string>
+
+    <!-- Privacy & reset -->
+    <string name="makeover_privacy_note">Saved drafts and reports are encrypted on this phone only. Nothing is sent to Gemini or any server.</string>
+    <string name="makeover_delete_all">Delete all saved data</string>
+
+    <!-- Delete confirmation dialogs -->
+    <string name="makeover_confirm_delete_one_title">Delete this saved report?</string>
+    <string name="makeover_confirm_delete_one_body">This removes \"%1$s\" from this phone.</string>
+    <string name="makeover_confirm_delete_all_title">Delete all Makeover data?</string>
+    <string name="makeover_confirm_delete_all_body">This permanently removes your saved draft, all saved reports, the encrypted file, and its encryption key.</string>
+    <string name="makeover_confirm_delete_button">Delete</string>
+    <string name="makeover_cancel">Cancel</string>
+</resources>

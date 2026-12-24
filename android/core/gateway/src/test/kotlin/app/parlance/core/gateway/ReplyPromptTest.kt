@@ -87,6 +87,20 @@ class ReplyPromptTest {
     }
 
     @Test
+    fun aTopicIsQuotedOnOneLineAndCanStartAChat() {
+        val prepared = checkNotNull(
+            ReplyRequestBuilder.build(
+                emptyList(), ReplyGoal.KEEP_IT_GOING, ReplyTone.WARM,
+                allowOpenerWithoutChat = true, topic = "Best \"trip\"\nso far?",
+            ),
+        )
+        assertEquals("Best \"trip\" so far?", prepared.topic)
+        assertFalse("trip" in prepared.toString())
+        val prompt = ReplyPrompt.build(emptyList(), ReplyGoal.KEEP_IT_GOING, ReplyTone.WARM, 3, "abc123", topic = prepared.topic)
+        assertTrue("wants to bring this up: \"Best 'trip' so far?\"." in prompt.systemInstruction)
+    }
+
+    @Test
     fun aBlankWritingStyleIsLeftOut() {
         val prepared = ReplyRequestBuilder.build(listOf(them("Hi!")), ReplyGoal.KEEP_IT_GOING, ReplyTone.WARM, writingStyle = " \n ")
         assertEquals(null, prepared?.writingStyle)

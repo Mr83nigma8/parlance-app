@@ -72,6 +72,22 @@ class ReplyViewModelTest {
         ReplyViewModel(repository, reader, handoff, inbox, captures, keyboards, FakeScreenshotPreparer(), FakeMyUsernames(), FakeChatAreaFrames(), EmptyTestVault(), style)
 
     @Test
+    fun aTopicFromAnotherScreenStartsAChatUntilItsLeftOut() {
+        inbox.deliverStart(ReplyStart(person = null, topic = "Best trip so far?"))
+        val viewModel = viewModel()
+        assertEquals("Best trip so far?", viewModel.state.topic)
+        assertNull("Handed over once", inbox.takeStart())
+
+        viewModel.onGetReplies()
+        assertEquals("Best trip so far?", repository.requests.single().topic)
+        assertTrue(repository.requests.single().isOpener)
+
+        viewModel.onRemoveTopic()
+        assertTrue(viewModel.state.ideasAreStale)
+        assertFalse("Nothing left to ask about", viewModel.state.canAsk)
+    }
+
+    @Test
     fun ideasAreAskedForInTheOwnersStyleAndStillComeWithoutIt() {
         val styled = viewModel { "Short messages, mostly lowercase." }
         styled.onConversationChange("Them: Free on Friday?")

@@ -97,6 +97,8 @@
 
     <!-- Profile-before-chat openers (issue #62). -->
     <string name="reply_start_conversation">Start the conversation</string>
+    <string name="reply_topic">Bring up: %1$s</string>
+    <string name="reply_topic_remove">Leave out</string>
     <string name="reply_loading_openers">Getting opener ideas…</string>
     <string name="reply_opener_hint_with_details">No chat yet — Parlance will suggest openers using %1$s\'s confirmed profile details.</string>
     <string name="reply_opener_hint_empty">No chat yet — tap Start the conversation for opener ideas, or add details for %1$s in People first.</string>

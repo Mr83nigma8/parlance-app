@@ -18,8 +18,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -93,6 +93,7 @@ object ReplyScreenTags {
     const val NAMES = "reply_names"
     const val NAMES_WARNING = "reply_names_warning"
     const val GET_IDEAS = "reply_get_ideas"
+    const val TOPIC = "reply_topic"
     const val OPENER_HINT = "reply_opener_hint"
     const val PROBLEM = "reply_problem"
 
@@ -314,6 +315,7 @@ fun ReplyScreen(
         onRetryPeopleList = viewModel::onRetryPeopleList,
         onSelectPerson = viewModel::onSelectPerson,
         onClearPerson = viewModel::onClearPerson,
+        onRemoveTopic = viewModel::onRemoveTopic,
         onToggleMaskPersonName = viewModel::onToggleMaskPersonName,
         onConfirmDetectedPerson = viewModel::onConfirmDetectedPerson,
         onDismissDetectedPerson = viewModel::onDismissDetectedPerson,
@@ -365,6 +367,7 @@ private fun ReplyContent(
     onRetryPeopleList: () -> Unit,
     onSelectPerson: (ConnectionId) -> Unit,
     onClearPerson: () -> Unit,
+    onRemoveTopic: () -> Unit,
     onToggleMaskPersonName: (Boolean) -> Unit,
     onConfirmDetectedPerson: () -> Unit,
     onDismissDetectedPerson: () -> Unit,
@@ -458,6 +461,17 @@ private fun ReplyContent(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    val topic = state.topic
+                    if (topic != null) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = stringResource(R.string.reply_topic, topic),
+                                style = MaterialTheme.typography.bodyMedium,
+                                modifier = Modifier.weight(1f).testTag(ReplyScreenTags.TOPIC),
+                            )
+                            TextButton(onClick = onRemoveTopic) { Text(stringResource(R.string.reply_topic_remove)) }
+                        }
+                    }
                     val selectedPerson = state.selectedPerson
                     if (state.isOpenerMode && selectedPerson != null) {
                         Text(

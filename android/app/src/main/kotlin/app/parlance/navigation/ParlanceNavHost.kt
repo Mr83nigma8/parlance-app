@@ -18,6 +18,7 @@ import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import app.parlance.R
+import app.parlance.di.deliverReplyStart
 import app.parlance.di.openNotificationSettings
 import app.parlance.di.setupStatus
 import app.parlance.feature.assist.openAppearOnTopSettings
@@ -32,17 +33,28 @@ import app.parlance.feature.dashboard.DashboardRoute
 import app.parlance.feature.dashboard.DashboardScreen
 import app.parlance.feature.dates.DatesRoute
 import app.parlance.feature.dates.DatesScreen
+import app.parlance.feature.faceoff.FaceOffRoute
+import app.parlance.feature.faceoff.FaceOffScreen
 import app.parlance.feature.insights.InsightsRoute
 import app.parlance.feature.insights.InsightsScreen
+import app.parlance.feature.keepintouch.KeepInTouchRoute
+import app.parlance.feature.keepintouch.KeepInTouchScreen
 import app.parlance.feature.keyboard.openKeyboardList
+import app.parlance.feature.keyboardrules.KeyboardRulesRoute
+import app.parlance.feature.keyboardrules.KeyboardRulesScreen
+import app.parlance.feature.makeover.MakeoverRoute
+import app.parlance.feature.makeover.MakeoverScreen
 import app.parlance.feature.photos.PhotosRoute
 import app.parlance.feature.photos.PhotosScreen
+import app.parlance.feature.planfinder.PlanFinderRoute
+import app.parlance.feature.planfinder.PlanFinderScreen
 import app.parlance.feature.pose.PoseRoute
 import app.parlance.feature.pose.PoseScreen
 import app.parlance.feature.recording.RecordingRoute
 import app.parlance.feature.recording.RecordingScreen
 import app.parlance.feature.reply.ReplyRoute
 import app.parlance.feature.reply.ReplyScreen
+import app.parlance.feature.reply.ReplyStart
 import app.parlance.feature.safedate.SafeDateRoute
 import app.parlance.feature.safedate.SafeDateScreen
 import app.parlance.feature.settings.OpenSettingsButton
@@ -52,6 +64,8 @@ import app.parlance.feature.setup.SetupRoute
 import app.parlance.feature.setup.SetupScreen
 import app.parlance.feature.studio.StudioRoute
 import app.parlance.feature.studio.StudioScreen
+import app.parlance.feature.topics.TopicsRoute
+import app.parlance.feature.topics.TopicsScreen
 import app.parlance.feature.voice.VoiceRoute
 import app.parlance.feature.voice.VoiceScreen
 import app.parlance.feature.welcome.HomeLink
@@ -128,6 +142,8 @@ fun ParlanceNavHost(
                                     listOf(
                                         HomeLink(stringResource(R.string.home_chat_check)) { open(ChatCheckRoute) },
                                         HomeLink(stringResource(R.string.home_voice)) { open(VoiceRoute) },
+                                        HomeLink(stringResource(R.string.home_topics)) { open(TopicsRoute) },
+                                        HomeLink(stringResource(R.string.home_keep_in_touch)) { open(KeepInTouchRoute) },
                                     ),
                                 ),
                                 HomeSection(
@@ -135,6 +151,7 @@ fun ParlanceNavHost(
                                     listOf(
                                         HomeLink(stringResource(R.string.home_dashboard)) { open(DashboardRoute) },
                                         HomeLink(stringResource(R.string.home_dates)) { open(DatesRoute) },
+                                        HomeLink(stringResource(R.string.home_plan_finder)) { open(PlanFinderRoute) },
                                         HomeLink(stringResource(R.string.home_safe_date)) { open(SafeDateRoute) },
                                     ),
                                 ),
@@ -144,6 +161,8 @@ fun ParlanceNavHost(
                                         HomeLink(stringResource(R.string.home_photos)) { open(PhotosRoute) },
                                         HomeLink(stringResource(R.string.home_studio)) { open(StudioRoute) },
                                         HomeLink(stringResource(R.string.home_camera)) { open(PoseRoute) },
+                                        HomeLink(stringResource(R.string.home_face_off)) { open(FaceOffRoute) },
+                                        HomeLink(stringResource(R.string.home_makeover)) { open(MakeoverRoute) },
                                         HomeLink(stringResource(R.string.home_insights)) { open(InsightsRoute) },
                                     ),
                                 ),
@@ -151,6 +170,7 @@ fun ParlanceNavHost(
                                     stringResource(R.string.home_section_app),
                                     listOf(
                                         HomeLink(stringResource(R.string.home_setup)) { open(SetupRoute) },
+                                        HomeLink(stringResource(R.string.home_keyboard_rules)) { open(KeyboardRulesRoute) },
                                         HomeLink(stringResource(R.string.home_backup)) { open(BackupRoute) },
                                     ),
                                 ),
@@ -207,6 +227,42 @@ fun ParlanceNavHost(
                 // Backup and restore (issue #159).
                 BackupRoute -> NavEntry(key) {
                     BackupScreen(onBack = goBack)
+                }
+                // Something to ask about, and who to message next (issues #166 and #163).
+                TopicsRoute -> NavEntry(key) {
+                    val context = LocalContext.current
+                    TopicsScreen(
+                        onBack = goBack,
+                        onUseInReply = { text, person ->
+                            context.deliverReplyStart(ReplyStart(person, text))
+                            open(ReplyRoute)
+                        },
+                    )
+                }
+                KeepInTouchRoute -> NavEntry(key) {
+                    val context = LocalContext.current
+                    KeepInTouchScreen(
+                        onBack = goBack,
+                        onOpenReply = { person ->
+                            context.deliverReplyStart(ReplyStart(person))
+                            open(ReplyRoute)
+                        },
+                    )
+                }
+                // From a message to the calendar (issue #168).
+                PlanFinderRoute -> NavEntry(key) {
+                    PlanFinderScreen(onBack = goBack)
+                }
+                // The better of two photos, and the whole profile (issues #164 and #158).
+                FaceOffRoute -> NavEntry(key) {
+                    FaceOffScreen(onBack = goBack)
+                }
+                MakeoverRoute -> NavEntry(key) {
+                    MakeoverScreen(onBack = goBack)
+                }
+                // Where the keyboard may insert a reply (issue #167).
+                KeyboardRulesRoute -> NavEntry(key) {
+                    KeyboardRulesScreen(onBack = goBack)
                 }
                 // Check-ins during a date (issue #160).
                 SafeDateRoute -> NavEntry(key) {

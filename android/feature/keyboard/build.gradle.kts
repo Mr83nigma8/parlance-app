@@ -18,6 +18,7 @@ tasks.withType<Test>().configureEach {
 }
 
 dependencies {
+    implementation(libs.kotlinx.coroutines.android)
     // ReplyHandoff: the chosen reply, in memory only.
     implementation(project(":core:common"))
 
