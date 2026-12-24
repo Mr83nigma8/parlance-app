@@ -34,6 +34,7 @@ import kotlinx.coroutines.delay
 fun SafeDateScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
     val model = hiltViewModel<SafeDateViewModel>()
     val context = LocalContext.current
+    val message = stringResource(R.string.safedate_sms)
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { model.activate() }
     val owner = LocalLifecycleOwner.current
     LaunchedEffect(owner, model) {
@@ -57,7 +58,7 @@ fun SafeDateScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
         act = { model.sync(it) },
         contact = { phone ->
             try {
-                context.startActivity(draftIntent(phone, context.getString(R.string.safedate_sms)))
+                context.startActivity(draftIntent(phone, message))
             } catch (_: Exception) { model.error = R.string.safedate_no_app }
         },
         modifier = modifier,
