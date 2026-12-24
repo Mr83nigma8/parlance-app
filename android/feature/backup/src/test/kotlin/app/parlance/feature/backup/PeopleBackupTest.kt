@@ -1,5 +1,6 @@
 package app.parlance.feature.backup
 
+import app.parlance.core.backupparts.restoredKeys
 import app.parlance.core.model.FactCategory
 import app.parlance.core.model.Provenance
 import kotlinx.coroutines.runBlocking
@@ -23,6 +24,31 @@ class PeopleBackupTest {
     fun close() {
         old.close()
         new.close()
+    }
+
+    @Test
+    fun onlyFreshIdsCarryMarksEvenWithThreeIdenticalNames() {
+        val left = old.add("Orla Testwell", "orla.left").value
+        val right = old.add("Orla Testwell", "orla.right").value
+        val here = new.add("Orla Testwell", "orla.here").value
+        val marks = mapOf(left to "left", right to "right", "missing" to "orphan", "" to "general")
+        val mapping = mutableMapOf<String, String>()
+        runBlocking {
+            val records = PeopleBackup(old.vault).read()
+            val destination = PeopleBackup(new.vault)
+            destination.restore(records, onAdded = { from, to -> mapping[from] = to }) { _, _ -> }
+            val ids = destination.read().handles.associate { it.handle to it.personId }
+            assertEquals(mapOf(left to ids.getValue("orla.left"), right to ids.getValue("orla.right")), mapping)
+            assertFalse(here in mapping.values)
+            assertEquals(
+                mapOf(ids.getValue("orla.left") to "left", ids.getValue("orla.right") to "right", "" to "general"),
+                marks.restoredKeys(mapping, general = ""),
+            )
+            mapping.clear()
+            destination.restore(records, onAdded = { from, to -> mapping[from] = to }) { _, _ -> }
+            assertTrue(mapping.isEmpty())
+            assertTrue(marks.restoredKeys(mapping).isEmpty())
+        }
     }
 
     private fun move(): RestoreResult = runBlocking {

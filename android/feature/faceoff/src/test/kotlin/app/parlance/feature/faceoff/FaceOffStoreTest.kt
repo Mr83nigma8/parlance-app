@@ -26,6 +26,22 @@ class FaceOffStoreTest {
         ),
     )
 
+    @Test
+    fun backupContainsOnlyRankingsAndLeavesActiveRoundAlone() = runBlocking {
+        val store = open()
+        val part = RankingsBackupModule.part(store)
+        val round = Round(3, Purpose.ACTIVITY, true)
+        val result = Ranking(123L, Purpose.MAIN, 3, listOf(2, 1, 3), 3)
+        store.update { Archive(round) }
+        assertTrue(part.export() == null)
+        store.update { it.copy(rankings = listOf(result)) }
+        val bytes = checkNotNull(part.export())
+        assertFalse(bytes.decodeToString().contains(round.id))
+        store.update { Archive(round) }
+        assertTrue(part.restore(bytes))
+        assertEquals(Archive(round, listOf(result)), store.load())
+    }
+
     @After
     fun cleanUp() {
         folder.deleteRecursively()

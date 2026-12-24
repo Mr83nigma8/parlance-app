@@ -68,6 +68,19 @@ class EncryptedKeyboardRulesStoreTest {
     )
 
     @Test
+    fun backupPartUsesTheEncryptedStoreAndRespectsReplace() = runTest {
+        val source = KeyboardRulesRepository(store())
+        val part = KeyboardRulesBackupModule.part(source)
+        val original = KeyboardPolicyRules.EMPTY.setRule("com.example.notes", AppKeyboardMode.Blocked)
+        assertTrue(source.save(original))
+        val bytes = checkNotNull(part.export())
+        assertFalse(part.restore(bytes))
+        assertTrue(source.save(KeyboardPolicyRules.EMPTY))
+        assertTrue(part.restore(bytes))
+        assertEquals(original, source.load())
+    }
+
+    @Test
     fun missingFileReturnsEmptyWithoutTouchingKeystore() = runTest {
         assertEquals(KeyboardPolicyRules.EMPTY, store().load())
         assertEquals(0, keyRequests)

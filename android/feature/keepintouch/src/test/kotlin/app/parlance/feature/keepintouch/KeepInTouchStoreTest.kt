@@ -26,6 +26,23 @@ class KeepInTouchStoreTest {
         ),
     )
 
+    @Test
+    fun turnsAndShownFollowOnlyRestoredIds() = runBlocking {
+        val store = open()
+        val part = KeepInTouchBackupModule.part(store)
+        val first = Turn(123L, 1)
+        val second = Turn(456L, 2)
+        val original = Tracker(mapOf("old" to first, "lost" to second), shown = setOf("old", "lost"))
+        store.update { original }
+        val bytes = checkNotNull(part.export())
+        val ids = mapOf("old" to "new")
+        assertFalse(part.restore(bytes, ids))
+        assertFalse(part.restore(bytes, emptyMap(), replace = true))
+        assertEquals(original, store.load())
+        assertTrue(part.restore(bytes, ids, replace = true))
+        assertEquals(Tracker(mapOf("new" to first), shown = setOf("new")), store.load())
+    }
+
     @After
     fun cleanUp() {
         folder.deleteRecursively()

@@ -81,6 +81,20 @@ class EncryptedMakeoverStoreTest {
     )
 
     @Test
+    fun backupRestoresReportsWithoutTheOriginalDraft() = runTest {
+        val store = store()
+        val part = ReportsBackupModule.part(store)
+        val original = sampleState()
+        assertTrue(store.save(original))
+        val bytes = checkNotNull(part.export())
+        assertFalse(bytes.decodeToString().contains("Harbor Town"))
+        val local = StoredMakeoverState(draft = StoredMakeoverDraft(bioText = "TEST DATA local"))
+        assertTrue(store.save(local))
+        assertTrue(part.restore(bytes))
+        assertEquals(local.copy(snapshots = original.snapshots), store.load())
+    }
+
+    @Test
     fun missingFileReturnsEmptyStateWithoutTouchingKeystore() = runTest {
         assertEquals(StoredMakeoverState(), store().load())
         assertEquals(0, keyRequests)

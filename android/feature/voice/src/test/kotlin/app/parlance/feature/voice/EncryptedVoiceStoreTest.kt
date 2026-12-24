@@ -60,6 +60,19 @@ class EncryptedVoiceStoreTest {
     }
 
     @Test
+    fun backupPartUsesTheEncryptedStoreAndRespectsReplace() = runBlocking {
+        val source = repository()
+        val part = WritingStylesBackupModule.part(source)
+        val original = StoredVoiceLibrary(paused = true)
+        assertTrue(source.save(original))
+        val bytes = checkNotNull(part.export())
+        assertFalse(part.restore(bytes))
+        assertTrue(source.save(StoredVoiceLibrary()))
+        assertTrue(part.restore(bytes))
+        assertEquals(original, source.load())
+    }
+
+    @Test
     fun emptyStoreReturnsEmptyLibraryWithoutTouchingKeystore() = runBlocking {
         assertEquals(StoredVoiceLibrary(), store().load())
         assertEquals(0, keyAsked)

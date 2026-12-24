@@ -29,7 +29,7 @@ internal data class Marks(val byTitle: Map<String, Mark> = emptyMap()) {
 }
 
 @Serializable
-private data class Book(val lists: Map<String, Marks> = emptyMap()) {
+internal data class Book(val lists: Map<String, Marks> = emptyMap()) {
     override fun toString() = "Book()"
 }
 
@@ -72,6 +72,16 @@ internal class IdeaStore(
             if (titles.isEmpty()) lists.remove(key) else lists[key] = updated
             write(Book(lists))
             updated
+        }
+    }
+
+    internal suspend fun forBackup(): Book = withContext(Dispatchers.IO) { mutex.withLock { read() } }
+
+    internal suspend fun restore(book: Book): Boolean = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            read() // Refuse to overwrite an unreadable store.
+            write(book)
+            true
         }
     }
 

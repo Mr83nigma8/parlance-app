@@ -35,6 +35,21 @@ class ReminderCenterTest {
     }
 
     @Test
+    fun backupRemapsPeopleAndKeepsGeneralRemindersWithoutDeliveringDuringPreview() {
+        val first = testReminder("a", "2026-12-23T13:00", "old")
+        val second = testReminder("b", "2026-12-23T14:00")
+        world.save { it.copy(reminders = listOf(first, second, first.copy(id = "c", personId = "lost"))) }
+        val part = RemindersBackupModule.part(world.center)
+        val bytes = runBlocking { checkNotNull(part.export()) }
+        assertTrue(world.notifier.shown.isEmpty())
+        world.save { it.copy(notificationsOn = false, reminders = emptyList()) }
+        runBlocking {
+            assertTrue(part.restore(bytes, mapOf("old" to "fresh")))
+            assertEquals(listOf(first.copy(personId = "fresh"), second), world.center.backupReminders())
+        }
+    }
+
+    @Test
     fun aReminderIsShownDiscreetlyOnceAndTheNextAlarmIsSet() {
         world.save { it.copy(reminders = listOf(testReminder("a", "2026-12-23T13:00"))) }
         wake()
