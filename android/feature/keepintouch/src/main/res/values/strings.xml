@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="keepintouch_title">Keep in touch</string>
+    <string name="keepintouch_back">Back</string>
+    <string name="keepintouch_people">Choose from People</string>
+    <string name="keepintouch_explain">Record who wrote last. No message text is saved.</string>
+    <string name="keepintouch_none">Add someone in People first.</string>
+    <string name="keepintouch_empty">Pick someone and record a message to get started.</string>
+    <string name="keepintouch_add">Record a message</string>
+    <string name="keepintouch_cancel">Cancel</string>
+    <string name="keepintouch_me">I just wrote</string>
+    <string name="keepintouch_them">They just wrote</string>
+    <string name="keepintouch_older">Earlier time (YYYY-MM-DD HH:mm)</string>
+    <string name="keepintouch_past_me">I wrote then</string>
+    <string name="keepintouch_past_them">They wrote then</string>
+    <string name="keepintouch_invalid">Use local 24-hour time, after the last entry and no later than now.</string>
+    <string name="keepintouch_unavailable">Couldn’t open this list. Your saved information hasn’t been replaced.</string>
+    <string name="keepintouch_retry">Retry</string>
+    <string name="keepintouch_snooze">Snooze for a day</string>
+    <string name="keepintouch_done">Done for now</string>
+    <string name="keepintouch_resume">Resume</string>
+    <string name="keepintouch_remove">Remove from list</string>
+    <string name="keepintouch_your_turn">They wrote last</string>
+    <string name="keepintouch_planned">Plans</string>
+    <string name="keepintouch_waiting">Waiting for a reply</string>
+    <string name="keepintouch_quiet">Quiet conversations</string>
+    <string name="keepintouch_paused">On hold</string>
+    <string name="keepintouch_paused_done">Done for now</string>
+    <string name="keepintouch_paused_until">Snoozed until %1$s</string>
+    <string name="keepintouch_question">They asked a question.</string>
+    <string name="keepintouch_their_last">Their message is the most recent.</string>
+    <string name="keepintouch_plan">There’s a plan you could confirm.</string>
+    <string name="keepintouch_after">You’ve met and they wrote last.</string>
+    <string name="keepintouch_wait">You wrote last. It’s fine to leave it there.</string>
+    <string name="keepintouch_silence">It’s been quiet for a while.</string>
+    <string name="keepintouch_space">You’ve already followed up. Give them space.</string>
+    <string name="keepintouch_suggested">An option for today</string>
+    <string name="keepintouch_last_me">You wrote · %1$s</string>
+    <string name="keepintouch_last_them">They wrote · %1$s</string>
+    <string name="keepintouch_number">Person %1$d</string>
+    <string name="keepintouch_recording">Record a message for %1$s</string>
+    <string name="keepintouch_loading">Opening list…</string>
+    <string name="keepintouch_refresh">Refresh</string>
+</resources>
