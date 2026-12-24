@@ -421,4 +421,67 @@ class ConversationStitcherTest {
             assertTrue("Took $millis ms", millis < 1_000)
         }
     }
+
+    @Test fun repeatedShortMessagesJoinIdenticallyUpwardAndDownward() {
+        val conversation = listOf(
+            msg("Which movie tonight?", me),
+            msg("ok", them),
+            msg("haha", them),
+            msg("yes", me),
+            msg("Wait, the sci-fi one?", me),
+            msg("ok", them),
+            msg("yep", them),
+            msg("sounds good", me),
+            msg("haha", them),
+            msg("ok", me),
+            msg("Leave around seven?", me),
+            msg("yes", them),
+            msg("sounds good", them),
+            msg("ok", me),
+        )
+        val downward = listOf(
+            ReadBatch(conversation.subList(0, 6)),
+            ReadBatch(conversation.subList(3, 10)),
+            ReadBatch(conversation.subList(7, 14)),
+        )
+        val upward = downward.reversed()
+
+        val downResult = ConversationStitcher.stitch(downward)
+        val upResult = ConversationStitcher.stitch(upward)
+
+        assertEquals(ScrollDirection.DOWN, downResult.direction)
+        assertEquals(ScrollDirection.UP, upResult.direction)
+        assertEquals(emptyList<Int>(), downResult.gaps)
+        assertEquals(emptyList<Int>(), upResult.gaps)
+        assertEquals(conversation.map { it.text }, downResult.texts())
+        assertEquals(conversation.map { it.text }, upResult.texts())
+        assertEquals(conversation.map { it.sender }, downResult.messages.map { it.sender })
+        assertEquals(conversation.map { it.sender }, upResult.messages.map { it.sender })
+    }
+
+    @Test fun repeatedShortMessagesOnlyOverlapKeepGapInBothDirections() {
+        val earlier = words("Ready for coffee?", "ok", "haha", "ok")
+        val later = words("ok", "haha", "ok", "See you at noon")
+
+        val down = ConversationStitcher.stitch(listOf(earlier, later))
+        val up = ConversationStitcher.stitch(listOf(later, earlier), direction = ScrollDirection.UP)
+
+        assertEquals(listOf(4), down.gaps)
+        assertEquals(listOf(4), up.gaps)
+        assertEquals(listOf("Ready for coffee?", "ok", "haha", "ok", "ok", "haha", "ok", "See you at noon"), down.texts())
+        assertEquals(listOf("Ready for coffee?", "ok", "haha", "ok", "ok", "haha", "ok", "See you at noon"), up.texts())
+    }
+
+    @Test fun repeatedShortMessageAdjacentToOverlapSurvivesUpwardAndDownward() {
+        val earlier = words("Meet by the fountain?", "ok", "haha")
+        val later = words("Meet by the fountain?", "ok", "haha", "haha", "ok", "Bringing snacks")
+
+        val down = ConversationStitcher.stitch(listOf(earlier, later))
+        val up = ConversationStitcher.stitch(listOf(later, earlier))
+
+        assertEquals(emptyList<Int>(), down.gaps)
+        assertEquals(emptyList<Int>(), up.gaps)
+        assertEquals(listOf("Meet by the fountain?", "ok", "haha", "haha", "ok", "Bringing snacks"), down.texts())
+        assertEquals(listOf("Meet by the fountain?", "ok", "haha", "haha", "ok", "Bringing snacks"), up.texts())
+    }
 }

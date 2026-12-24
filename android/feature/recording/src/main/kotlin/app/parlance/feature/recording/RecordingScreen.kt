@@ -128,9 +128,16 @@ fun RecordingScreen(
             RecordingStep.PICK -> Page { PickStep(viewModel, choose) }
             RecordingStep.FINDING_FRAMES -> Page {
                 val percent = (viewModel.progress * 100).toInt()
+                val secondsLeft = viewModel.findingSecondsLeft
+                val timeLeft = when {
+                    secondsLeft == null -> null
+                    secondsLeft < 60L -> stringResource(R.string.recording_time_left_seconds, secondsLeft)
+                    secondsLeft < 90L -> stringResource(R.string.recording_time_left_one_minute)
+                    else -> stringResource(R.string.recording_time_left_minutes, (secondsLeft + 30L) / 60L)
+                }
                 Working(
                     text = stringResource(R.string.recording_finding, percent),
-                    note = stringResource(R.string.recording_finding_note),
+                    note = listOfNotNull(timeLeft, stringResource(R.string.recording_finding_note)).joinToString(" "),
                     progress = viewModel.progress,
                     onCancel = { viewModel.onBack() },
                 )

@@ -132,6 +132,10 @@ class RecordingViewModel @Inject constructor(
     /** 0 to 1 while frames are being found. */
     internal var progress by mutableStateOf(0f)
         private set
+
+    /** Rough seconds left while frames are being found, or null until enough looks complete. */
+    internal var findingSecondsLeft by mutableStateOf<Long?>(null)
+        private set
     internal var frames by mutableStateOf<List<RecordedFrame>>(emptyList())
         private set
     internal var leftOut by mutableStateOf(0)
@@ -189,10 +193,17 @@ class RecordingViewModel @Inject constructor(
         if (video == null || step != RecordingStep.PICK) return
         notice = null
         progress = 0f
+        findingSecondsLeft = null
         step = RecordingStep.FINDING_FRAMES
         job = viewModelScope.launch {
             val limits = if (forStyle) FrameLimits.WHOLE_CONVERSATION else FrameLimits.USUAL
-            val result = recordingFrames.from(video, limits) { progress = it }
+            val result = recordingFrames.from(
+                video = video,
+                limits = limits,
+                onProgress = { progress = it },
+                onSecondsLeft = { findingSecondsLeft = it },
+            )
+            findingSecondsLeft = null
             when (result) {
                 is FramesResult.Found -> {
                     frames = result.frames
@@ -212,6 +223,7 @@ class RecordingViewModel @Inject constructor(
     }
 
     private fun backToPick(why: RecordingNotice?) {
+        findingSecondsLeft = null
         forgetFrames()
         notice = why
         step = RecordingStep.PICK
