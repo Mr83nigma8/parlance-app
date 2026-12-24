@@ -27,6 +27,9 @@
     <!-- Working. -->
     <string name="recording_finding">Finding clear pictures: %1$d%%</string>
     <string name="recording_finding_note">This happens on your phone and can take a minute or two for a long recording. Keep Parlance open.</string>
+    <string name="recording_time_left_seconds">About %1$d seconds left.</string>
+    <string name="recording_time_left_one_minute">About 1 minute left.</string>
+    <string name="recording_time_left_minutes">About %1$d minutes left.</string>
     <string name="recording_reading">Gemini is reading: part %1$d of %2$d</string>
 
     <!-- Checking the pictures. -->

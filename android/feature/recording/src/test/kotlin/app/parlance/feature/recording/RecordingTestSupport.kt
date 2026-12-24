@@ -51,6 +51,7 @@ internal fun ScreenshotReading.frameNumbers(): List<Int> =
 internal class RecordingTestWorld : AutoCloseable {
     var found: FramesResult = FramesResult.Found(testFrames(3), leftOut = 0)
     var findingGate: CompletableDeferred<Unit>? = null
+    var findingSecondsLeft: Long? = null
     val chatReadings = mutableListOf<List<Int>>()
     val profileReadings = mutableListOf<List<Int>>()
     var chatAnswer: (List<Int>) -> ChatReadOutcome = { ChatReadOutcome.NothingFound }
@@ -73,9 +74,18 @@ internal class RecordingTestWorld : AutoCloseable {
 
     fun viewModel() = RecordingViewModel(
         recordingFrames = object : RecordingFrames {
-            override suspend fun from(video: Uri, limits: FrameLimits, onProgress: (Float) -> Unit): FramesResult {
+            override suspend fun from(video: Uri, limits: FrameLimits, onProgress: (Float) -> Unit): FramesResult =
+                from(video, limits, onProgress, {})
+
+            override suspend fun from(
+                video: Uri,
+                limits: FrameLimits,
+                onProgress: (Float) -> Unit,
+                onSecondsLeft: (Long?) -> Unit,
+            ): FramesResult {
                 this@RecordingTestWorld.limits = limits
                 onProgress(0.5f)
+                onSecondsLeft(findingSecondsLeft)
                 findingGate?.await()
                 return found
             }
