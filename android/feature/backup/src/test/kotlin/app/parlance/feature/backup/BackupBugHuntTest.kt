@@ -6,8 +6,9 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import app.parlance.core.backupparts.BackupPart
 import app.parlance.core.backupparts.StoredPart
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
-import kotlinx.coroutines.CompletableDeferred
+import java.util.concurrent.atomic.AtomicReference
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -90,19 +91,23 @@ class BackupBugHuntTest {
 
     @Test
     fun closingScreenMidRestoreDoesNotZeroPartBytesWhileRestoreIsReading() {
-        val started = CompletableDeferred<Unit>()
-        val release = CompletableDeferred<Unit>()
-        var observed = ""
+        val started = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val finished = CountDownLatch(1)
+        val observed = AtomicReference("")
         var savedValue = "TEST DATA intact payload"
         val slowPart = object : BackupPart {
             override val id: String = "voice"
             override val version: Int = 1
             override suspend fun export(): ByteArray? = savedValue.takeIf { it.isNotEmpty() }?.encodeToByteArray()
             override suspend fun restore(bytes: ByteArray, people: Map<String, String>, replace: Boolean): Boolean {
-                started.complete(Unit)
-                release.await()
-                observed = bytes.decodeToString(throwOnInvalidSequence = true)
-                savedValue = observed
+                started.countDown()
+                // Simulate blocking disk/decode work on Dispatchers.IO while onCleared() runs on main.
+                release.await(10, TimeUnit.SECONDS)
+                val decoded = bytes.decodeToString(throwOnInvalidSequence = true)
+                observed.set(decoded)
+                savedValue = decoded
+                finished.countDown()
                 return true
             }
         }
@@ -128,24 +133,15 @@ class BackupBugHuntTest {
         model.choosePart("voice", true)
         model.onRestore()
 
-        val waitStart = System.nanoTime() + TimeUnit.SECONDS.toNanos(10)
-        while (!started.isCompleted) {
-            check(System.nanoTime() < waitStart) { "Slow part restore never started" }
-            Thread.sleep(5)
-            shadowOf(Looper.getMainLooper()).idle()
-        }
+        assertTrue("Slow part restore never started", started.await(10, TimeUnit.SECONDS))
 
-        // Simulate leaving the screen (calls onCleared -> forgetFile -> opened?.clear()) while restore is paused.
+        // Simulate leaving the screen (calls onCleared -> forgetFile -> opened?.clear()) while IO thread holds bytes.
         store.clear()
-        release.complete(Unit)
+        release.countDown()
 
-        val waitDone = System.nanoTime() + TimeUnit.SECONDS.toNanos(10)
-        while (observed.isEmpty()) {
-            check(System.nanoTime() < waitDone) { "Slow part restore never finished" }
-            Thread.sleep(5)
-        }
-        assertEquals("TEST DATA intact payload", observed)
-        assertFalse(observed.contains('\u0000'))
+        assertTrue("Slow part restore never finished", finished.await(10, TimeUnit.SECONDS))
+        assertEquals("TEST DATA intact payload", observed.get())
+        assertFalse(observed.get().contains('\u0000'))
     }
 
     private companion object {

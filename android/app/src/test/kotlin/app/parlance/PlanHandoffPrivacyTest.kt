@@ -57,11 +57,11 @@ class PlanHandoffPrivacyTest {
     fun systemBackFromPlanFinderReturnsCleanlyAndWelcomePlanFinderStartsBlank() {
         composeRule.onNodeWithText("Get reply ideas").performClick()
         composeRule.onNodeWithTag(ReplyScreenTags.CONVERSATION)
-            .performTextInput("Them: Coffee Friday at 7pm")
+            .performTextInput("Them: Ramen Saturday at 8pm")
         composeRule.onNodeWithTag(ReplyScreenTags.FIND_PLAN).performScrollTo().performClick()
 
         composeRule.waitUntil(timeoutMillis = 5_000) {
-            composeRule.onAllNodesWithText("Coffee Friday at 7pm", substring = true)
+            composeRule.onAllNodesWithText("Ramen Saturday at 8pm", substring = true)
                 .fetchSemanticsNodes().isNotEmpty()
         }
 
@@ -73,6 +73,6 @@ class PlanHandoffPrivacyTest {
         composeRule.runOnUiThread { composeRule.activity.onBackPressedDispatcher.onBackPressed() }
         composeRule.onNodeWithText("Plan finder").performScrollTo().performClick()
         composeRule.onNodeWithText("Plan finder").assertIsDisplayed()
-        composeRule.onNodeWithText("Coffee Friday at 7pm", substring = true).assertDoesNotExist()
+        composeRule.onNodeWithText("Ramen Saturday at 8pm", substring = true).assertDoesNotExist()
     }
 }

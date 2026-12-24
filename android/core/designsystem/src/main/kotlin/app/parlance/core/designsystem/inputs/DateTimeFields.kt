@@ -26,7 +26,8 @@ import java.time.format.FormatStyle
 
 @Composable
 private fun currentLocale(): java.util.Locale =
-    LocalConfiguration.current.locales.takeUnless { it.isEmpty }?.get(0) ?: java.util.Locale.getDefault()
+    LocalConfiguration.current.locales.takeUnless { it.isEmpty }?.get(0)
+        ?: androidx.compose.ui.platform.LocalLocale.current.platformLocale
 
 /** Formatting is local. Stored dates and the calendar's UTC day numbers are separate. */
 @Composable
