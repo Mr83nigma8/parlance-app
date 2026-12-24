@@ -31,6 +31,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeUp
 import androidx.test.platform.app.InstrumentationRegistry
 import app.parlance.core.common.ConversationHandoff
@@ -218,18 +219,29 @@ class ReplyScreenLayoutTest {
         swipeUntilDisplayed(pane, composeRule.onNodeWithText("Specific and warm."))
     }
 
-    /** Swipes up on the scrolling [pane], as a person would, until [target] is on screen. */
+    /** Swipes slowly on the scrolling [pane], as a person would, until [target] is on screen. */
     private fun swipeUntilDisplayed(pane: String, target: SemanticsNodeInteraction) {
         target.assertExists()
         val scroller = composeRule.onNodeWithTag(pane)
         val positions = mutableListOf<Float>()
         repeat(10) {
             if (target.isDisplayed()) return
-            positions += scroller.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value()
-            // Half-screen swipe so consecutive visible windows overlap and never jump over a mid-column node.
+            val pos = scroller.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value()
+            positions += pos
+            // Slow drag (no fling velocity) by ~30% of pane height so viewports overlap and never skip past target.
             scroller.performTouchInput {
-                swipeUp(startY = centerY + height * 0.25f, endY = centerY - height * 0.25f)
+                swipeUp(startY = centerY + height * 0.15f, endY = centerY - height * 0.15f, durationMillis = 1_000L)
             }
+            if (positions.size >= 2 && positions.last() == positions[positions.lastIndex - 1]) return@repeat
+        }
+        repeat(10) {
+            if (target.isDisplayed()) return
+            val pos = scroller.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value()
+            positions += pos
+            scroller.performTouchInput {
+                swipeDown(startY = centerY - height * 0.15f, endY = centerY + height * 0.15f, durationMillis = 1_000L)
+            }
+            if (positions.size >= 2 && positions.last() == positions[positions.lastIndex - 1]) return@repeat
         }
         assertTrue("Swiping $pane didn't bring the node into view; scroll positions $positions", target.isDisplayed())
     }
