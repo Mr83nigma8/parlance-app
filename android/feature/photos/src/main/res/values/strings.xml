@@ -14,7 +14,14 @@
     <!-- Working. -->
     <string name="photos_adding">Adding photo %1$d of %2$d</string>
     <string name="photos_scan_starting">Finding your photos…</string>
-    <string name="photos_scanning">Scanning photo %1$d of %2$d. Keep Parlance open. If it stops, it picks up where it left off.</string>
+    <plurals name="photos_scan_left">
+        <item quantity="one">Scanning · %1$d photo left</item>
+        <item quantity="other">Scanning · %1$d photos left</item>
+    </plurals>
+    <string name="photos_scan_seconds">about %1$d sec</string>
+    <string name="photos_scan_minutes">about %1$d min</string>
+    <string name="photos_scan_hours">about %1$d hr</string>
+    <string name="photos_scan_estimate">%1$s · %2$s</string>
     <string name="photos_checking">Checking photo %1$d of %2$d</string>
     <string name="photos_rating">Gemini is rating: request %1$d of %2$d</string>
     <string name="photos_saving">Saving photo %1$d of %2$d</string>
@@ -60,7 +67,7 @@
     <string name="photos_undo">Undo</string>
 
     <!-- Checking on the phone. -->
-    <string name="photos_check_intro">Scan every photo on this phone, or pick up to %1$d. Parlance leaves out blurry and dark ones and near copies, and suggests the best to add. A first scan can take a while.</string>
+    <string name="photos_check_intro">Scan every photo on this phone, or pick up to %1$d. Parlance leaves out blurry and dark ones and near copies, and suggests the best to add. Keep Parlance open during the scan. If you stop, your next scan resumes from saved results.</string>
     <string name="photos_scan">Scan all my photos</string>
     <string name="photos_face">A face is easy to see.</string>
     <string name="photos_needs_access">Parlance needs access to all your photos to scan them. In its settings, tap Permissions, then Photos and videos, then Always allow all.</string>

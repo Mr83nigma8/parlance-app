@@ -15,6 +15,9 @@ interface PhotoDecoder {
     /** A picked photo's file, or null if it can't be read or is far too big. */
     fun read(photo: Uri): ByteArray?
 
+    /** A private, disposable scan bitmap, downsampled directly from the content address. */
+    fun decodeForScan(photo: Uri): Bitmap?
+
     /** When a picked photo was taken, in epoch milliseconds, if the picker says. */
     fun takenAt(photo: Uri): Long?
 
@@ -26,6 +29,19 @@ interface PhotoDecoder {
 internal class PhonePhotoDecoder(private val context: Context) : PhotoDecoder {
     override fun read(photo: Uri): ByteArray? =
         context.contentResolver.openInputStream(photo)?.use { it.readUpTo(MAX_FILE_BYTES) }
+
+    override fun decodeForScan(photo: Uri): Bitmap =
+        decodeScanSource(ImageDecoder.createSource(context.contentResolver, photo))
+
+    internal fun decodeScanSource(source: ImageDecoder.Source): Bitmap =
+        ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
+            // The header is available before pixel allocation. Keep Android's orientation
+            // and HEIC handling. A partial image must never become a cached successful scan.
+            val target = requireNotNull(scanTarget(info.size.width, info.size.height))
+            decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+            decoder.setTargetSize(target.first, target.second)
+            decoder.setOnPartialImageListener { false }
+        }
 
     override fun takenAt(photo: Uri): Long? = try {
         context.contentResolver.query(photo, arrayOf(MediaStore.MediaColumns.DATE_TAKEN), null, null, null)?.use { row ->

@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.ImageDecoder
 import android.graphics.Paint
 import android.net.Uri
 import app.parlance.core.gateway.CapRecord
@@ -17,6 +18,7 @@ import app.parlance.core.photolib.Category
 import app.parlance.core.photolib.CategoryType
 import app.parlance.core.security.AesGcmKeyWrapper
 import java.io.File
+import java.nio.ByteBuffer
 import java.util.UUID
 import javax.crypto.KeyGenerator
 import kotlin.random.Random
@@ -49,7 +51,20 @@ internal class TestDecoder : PhotoDecoder {
     val taken = HashMap<Uri, Long>()
     val sizesDecoded = mutableListOf<Int>()
 
-    override fun read(photo: Uri): ByteArray? = files[photo]
+    var fileReads = 0
+    var beforeScan: (Uri) -> Unit = {}
+
+    override fun read(photo: Uri): ByteArray? {
+        fileReads++
+        return files[photo]
+    }
+
+    override fun decodeForScan(photo: Uri): Bitmap? {
+        beforeScan(photo)
+        // TEST DATA files are already in memory. Run the same header and size checks.
+        val source = ImageDecoder.createSource(ByteBuffer.wrap(files[photo] ?: return null))
+        return PhonePhotoDecoder(RuntimeEnvironment.getApplication()).decodeScanSource(source)
+    }
 
     override fun takenAt(photo: Uri): Long? = taken[photo]
 

@@ -2,6 +2,7 @@ package app.parlance.feature.photos
 
 import android.graphics.Bitmap
 import android.net.Uri
+import android.os.SystemClock
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -26,9 +27,6 @@ import java.time.Instant
 import java.util.Locale
 import javax.inject.Inject
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -40,7 +38,9 @@ internal enum class PhotosAccess { OPENING, OPEN, LOCKED }
 internal enum class WorkKind { ADDING, CHECKING, SCANNING, RATING, SAVING_TO_GALLERY }
 
 /** The one long job that runs at a time. */
-internal data class Work(val kind: WorkKind, val done: Int, val all: Int)
+internal data class Work(val kind: WorkKind, val done: Int, val all: Int, val secondsLeft: Long? = null) {
+    val remaining: Int get() = (all - done).coerceAtLeast(0)
+}
 
 internal enum class UndoOffer { REMOVED, MOVED }
 
@@ -352,29 +352,44 @@ class PhotosViewModel @Inject constructor(
             val scanned = HashMap(store.loadScan())
             // With access to only some, the others may still be there.
             if (allowed == PhoneAccess.ALL) scanned.keys.retainAll(photos.map { it.key }.toSet())
-            val left = photos.filter { it.key !in scanned }
+            val cached = photos.count { it.key in scanned }
+            val pending = photos.asSequence().filter { it.key !in scanned }.iterator()
+            var attempts = 0
             var unreadable = 0
+            work = Work(WorkKind.SCANNING, cached, photos.size)
+            val started = SystemClock.elapsedRealtime()
             try {
-                left.chunked(SCAN_AT_ONCE).forEachIndexed { index, few ->
-                    work = Work(WorkKind.SCANNING, photos.size - left.size + index * SCAN_AT_ONCE, photos.size)
-                    val results = coroutineScope { few.map { async { store.scan(it.photo) } }.awaitAll() }
-                    few.zip(results).forEach { (photo, result) -> if (result == null) unreadable++ else scanned[photo.key] = result }
-                    if (index % SAVE_SCAN_EVERY == SAVE_SCAN_EVERY - 1) store.saveScan(scanned)
+                store.scanBudget().use { budget ->
+                    scanPending(pending, budget::limit, read = { store.scan(it.photo) }) { photo, result ->
+                        if (result == null) unreadable++ else scanned[photo.key] = result
+                        attempts++
+                        val done = cached + attempts
+                        val seconds = scanSecondsLeft(attempts, photos.size - done, SystemClock.elapsedRealtime() - started)
+                        work = Work(WorkKind.SCANNING, done, photos.size, seconds)
+                        if (attempts % SAVE_SCAN_EVERY == 0) store.saveScan(scanned)
+                    }
                 }
+                val best = store.rankScan(photos, scanned, data.checks.values.map { it.hash }, MOST_SUGGESTED)
+                suggest(best, scanned)
+                unreadable += best.size - candidates.size
             } finally {
                 store.saveScan(scanned)
             }
-            suggest(bestOfScan(photos, scanned, data.checks.values.map { it.hash }, MOST_SUGGESTED), scanned)
             notice = PhotosNotice.Scanned(photos.size, candidates.size, unreadable, onlySome = allowed == PhoneAccess.SOME)
         }
     }
 
     /** Opens a scan's best photos to show them, and ticks the first ones, with a face if any have one. */
-    private suspend fun suggest(best: List<PhonePhoto>, scanned: Map<String, ScannedPhoto>) {
+    private suspend fun suggest(best: List<PhonePhoto>, scanned: MutableMap<String, ScannedPhoto>) {
         candidates = best.mapIndexedNotNull { index, photo ->
             work = Work(WorkKind.CHECKING, index, best.size)
             val face = (scanned[photo.key]?.faces ?: 0) > 0
-            store.check(photo.photo)?.let { Candidate(photo.photo, it.check, it.thumbnail, nearCopy = false, face = face) }
+            val preview = store.scanPreview(photo.photo)
+            if (preview == null) {
+                scanned.remove(photo.key)
+                return@mapIndexedNotNull null
+            }
+            Candidate(photo.photo, preview.check, preview.thumbnail, nearCopy = false, face = face)
         }
         val faces = candidates.filter { it.face }
         chosen = faces.ifEmpty { candidates }.take(SHORTLIST).map { it.photo }.toSet()
@@ -532,8 +547,7 @@ class PhotosViewModel @Inject constructor(
         const val MOST_IN_CATEGORY = 10
         const val SHORTLIST = 10
         const val MOST_SUGGESTED = 60
-        private const val SCAN_AT_ONCE = 4
-        private const val SAVE_SCAN_EVERY = 50
+        private const val SAVE_SCAN_EVERY = 200
         const val UNDO_MILLIS = 30_000L
         private const val MOST_RATINGS = 10
         private const val MAX_CATEGORY_NAME = 40
