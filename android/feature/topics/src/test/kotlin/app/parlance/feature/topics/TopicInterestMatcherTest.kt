@@ -19,8 +19,8 @@ class TopicInterestMatcherTest {
         confirmed: Boolean = true,
         provenance: Provenance = Provenance.USER_ENTERED,
     ) = Fact(
-        id = FactId("fact-1"),
-        connectionId = ConnectionId("conn-1"),
+        id = FactId("00000000-0000-0000-0000-000000000001"),
+        connectionId = ConnectionId("00000000-0000-0000-0000-000000000002"),
         category = category,
         text = text,
         provenance = provenance,
