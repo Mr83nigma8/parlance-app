@@ -64,6 +64,7 @@ class GeminiService internal constructor(
                 nonce = nonce(),
                 profileFacts = request.profileFacts.map { it.copy(text = masker.mask(it.text)) },
                 askForLearnedFacts = request.askForLearnedFacts,
+                writingStyle = request.writingStyle?.let(masker::mask),
             )
             when (val result = http.generateContent(key, suggestionsRequestBody(prompt))) {
                 is CallResult.Answered -> readSuggestions(result.body, masker, request)

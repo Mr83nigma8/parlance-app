@@ -11,6 +11,7 @@ package app.parlance.core.gateway
  * @property profileFacts confirmed details from the chosen person's X Vault profile (issue #62).
  * @property isOpener true when starting a conversation from a profile with an empty chat.
  * @property askForLearnedFacts true when Gemini should also notice new facts in the chat to suggest saving.
+ * @property writingStyle a summary of how the owner writes, on one line, or null (issue #142).
  */
 class PreparedReplyRequest internal constructor(
     val messages: List<ConversationMessage>,
@@ -22,10 +23,11 @@ class PreparedReplyRequest internal constructor(
     val profileFacts: List<ProfileFact> = emptyList(),
     val isOpener: Boolean = false,
     val askForLearnedFacts: Boolean = false,
+    val writingStyle: String? = null,
 ) {
     override fun toString(): String =
         "PreparedReplyRequest(${messages.size} messages, ${names.size} names, ${profileFacts.size} profileFacts, " +
-            "goal=$goal, tone=$tone, count=$count, leftOut=$leftOutMessages, opener=$isOpener, learn=$askForLearnedFacts)"
+            "goal=$goal, tone=$tone, count=$count, leftOut=$leftOutMessages, opener=$isOpener, learn=$askForLearnedFacts, styled=${writingStyle != null})"
 }
 
 /**
@@ -84,6 +86,7 @@ object ReplyRequestBuilder {
         profileFacts: List<ProfileFact> = emptyList(),
         allowOpenerWithoutChat: Boolean = false,
         askForLearnedFacts: Boolean = false,
+        writingStyle: String? = null,
     ): PreparedReplyRequest? {
         require(count in 1..ReplyLimits.MAX_SUGGESTIONS) {
             "Ask for 1 to ${ReplyLimits.MAX_SUGGESTIONS} suggestions."
@@ -127,6 +130,7 @@ object ReplyRequestBuilder {
             profileFacts = cleanedProfile,
             isOpener = isOpener,
             askForLearnedFacts = askForLearnedFacts && !isOpener,
+            writingStyle = writingStyle?.let(::cleanWritingStyle),
         )
     }
 
@@ -147,6 +151,10 @@ object ReplyRequestBuilder {
         }
         return kept
     }
+
+    /** One line, so it can't pass for another rule. Null when it's blank. */
+    private fun cleanWritingStyle(style: String): String? =
+        splitLongText(style.replace(Regex("\\s+"), " ").trimForGateway(), ReplyLimits.MAX_WRITING_STYLE_LENGTH).firstOrNull()
 
     private class Part(val messageIndex: Int, val speaker: Speaker, val text: String) {
         val dto = MessageDto(speaker.wireName, text)

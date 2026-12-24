@@ -14,6 +14,7 @@ import app.parlance.core.gateway.ReplyOutcome
 import app.parlance.core.gateway.ReplySuggestion
 import app.parlance.core.gateway.ReplyTone
 import app.parlance.core.gateway.Speaker
+import app.parlance.core.gateway.WritingStyle
 import app.parlance.feature.keyboard.KeyboardReadiness
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -67,7 +68,23 @@ class ReplyViewModelTest {
     private val keyboards = FakeKeyboardSetup()
     private val reader = FakeChatReader()
 
-    private fun viewModel() = ReplyViewModel(repository, reader, handoff, inbox, captures, keyboards, FakeScreenshotPreparer(), FakeMyUsernames(), FakeChatAreaFrames(), EmptyTestVault())
+    private fun viewModel(style: WritingStyle = WritingStyle { null }) =
+        ReplyViewModel(repository, reader, handoff, inbox, captures, keyboards, FakeScreenshotPreparer(), FakeMyUsernames(), FakeChatAreaFrames(), EmptyTestVault(), style)
+
+    @Test
+    fun ideasAreAskedForInTheOwnersStyleAndStillComeWithoutIt() {
+        val styled = viewModel { "Short messages, mostly lowercase." }
+        styled.onConversationChange("Them: Free on Friday?")
+        styled.onGetReplies()
+        assertEquals("Short messages, mostly lowercase.", repository.requests.single().writingStyle)
+
+        val unreadable = viewModel { error("test: can't be read") }
+        unreadable.onConversationChange("Them: Free on Friday?")
+        unreadable.onGetReplies()
+        assertEquals(2, repository.requests.size)
+        assertNull(repository.requests.last().writingStyle)
+        assertTrue(unreadable.state.outcome is ReplyOutcome.Suggestions)
+    }
 
     @Test
     fun startsWithTheChatReadFromTheScreenAndTakesItOnce() {

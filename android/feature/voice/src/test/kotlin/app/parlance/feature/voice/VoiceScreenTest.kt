@@ -89,7 +89,7 @@ class VoiceScreenTest {
 
     private fun runPasteLearnAndTraitRemovalFlow() {
         show()
-        composeRule.onNodeWithTag(VoiceTags.NOT_CONNECTED_BANNER).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag(VoiceTags.IN_USE_BANNER).performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag(VoiceTags.LEARN_PASTED).performScrollTo().assertIsNotEnabled()
 
         composeRule.onNodeWithTag(VoiceTags.PASTE_INPUT).performScrollTo().performTextInput(

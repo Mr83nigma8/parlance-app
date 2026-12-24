@@ -1,5 +1,11 @@
 package app.parlance.core.gateway
 
+/** How the owner writes, for reply ideas that sound like him (issue #142). */
+fun interface WritingStyle {
+    /** A short plain-English summary of his chosen style, never his messages. Null when there's none or it's paused. */
+    suspend fun guidance(): String?
+}
+
 /** Gets reply suggestions for a conversation. */
 interface ReplyRepository {
     /**
