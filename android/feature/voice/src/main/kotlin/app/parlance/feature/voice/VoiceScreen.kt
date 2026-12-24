@@ -442,7 +442,7 @@ private fun WhichOneIsYouCard(
 ) {
     Card(
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.primaryContainer,
+            containerColor = MaterialTheme.colorScheme.tertiaryContainer,
         ),
         modifier = Modifier.fillMaxWidth(),
     ) {
@@ -453,13 +453,13 @@ private fun WhichOneIsYouCard(
             Text(
                 text = stringResource(R.string.voice_which_one_is_you_title),
                 style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                color = MaterialTheme.colorScheme.onTertiaryContainer,
                 modifier = Modifier.semantics { heading() },
             )
             Text(
                 text = stringResource(R.string.voice_which_one_is_you_body),
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                color = MaterialTheme.colorScheme.onTertiaryContainer,
             )
 
             for (choice in pending.participants) {
@@ -482,7 +482,7 @@ private fun WhichOneIsYouCard(
                         Text(
                             text = choice.displayName,
                             style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            color = MaterialTheme.colorScheme.onTertiaryContainer,
                         )
                         Text(
                             text = pluralStringResource(
@@ -491,7 +491,7 @@ private fun WhichOneIsYouCard(
                                 choice.textMessageCount,
                             ),
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            color = MaterialTheme.colorScheme.onTertiaryContainer,
                         )
                     }
                 }

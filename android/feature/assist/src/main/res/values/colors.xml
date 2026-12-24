@@ -1,15 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Deep bronze keeps the white P legible even at the busy state's 50% opacity. -->
-    <color name="assist_bubble">#FF322200</color>
+    <!-- Obsidian, like the launcher icon, keeps the gold P legible even at the busy state's 50% opacity. -->
+    <color name="assist_bubble">#FF0A0A0A</color>
     <!-- Champagne ring (Obsidian & Gold) keeps the bubble >= 3:1 over dark and mid-tone apps
-         while the deep bronze fill keeps it >= 3:1 over light apps (issue #115). -->
+         while the obsidian fill keeps it >= 3:1 over light apps (issue #115). -->
     <color name="assist_bubble_outline">#FFF5E4A5</color>
     <color name="assist_dismiss_target">#FF242424</color>
     <!-- The chat-area frame (issue #61): the accent for its border, handles and Done; the dimmed
          screen around it; the button bar and its text. -->
-    <color name="assist_frame_accent">#FFB9452F</color>
+    <color name="assist_frame_accent">#FFD4AF37</color>
     <color name="assist_frame_scrim">#99000000</color>
-    <color name="assist_frame_bar">#F7FFFFFF</color>
-    <color name="assist_frame_text">#FF1B1F3B</color>
+    <color name="assist_frame_bar">#F70A0A0A</color>
+    <color name="assist_frame_text">#FFFFFFFF</color>
 </resources>

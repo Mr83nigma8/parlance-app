@@ -61,7 +61,7 @@ class BubbleAppearanceTest {
     fun idleBubbleStaysAtLeastThreeToOneOverEveryGrayscaleAndBrandBackground() {
         val style = BubbleController.bubbleStyle(context)
         assertTrue(
-            "Outline must stand out clearly from the bronze fill",
+            "Outline must stand out clearly from the obsidian fill",
             contrast(style.outlineColor, style.fillColor) >= 3.0,
         )
 
@@ -123,11 +123,11 @@ class BubbleAppearanceTest {
         assertEquals(context.getColor(R.color.assist_bubble), style.fillColor)
         assertEquals(context.getColor(R.color.assist_bubble_outline), style.outlineColor)
         assertEquals(expectedStroke, style.outlineWidthPx)
-        assertEquals(Color.WHITE, style.letterColor)
+        assertEquals(context.getColor(R.color.assist_bubble_outline), style.letterColor)
 
         val view = BubbleController.createBubble(context)
         assertEquals(context.getString(R.string.assist_bubble_letter), view.text.toString())
-        assertEquals(Color.WHITE, view.currentTextColor)
+        assertEquals(style.letterColor, view.currentTextColor)
         assertEquals(BubbleController.IDLE_ALPHA, view.alpha, 0.001f)
 
         val drawable = view.background as GradientDrawable
