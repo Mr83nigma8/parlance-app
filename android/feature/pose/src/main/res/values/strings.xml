@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="pose_title">X Pose</string>
+    <string name="pose_title">Camera</string>
     <string name="pose_back">Back</string>
     <string name="pose_failed">Camera unavailable. Try switching cameras or opening it again.</string>
     <string name="pose_memory">Not enough memory. Try a single photo.</string>

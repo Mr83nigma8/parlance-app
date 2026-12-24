@@ -79,10 +79,11 @@ internal fun SafeDateContent(
 ) {
     val session = snapshot?.session
     Column(modifier.fillMaxSize().safeDrawingPadding()) {
-        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-            TextButton(onClick = onBack) { Text(stringResource(R.string.safedate_back)) }
-            Text(stringResource(R.string.safedate_title), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
-        }
+        app.parlance.core.designsystem.header.ScreenHeader(
+            title = stringResource(R.string.safedate_title),
+            onBack = onBack,
+            backDescription = stringResource(R.string.safedate_back),
+        )
         AdaptivePanes(
             modifier = Modifier.weight(1f),
             onePaneModifier = Modifier.testTag("single"),

@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import app.parlance.core.designsystem.adaptive.PaneLayout
 import app.parlance.core.designsystem.adaptive.currentPaneLayout
+import app.parlance.core.designsystem.header.ScreenHeader
 import java.time.Instant
 import java.time.ZoneId
 
@@ -49,60 +50,65 @@ internal fun FaceOffContent(
     var returned by remember(round?.id) { mutableStateOf(false) }
     val handBack = round?.friend == true && !locked && !returned
     BackHandler(enabled = locked || handBack || model.busy) { }
-    Column(modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
+    Column(modifier.fillMaxSize().safeDrawingPadding()) {
         if (!locked && !handBack && archive != null) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                TextButton(enabled = !model.busy, onClick = onBack) { Text(stringResource(R.string.faceoff_back)) }
-                Text(stringResource(R.string.faceoff_title), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
-            }
+            ScreenHeader(
+                title = stringResource(R.string.faceoff_title),
+                onBack = onBack,
+                backDescription = stringResource(R.string.faceoff_back),
+                backEnabled = !model.busy,
+            )
         }
-        if (model.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-        model.error?.let {
-            Text(stringResource(it), color = MaterialTheme.colorScheme.error)
-            OutlinedButton(onClick = model::reload) { Text(stringResource(R.string.faceoff_retry)) }
-        }
-        when {
-            archive == null -> Text(stringResource(R.string.faceoff_opening))
-            round == null -> Start(model, archive) {
-                try {
-                    if (launchPicker != null) launchPicker() else picker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly))
-                } catch (_: ActivityNotFoundException) {
-                    model.onPickerMissing()
-                } catch (_: SecurityException) {
-                    model.onPickerMissing()
-                }
+        Column(
+            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            if (model.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+            model.error?.let {
+                Text(stringResource(it), color = MaterialTheme.colorScheme.error)
+                OutlinedButton(onClick = model::reload) { Text(stringResource(R.string.faceoff_retry)) }
             }
-            locked && !model.passed -> {
-                Text(stringResource(R.string.faceoff_pass), Modifier.semantics { heading() }, style = MaterialTheme.typography.displaySmall)
-                Text(stringResource(R.string.faceoff_explain))
-                Button(onClick = model::pass, enabled = !model.busy, modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp)) {
-                    Text(stringResource(R.string.faceoff_start))
-                }
-            }
-            handBack -> {
-                Text(stringResource(R.string.faceoff_hand_back), Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium)
-                Button(onClick = { returned = true }) { Text(stringResource(R.string.faceoff_owner)) }
-            }
-            result != null -> {
-                val match = result.next
-                val pair = model.pair
-                if (match != null && pair != null) {
-                    Text(
-                        stringResource(R.string.faceoff_pick, stringResource(round.purpose.label())),
-                        Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium,
-                    )
-                    Pairs(pair, match, !model.busy) { model.pick(match, it) }
-                    OutlinedButton(onClick = { model.pick(match, null) }, enabled = !model.busy) {
-                        Text(stringResource(R.string.faceoff_tie))
+            when {
+                archive == null -> Text(stringResource(R.string.faceoff_opening))
+                round == null -> Start(model, archive) {
+                    try {
+                        if (launchPicker != null) launchPicker() else picker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly))
+                    } catch (_: ActivityNotFoundException) {
+                        model.onPickerMissing()
+                    } catch (_: SecurityException) {
+                        model.onPickerMissing()
                     }
                 }
-                if (round.picks.isNotEmpty() && (!round.friend || locked)) {
-                    TextButton(onClick = model::undo, enabled = !model.busy) { Text(stringResource(R.string.faceoff_undo)) }
+                locked && !model.passed -> {
+                    Text(stringResource(R.string.faceoff_pass), Modifier.semantics { heading() }, style = MaterialTheme.typography.displaySmall)
+                    Text(stringResource(R.string.faceoff_explain))
+                    Button(onClick = model::pass, enabled = !model.busy, modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp)) {
+                        Text(stringResource(R.string.faceoff_start))
+                    }
                 }
-                Text(stringResource(R.string.faceoff_remaining, round.remaining))
-                if (!locked) Results(model, round, result)
+                handBack -> {
+                    Text(stringResource(R.string.faceoff_hand_back), Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium)
+                    Button(onClick = { returned = true }) { Text(stringResource(R.string.faceoff_owner)) }
+                }
+                result != null -> {
+                    val match = result.next
+                    val pair = model.pair
+                    if (match != null && pair != null) {
+                        Text(
+                            stringResource(R.string.faceoff_pick, stringResource(round.purpose.label())),
+                            Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium,
+                        )
+                        Pairs(pair, match, !model.busy) { model.pick(match, it) }
+                        OutlinedButton(onClick = { model.pick(match, null) }, enabled = !model.busy) {
+                            Text(stringResource(R.string.faceoff_tie))
+                        }
+                    }
+                    if (round.picks.isNotEmpty() && (!round.friend || locked)) {
+                        TextButton(onClick = model::undo, enabled = !model.busy) { Text(stringResource(R.string.faceoff_undo)) }
+                    }
+                    Text(stringResource(R.string.faceoff_remaining, round.remaining))
+                    if (!locked) Results(model, round, result)
+                }
             }
         }
     }

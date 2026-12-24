@@ -119,10 +119,11 @@ internal fun PoseContent(
     }
     val controls: @Composable (Modifier) -> Unit = { area ->
         Column(area.verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = ::back) { Text(stringResource(R.string.pose_back)) }
-                Text(stringResource(R.string.pose_title), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
-            }
+            app.parlance.core.designsystem.header.ScreenHeader(
+                title = stringResource(R.string.pose_title),
+                onBack = ::back,
+                backDescription = stringResource(R.string.pose_back),
+            )
             model.notice?.let { Text(stringResource(it)) }
             when {
                 review != null -> {

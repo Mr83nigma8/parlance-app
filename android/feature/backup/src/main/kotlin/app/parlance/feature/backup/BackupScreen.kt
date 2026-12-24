@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import app.parlance.core.designsystem.adaptive.PaneLayout
 import app.parlance.core.designsystem.adaptive.currentPaneLayout
+import app.parlance.core.designsystem.header.ScreenHeader
 import java.time.LocalDate
 
 internal object BackupTags {
@@ -80,16 +81,11 @@ internal fun BackupContent(
     layout: PaneLayout = currentPaneLayout(),
 ) {
     Column(modifier.fillMaxSize().safeDrawingPadding()) {
-        Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) {
-                Icon(painterResource(R.drawable.backup_ic_back), contentDescription = stringResource(R.string.backup_back))
-            }
-            Text(
-                stringResource(R.string.backup_title),
-                modifier = Modifier.weight(1f).semantics { heading() },
-                style = MaterialTheme.typography.titleLarge,
-            )
-        }
+        ScreenHeader(
+            title = stringResource(R.string.backup_title),
+            onBack = onBack,
+            backDescription = stringResource(R.string.backup_back),
+        )
         Column(
             Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),

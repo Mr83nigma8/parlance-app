@@ -162,34 +162,13 @@ internal fun KeyboardRulesContent(
 
 @Composable
 private fun KeyboardRulesTopBar(onBack: () -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 8.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        IconButton(
-            onClick = onBack,
-            modifier = Modifier.testTag(KeyboardRulesTags.BACK),
-        ) {
-            Icon(
-                painter = painterResource(R.drawable.keyboard_rules_ic_back),
-                contentDescription = stringResource(R.string.keyboard_rules_back),
-            )
-        }
-        Column(modifier = Modifier.padding(start = 4.dp)) {
-            Text(
-                text = stringResource(R.string.keyboard_rules_title),
-                style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.semantics { heading() },
-            )
-            Text(
-                text = stringResource(R.string.keyboard_rules_subtitle),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-    }
+    app.parlance.core.designsystem.header.ScreenHeader(
+        title = stringResource(R.string.keyboard_rules_title),
+        subtitle = stringResource(R.string.keyboard_rules_subtitle),
+        onBack = onBack,
+        backDescription = stringResource(R.string.keyboard_rules_back),
+        backTag = KeyboardRulesTags.BACK,
+    )
 }
 
 @Composable

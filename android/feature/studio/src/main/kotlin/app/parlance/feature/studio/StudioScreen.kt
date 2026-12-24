@@ -65,24 +65,29 @@ internal fun StudioContent(
             },
         )
     }
-    Column(modifier.fillMaxSize().safeDrawingPadding().padding(12.dp)) {
-        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-            TextButton(onClick = { request(onBack) }) { Text(stringResource(R.string.studio_back)) }
-            Text(stringResource(R.string.studio_title), Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleLarge)
-            TextButton(onClick = { request(open) }, enabled = !model.busy) { Text(stringResource(R.string.studio_open)) }
-        }
-        model.notice?.let { Text(stringResource(it), Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
-        if (model.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-        if (editor == null) {
-            Text(stringResource(R.string.studio_start), Modifier.padding(16.dp))
-        } else if (currentPaneLayout() == PaneLayout.TWO_PANE) {
-            Row(Modifier.fillMaxSize().testTag("studio_wide"), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                Preview(model, editor, Modifier.weight(1f).fillMaxHeight())
-                Controls(model, editor, Modifier.weight(1f))
+    Column(modifier.fillMaxSize().safeDrawingPadding()) {
+        app.parlance.core.designsystem.header.ScreenHeader(
+            title = stringResource(R.string.studio_title),
+            onBack = { request(onBack) },
+            backDescription = stringResource(R.string.studio_back),
+            actions = {
+                TextButton(onClick = { request(open) }, enabled = !model.busy) { Text(stringResource(R.string.studio_open)) }
+            },
+        )
+        Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
+            model.notice?.let { Text(stringResource(it), Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
+            if (model.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+            if (editor == null) {
+                Text(stringResource(R.string.studio_start), Modifier.padding(16.dp))
+            } else if (currentPaneLayout() == PaneLayout.TWO_PANE) {
+                Row(Modifier.fillMaxSize().testTag("studio_wide"), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Preview(model, editor, Modifier.weight(1f).fillMaxHeight())
+                    Controls(model, editor, Modifier.weight(1f))
+                }
+            } else {
+                Preview(model, editor, Modifier.weight(0.45f).fillMaxWidth().testTag("studio_cover"))
+                Controls(model, editor, Modifier.weight(0.55f))
             }
-        } else {
-            Preview(model, editor, Modifier.weight(0.45f).fillMaxWidth().testTag("studio_cover"))
-            Controls(model, editor, Modifier.weight(0.55f))
         }
     }
 }

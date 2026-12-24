@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="voice_title">Your writing style</string>
+    <string name="voice_title">Your style</string>
     <string name="voice_back_description">Back</string>
     <string name="voice_in_use_notice">Reply ideas use the style you pick here. Only its short summary goes to Gemini with a request, never your messages.</string>
     <string name="voice_styles_heading">Style</string>
@@ -28,7 +28,7 @@
     <string name="voice_stored_summary_note">Only this summary is stored, encrypted on your phone. It leaves only in a Parlance backup you make yourself. No messages are kept.</string>
     <string name="voice_delete_style_button">Delete %1$s style</string>
     <string name="voice_controls_heading">Controls</string>
-    <string name="voice_pause_label">Pause X Voice</string>
+    <string name="voice_pause_label">Pause Your style</string>
     <string name="voice_pause_off_hint">Reply ideas try to sound like you.</string>
     <string name="voice_pause_on_hint">Paused. Parlance won\'t use your writing styles until you turn this off.</string>
     <string name="voice_delete_all_button">Delete all styles</string>

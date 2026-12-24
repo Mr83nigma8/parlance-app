@@ -147,34 +147,13 @@ fun HelpScreen(
 
 @Composable
 private fun HelpTopBar(onBack: () -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 8.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        IconButton(
-            onClick = onBack,
-            modifier = Modifier.testTag(HelpTags.BACK),
-        ) {
-            Icon(
-                painter = painterResource(R.drawable.help_ic_back),
-                contentDescription = stringResource(R.string.help_back),
-            )
-        }
-        Column(modifier = Modifier.padding(start = 4.dp)) {
-            Text(
-                text = stringResource(R.string.help_title),
-                style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.semantics { heading() },
-            )
-            Text(
-                text = stringResource(R.string.help_subtitle),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-    }
+    app.parlance.core.designsystem.header.ScreenHeader(
+        title = stringResource(R.string.help_title),
+        subtitle = stringResource(R.string.help_subtitle),
+        onBack = onBack,
+        backDescription = stringResource(R.string.help_back),
+        backTag = HelpTags.BACK,
+    )
 }
 
 @OptIn(ExperimentalLayoutApi::class)

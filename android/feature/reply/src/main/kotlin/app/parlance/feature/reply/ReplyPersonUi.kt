@@ -235,22 +235,12 @@ internal fun PersonPickerView(
         modifier = modifier.fillMaxSize(),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            IconButton(onClick = onBack, modifier = Modifier.testTag(ReplyScreenTags.PICKER_CLOSE)) {
-                Icon(
-                    painter = painterResource(R.drawable.reply_ic_back),
-                    contentDescription = stringResource(R.string.reply_back),
-                )
-            }
-            Text(
-                text = stringResource(titleRes),
-                style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.weight(1f),
-            )
-        }
+        app.parlance.core.designsystem.header.ScreenHeader(
+            title = stringResource(titleRes),
+            onBack = onBack,
+            backDescription = stringResource(R.string.reply_back),
+            backTag = ReplyScreenTags.PICKER_CLOSE,
+        )
         Column(
             modifier = Modifier
                 .weight(1f)
