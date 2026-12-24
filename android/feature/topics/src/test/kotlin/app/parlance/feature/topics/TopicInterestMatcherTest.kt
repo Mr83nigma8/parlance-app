@@ -38,7 +38,11 @@ class TopicInterestMatcherTest {
         assertEquals(setOf("boardgames", "music"), activity.map { it.tag }.toSet())
 
         // Unconfirmed facts are never matched
-        assertTrue(TopicInterestMatcher.matchFact(fact(FactCategory.INTEREST, "Hiking", confirmed = false)).isEmpty())
+        assertTrue(
+            TopicInterestMatcher.matchFact(
+                fact(FactCategory.INTEREST, "Hiking", confirmed = false, provenance = Provenance.INFERRED),
+            ).isEmpty(),
+        )
 
         // Non-interest categories (notes, jobs, favorite food, etc.) are never matched
         assertTrue(TopicInterestMatcher.matchFact(fact(FactCategory.NOTE, "Hiking and coffee")).isEmpty())
