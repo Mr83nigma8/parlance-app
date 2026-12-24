@@ -196,7 +196,7 @@ object BubbleController {
             fillColor = ctx.getColor(R.color.assist_bubble),
             outlineColor = ctx.getColor(R.color.assist_bubble_outline),
             outlineWidthPx = maxOf(1, (OUTLINE_DP * density).roundToInt()),
-            letterColor = Color.WHITE,
+            letterColor = ctx.getColor(R.color.assist_bubble_outline),
         )
     }
 
