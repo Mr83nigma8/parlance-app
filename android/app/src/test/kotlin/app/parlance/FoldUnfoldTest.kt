@@ -139,6 +139,10 @@ class FoldUnfoldTest {
         composeRule.onNodeWithText("Get reply ideas").performClick()
         composeRule.onNodeWithTag(ReplyScreenTags.CONVERSATION).performTextInput("Them: Pier tacos at noon?")
         composeRule.onNodeWithTag(ReplyScreenTags.GET_IDEAS).performScrollTo().performClick()
+        // The key is looked up on another thread, which a busy build machine can take a while over.
+        composeRule.waitUntil(timeoutMillis = 15_000) {
+            composeRule.onAllNodesWithTag(ReplyScreenTags.PROBLEM).fetchSemanticsNodes().isNotEmpty()
+        }
         composeRule.onNodeWithTag(ReplyScreenTags.PROBLEM).performScrollTo().assertIsDisplayed()
 
         val saved = Bundle()
