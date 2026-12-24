@@ -171,6 +171,7 @@ jobs:
 
       # Claude reads the log but can't open artifact downloads, so pull requests also print one small sheet.
       - name: Print a contact sheet of the screens
+        working-directory: android
         if: ${{ !cancelled() && github.event_name == 'pull_request' }}
         continue-on-error: true
         run: |
