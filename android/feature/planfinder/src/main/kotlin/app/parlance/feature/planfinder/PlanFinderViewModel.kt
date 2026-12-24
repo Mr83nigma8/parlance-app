@@ -17,6 +17,7 @@ internal enum class PlanFinderNotice {
     NO_CALENDAR_APP,
     CLIPBOARD_EMPTY,
     REMINDER_SENT,
+    REMINDER_FAILED,
 }
 
 /**
@@ -80,8 +81,8 @@ internal class PlanFinderViewModel @Inject constructor(
         notice = PlanFinderNotice.NO_CALENDAR_APP
     }
 
-    fun onReminderRequested() {
-        notice = PlanFinderNotice.REMINDER_SENT
+    fun onReminderAnswer(added: Boolean) {
+        notice = if (added) PlanFinderNotice.REMINDER_SENT else PlanFinderNotice.REMINDER_FAILED
     }
 
     fun onMessageTextChange(text: String) {

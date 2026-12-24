@@ -90,10 +90,13 @@ dependencies {
     implementation(project(":feature:voice"))
     // Makeover, keep in touch, topics, face-off, keyboard rules and plan finder (issues #158, #163, #164 and #166 to #168).
     implementation(project(":core:keyboardprefs"))
+    implementation(project(":core:makeover"))
     implementation(project(":feature:faceoff"))
     implementation(project(":feature:keepintouch"))
     implementation(project(":feature:keyboardrules"))
     implementation(project(":feature:makeover"))
+    // Help inside the app (issue #191).
+    implementation(project(":feature:help"))
     implementation(project(":feature:planfinder"))
     implementation(project(":feature:topics"))
     // Photo editor, check-ins, timer camera and setup (issues #157, #160, #161 and #162).

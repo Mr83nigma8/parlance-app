@@ -64,6 +64,9 @@ class HomeLinksTest {
     fun setupOpens() = opensAndReturns("Setup")
 
     @Test
+    fun helpOpens() = opensAndReturns("Help")
+
+    @Test
     fun topicsOpen() = opensAndReturns("Things to talk about")
 
     @Test

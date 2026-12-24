@@ -97,6 +97,11 @@ class PhotoStore internal constructor(
         PhotosData.fromJson(String(unseal(INDEX_FILE), Charsets.UTF_8))?.also { sweep(it.library.ids.toSet()) }
     }
 
+    /** What's saved, for another screen. It deletes nothing, so it can't remove a photo that's just being added. */
+    internal suspend fun peek(): PhotosData? = attempt {
+        if (index.exists()) PhotosData.fromJson(String(unseal(INDEX_FILE), Charsets.UTF_8)) else null
+    }
+
     /** Saves in the order it's called, and finishes even if the screen closes meanwhile. */
     internal suspend fun save(data: PhotosData): Boolean = withContext(NonCancellable) {
         saving.withLock {

@@ -77,6 +77,7 @@ class PlanFinderScreenTest {
                     onAddReminder = { title, startMillis ->
                         reminderTitle = title
                         reminderStartMillis = startMillis
+                        true
                     },
                 )
             }

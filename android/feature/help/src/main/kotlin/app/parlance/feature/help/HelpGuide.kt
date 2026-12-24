@@ -179,7 +179,7 @@ internal object HelpGuide {
         HelpFeaturePage(
             target = HelpTarget.VOICE,
             group = HelpGroup.CHATS,
-            title = "Your writing style",
+            title = "Your style",
             summary = "Learn your natural writing habits (X Voice) from messages you wrote so Reply ideas sound like you instead of a robot.",
             steps = listOf(
                 "Tap \"New style\" if you want separate styles (such as Dating, Friends, or Work).",
@@ -264,7 +264,7 @@ internal object HelpGuide {
         HelpFeaturePage(
             target = HelpTarget.DATES,
             group = HelpGroup.DATES,
-            title = "X Dates",
+            title = "Date ideas",
             summary = "Generate realistic date ideas on your phone filtered by stage, budget, setting, and a person's confirmed interests.",
             steps = listOf(
                 "Tap \"Choose from People\" to tailor ideas to someone's confirmed interests, or tap \"Plan without a person\".",
@@ -366,7 +366,7 @@ internal object HelpGuide {
         HelpFeaturePage(
             target = HelpTarget.STUDIO,
             group = HelpGroup.PROFILE,
-            title = "X Studio",
+            title = "Photo editor",
             summary = "Make clean, non-destructive photo adjustments (lighting, crop, rotate, straighten, warmth) on your phone and export a fresh copy.",
             steps = listOf(
                 "Tap \"Open photo\" to pick an image from your phone.",
@@ -387,7 +387,7 @@ internal object HelpGuide {
         HelpFeaturePage(
             target = HelpTarget.POSE,
             group = HelpGroup.PROFILE,
-            title = "X Pose",
+            title = "Camera",
             summary = "A hands-free timer and burst camera designed for taking your own profile photos, including Fold tabletop mode.",
             steps = listOf(
                 "Tap \"Open camera\", choose front or back camera, and set a 3, 5, or 10 second countdown.",
@@ -430,7 +430,7 @@ internal object HelpGuide {
         HelpFeaturePage(
             target = HelpTarget.MAKEOVER,
             group = HelpGroup.PROFILE,
-            title = "X Makeover",
+            title = "Profile makeover",
             summary = "Check your dating bio, prompt answers, and photo lineup together on your phone to see what to improve first and track progress over time.",
             steps = listOf(
                 "Pick your app (Hinge, Tinder, Bumble, or Other) and type or paste your bio.",
@@ -450,7 +450,7 @@ internal object HelpGuide {
         HelpFeaturePage(
             target = HelpTarget.INSIGHTS,
             group = HelpGroup.PROFILE,
-            title = "X Insights",
+            title = "What works",
             summary = "Log which profile versions (photos, bio, prompts, or openers) you ran and compare honest, clearly labeled results.",
             steps = listOf(
                 "Tap \"Add a version\" (or \"Add version\") and name the photo set, bio, prompts, or opener style you tried.",
@@ -613,7 +613,7 @@ internal object HelpGuide {
             steps = listOf(
                 "Wait until tomorrow for the local counter to reset automatically.",
                 "If you want more requests today, open Settings, raise Requests a day, and tap \"Save limit\".",
-                "Remember that offline tools — Chat check, Plan finder, Things to talk about, X Dates, X Studio, and X Makeover live checks — never count against the limit.",
+                "Remember that offline tools — Chat check, Plan finder, Things to talk about, Date ideas, Photo editor, and Profile makeover live checks — never count against the limit.",
             ),
             relatedTarget = HelpTarget.SETTINGS,
             relatedFeatureName = "Settings",

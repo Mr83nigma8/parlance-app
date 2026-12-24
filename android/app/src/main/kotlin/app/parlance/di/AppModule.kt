@@ -6,9 +6,15 @@ import app.parlance.core.common.ReplyHandoff
 import app.parlance.core.gateway.WritingStyle
 import app.parlance.core.keyboardprefs.FieldPolicyInput
 import app.parlance.core.keyboardprefs.KeyboardDecision
+import app.parlance.core.makeover.PhotoCategory
+import app.parlance.core.makeover.PhotoGap
 import app.parlance.feature.assist.ReplyScreenLauncher
 import app.parlance.feature.keyboard.KeyboardAppRules
 import app.parlance.feature.keyboardrules.KeyboardRules
+import app.parlance.feature.makeover.ProfilePhotoLineup
+import app.parlance.feature.makeover.ProfilePhotoSummary
+import app.parlance.feature.makeover.ProfilePhotos
+import app.parlance.feature.photos.LineupReader
 import app.parlance.feature.voice.VoiceStyleSource
 import dagger.Module
 import dagger.Provides
@@ -39,6 +45,30 @@ object AppModule {
     @Provides
     fun provideKeyboardAppRules(rules: KeyboardRules): KeyboardAppRules = KeyboardAppRules { packageName ->
         rules.evaluate(packageName, FieldPolicyInput()) is KeyboardDecision.AllowInsert
+    }
+
+    /** Profile makeover reads the lineup from Photos: categories and scores, never a picture (issue #190). */
+    @Provides
+    fun provideProfilePhotos(reader: LineupReader): ProfilePhotos = object : ProfilePhotos {
+        override suspend fun currentLineup(): ProfilePhotoLineup? {
+            val lineup = reader.current() ?: return null
+            return ProfilePhotoLineup(
+                slots = lineup.photos.map { photo ->
+                    ProfilePhotoSummary(
+                        slotId = photo.id,
+                        categories = PhotoCategory.entries.filter { it.name in photo.categories }.toSet(),
+                        craftScore = photo.score,
+                        clearSoloFace = photo.clearAndAlone,
+                    )
+                },
+                missing = buildSet {
+                    if (lineup.needsFullBody) add(PhotoGap.WIDER_FRAMING)
+                    if (lineup.needsLifestyle) add(PhotoGap.LIFESTYLE_VARIETY)
+                    if (lineup.needsEveryday) add(PhotoGap.EVERYDAY_OR_CANDID)
+                    if (lineup.needsSocial) add(PhotoGap.SOCIAL)
+                },
+            )
+        }
     }
 
     /** The bubble opens the reply screen in a fresh window of its own; Back returns to the chat. */

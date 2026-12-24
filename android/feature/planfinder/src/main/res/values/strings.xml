@@ -8,7 +8,8 @@
     <string name="plan_finder_notice_opened">Opened your calendar app with the event filled in.</string>
     <string name="plan_finder_notice_no_calendar">No calendar app on this phone could open the event. Install or enable a calendar app and try again.</string>
     <string name="plan_finder_notice_clipboard_empty">Nothing to paste from the clipboard right now.</string>
-    <string name="plan_finder_notice_reminder_sent">Sent to your reminders.</string>
+    <string name="plan_finder_notice_reminder_sent">Added to your Dashboard for up to two hours before. You\'ll be notified if notifications are on there.</string>
+    <string name="plan_finder_notice_reminder_failed">The reminder wasn\'t added. Check that the time isn\'t past, or add it in the Dashboard.</string>
     <string name="plan_finder_notice_dismiss">Dismiss</string>
 
     <!-- Message paste pane -->

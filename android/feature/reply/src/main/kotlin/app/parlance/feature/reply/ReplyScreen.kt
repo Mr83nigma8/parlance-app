@@ -96,6 +96,7 @@ object ReplyScreenTags {
     const val NAMES_WARNING = "reply_names_warning"
     const val GET_IDEAS = "reply_get_ideas"
     const val TOPIC = "reply_topic"
+    const val FIND_PLAN = "reply_find_plan"
     const val OPENER_HINT = "reply_opener_hint"
     const val PROBLEM = "reply_problem"
 
@@ -257,6 +258,7 @@ fun ReplyScreen(
     modifier: Modifier = Modifier,
     onReadScreenshotInstead: (() -> Unit)? = null,
     onAddRecording: (() -> Unit)? = null,
+    onFindPlan: ((chat: String) -> Unit)? = null,
     viewModel: ReplyViewModel = hiltViewModel(),
 ) {
     val context = LocalContext.current
@@ -289,6 +291,7 @@ fun ReplyScreen(
             }
         },
         onAddRecording = onAddRecording,
+        onFindPlan = onFindPlan,
         onRemoveScreenshot = viewModel::onRemoveScreenshot,
         onReadScreenshots = viewModel::onReadScreenshots,
         onSwitchSpeaker = viewModel::onSwitchSpeaker,
@@ -354,6 +357,7 @@ private fun ReplyContent(
     onPaste: () -> Unit,
     onAddScreenshots: () -> Unit,
     onAddRecording: (() -> Unit)?,
+    onFindPlan: ((String) -> Unit)?,
     onRemoveScreenshot: (Int) -> Unit,
     onReadScreenshots: () -> Unit,
     onSwitchSpeaker: (Int) -> Unit,
@@ -542,6 +546,14 @@ private fun ReplyContent(
                         onClear = onDraftCheckClear,
                         onDismissTip = onDismissDraftTip,
                     )
+                    if (onFindPlan != null && state.messages.isNotEmpty()) {
+                        TextButton(
+                            onClick = { onFindPlan(state.messages.joinToString("\n") { it.text }) },
+                            modifier = Modifier.testTag(ReplyScreenTags.FIND_PLAN),
+                        ) {
+                            Text(stringResource(R.string.reply_find_plan))
+                        }
+                    }
                 }
             },
         )

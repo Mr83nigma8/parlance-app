@@ -36,6 +36,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -56,6 +57,7 @@ import app.parlance.core.designsystem.adaptive.AdaptivePanes
 import app.parlance.core.designsystem.adaptive.MaxContentWidth
 import app.parlance.core.timeparse.PlanCategory
 import app.parlance.core.timeparse.TimePrecision
+import kotlinx.coroutines.launch
 
 /** Test tags for Plan finder UI tests. */
 internal object PlanFinderTags {
@@ -100,7 +102,7 @@ private enum class ActiveTimePicker {
  * chat message with `:core:timeparse`, lets the owner review and edit details with Material 3
  * date and time pickers (following the phone's language and 12/24-hour clock), opens Android's
  * calendar insert intent with no permissions, and optionally forwards a reminder via
- * [onAddReminder].
+ * [onAddReminder], which says whether it was added.
  *
  * [initialText] is consumed at most once in memory and never put in saved state.
  * One column on the Galaxy Z Fold8's cover screen; two side-by-side panes from 600 dp.
@@ -110,7 +112,7 @@ fun PlanFinderScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     initialText: String? = null,
-    onAddReminder: (title: String, startMillis: Long) -> Unit = { _, _ -> },
+    onAddReminder: suspend (title: String, startMillis: Long) -> Boolean = { _, _ -> false },
 ) {
     val context = LocalContext.current
     val viewModel: PlanFinderViewModel = hiltViewModel()
@@ -135,11 +137,12 @@ internal fun PlanFinderContent(
     viewModel: PlanFinderViewModel,
     onLaunchCalendarIntent: (Intent) -> Unit,
     initialText: String? = null,
-    onAddReminder: (title: String, startMillis: Long) -> Unit = { _, _ -> },
+    onAddReminder: suspend (title: String, startMillis: Long) -> Boolean = { _, _ -> false },
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
     val is24Hour = DateFormat.is24HourFormat(context)
+    val scope = rememberCoroutineScope()
 
     LaunchedEffect(viewModel) {
         viewModel.applyInitialTextOnce(initialText)
@@ -184,8 +187,9 @@ internal fun PlanFinderContent(
     val sendReminder: () -> Unit = {
         val valid = viewModel.resolution as? DraftResolution.Valid
         if (valid != null) {
-            onAddReminder(valid.event.title, PlanFinderLogic.reminderStartMillis(valid.event))
-            viewModel.onReminderRequested()
+            scope.launch {
+                viewModel.onReminderAnswer(onAddReminder(valid.event.title, PlanFinderLogic.reminderStartMillis(valid.event)))
+            }
         }
     }
 
@@ -703,6 +707,7 @@ private fun PlanFinderNoticeCard(
         PlanFinderNotice.NO_CALENDAR_APP -> R.string.plan_finder_notice_no_calendar
         PlanFinderNotice.CLIPBOARD_EMPTY -> R.string.plan_finder_notice_clipboard_empty
         PlanFinderNotice.REMINDER_SENT -> R.string.plan_finder_notice_reminder_sent
+        PlanFinderNotice.REMINDER_FAILED -> R.string.plan_finder_notice_reminder_failed
     }
     val isError = notice == PlanFinderNotice.NO_CALENDAR_APP
     Card(
