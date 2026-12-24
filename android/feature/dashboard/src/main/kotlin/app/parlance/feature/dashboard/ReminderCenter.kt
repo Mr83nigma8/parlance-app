@@ -45,6 +45,9 @@ internal class ReminderCenter(
 ) {
     private val lock = Mutex()
 
+    /** Reading a backup must not deliver reminders or change scheduling. */
+    suspend fun backupReminders(): List<StoredReminder>? = lock.withLock { store.load()?.reminders }
+
     /** Shows anything due, sets the next alarm and says how things stand. It finishes even if the screen closes. */
     suspend fun refresh(): DashboardSnapshot = withContext(NonCancellable) { lock.withLock { settle(store.load()) } }
 

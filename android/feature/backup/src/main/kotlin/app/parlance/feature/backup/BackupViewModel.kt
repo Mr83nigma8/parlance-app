@@ -8,14 +8,15 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.parlance.core.vault.ConnectionVault
 import app.parlance.core.vaultexport.BackupException
-import app.parlance.core.vaultexport.VaultExportCodec
-import app.parlance.core.vaultexport.VaultRecords
+import app.parlance.core.backupparts.BackupPart
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+
+internal data class PartChoice(val id: String, val existing: Boolean, val available: Boolean, val selected: Boolean)
 
 internal enum class BackupWork { SAVING, OPENING, RESTORING }
 
@@ -29,7 +30,7 @@ internal sealed interface BackupNotice {
     data object NotABackup : BackupNotice
     data object FileUnreadable : BackupNotice
     data object WrongPassword : BackupNotice
-    data class Restored(val result: RestoreResult) : BackupNotice
+    data class Restored(val result: RestoreResult, val written: Int, val skipped: Int, val errors: Int) : BackupNotice
 }
 
 /**
@@ -40,9 +41,27 @@ internal sealed interface BackupNotice {
 internal class BackupViewModel @Inject constructor(
     vault: ConnectionVault,
     private val documents: BackupDocuments,
+    parts: Set<@JvmSuppressWildcards BackupPart> = emptySet(),
 ) : ViewModel() {
     private val people = PeopleBackup(vault)
-    private val codec = VaultExportCodec()
+    private val codec = BackupArchiveCodec(parts)
+    var choices by mutableStateOf<List<PartChoice>>(emptyList())
+        private set
+    var includePeople by mutableStateOf(true)
+        private set
+
+    val canRestore: Boolean get() = work == null && plan != null &&
+        ((includePeople && (plan?.toAdd ?: 0) > 0) || choices.any { it.selected })
+
+    fun choosePeople(enabled: Boolean) {
+        if (work == null) includePeople = enabled
+    }
+
+    fun choosePart(id: String, enabled: Boolean) {
+        if (work == null) choices = choices.map {
+            if (it.id == id && it.available) it.copy(selected = enabled) else it
+        }
+    }
 
     var password by mutableStateOf("")
         private set
@@ -66,7 +85,7 @@ internal class BackupViewModel @Inject constructor(
         private set
 
     private var file: ByteArray? = null
-    private var opened: VaultRecords? = null
+    private var opened: BackupArchive? = null
     private var pendingPlan: RestorePlan? = null
 
     val passwordsMatch: Boolean get() = password == repeated
@@ -93,10 +112,8 @@ internal class BackupViewModel @Inject constructor(
             val records = attempt { people.read() }
             if (records == null) {
                 BackupNotice.PeopleUnreadable
-            } else if (records.people.isEmpty()) {
-                BackupNotice.NobodyYet
             } else {
-                val sealed = BackupFile.seal(codec.encode(records, System.currentTimeMillis()), secret)
+                val sealed = codec.save(records, secret) ?: return@run BackupNotice.NobodyYet
                 documents.write(document, sealed)
                 val whole = documents.read(document, BackupFile.MAX_FILE_BYTES).contentEquals(sealed)
                 if (whole) BackupNotice.Saved(records.people.size) else BackupNotice.SaveFailed
@@ -124,14 +141,22 @@ internal class BackupViewModel @Inject constructor(
         val secret = restorePassword
         run(BackupWork.OPENING, BackupNotice.NotABackup) {
             try {
-                val records = codec.decode(BackupFile.open(bytes, secret)).records
-                val found = attempt { people.plan(records) }
-                if (found == null) {
-                    BackupNotice.PeopleUnreadable
-                } else {
-                    opened = records
+                val archive = codec.open(bytes, secret)
+                try {
+                    val found = attempt { people.plan(archive.records) } ?: return@run BackupNotice.PeopleUnreadable
+                    choices = archive.parts.map { section ->
+                        val occupied = attempt {
+                            val current = section.part.export()
+                            current?.fill(0)
+                            current != null
+                        }
+                        PartChoice(section.part.id, occupied == true, occupied != null, selected = occupied == false)
+                    }
+                    opened = archive
                     pendingPlan = found
                     null
+                } finally {
+                    if (opened !== archive) archive.clear()
                 }
             } catch (wrong: WrongPasswordException) {
                 BackupNotice.WrongPassword
@@ -140,11 +165,30 @@ internal class BackupViewModel @Inject constructor(
     }
 
     fun onRestore() {
-        val records = opened ?: return
-        if (work != null) return
+        val archive = opened ?: return
+        if (!canRestore) return
+        val selected = choices.filter { it.selected }.associateBy { it.id }
+        val addPeople = includePeople
         restored = 0 to 0
         run(BackupWork.RESTORING, BackupNotice.PeopleUnreadable) {
-            BackupNotice.Restored(people.restore(records) { done, all -> restored = done to all })
+            val ids = mutableMapOf<String, String>()
+            val result = if (addPeople) {
+                people.restore(archive.records, onAdded = { old, fresh -> ids[old] = fresh }) { done, all ->
+                    restored = done to all
+                }
+            } else RestoreResult(0, 0, 0, 0)
+            val freshIds = ids.toMap()
+            var written = 0
+            var errors = 0
+            for (section in archive.parts) {
+                val choice = selected[section.part.id] ?: continue
+                when (attempt { section.part.restore(section.bytes, freshIds, replace = choice.existing) }) {
+                    true -> written++
+                    false -> Unit
+                    null -> errors++
+                }
+            }
+            BackupNotice.Restored(result, written, archive.parts.size - written - errors, errors)
         }
     }
 
@@ -155,7 +199,10 @@ internal class BackupViewModel @Inject constructor(
 
     private fun forgetFile() {
         file = null
+        opened?.clear()
         opened = null
+        includePeople = true
+        choices = emptyList()
         pendingPlan = null
         plan = null
         filePicked = false
@@ -171,6 +218,8 @@ internal class BackupViewModel @Inject constructor(
                 withContext(Dispatchers.IO) { task() }
             } catch (cancelled: CancellationException) {
                 throw cancelled
+            } catch (tooBig: BackupTooLarge) {
+                BackupNotice.TooBig
             } catch (tooBig: BackupException) {
                 if (kind == BackupWork.SAVING) BackupNotice.TooBig else BackupNotice.NotABackup
             } catch (failed: Exception) {

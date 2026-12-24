@@ -12,6 +12,10 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Checkbox
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.semantics.Role
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -115,7 +119,7 @@ private fun Progress(model: BackupViewModel) {
         BackupWork.RESTORING -> stringResource(R.string.backup_restoring, model.restored.first, model.restored.second)
         null -> notice?.text() ?: return
     }
-    val good = model.work != null || notice is BackupNotice.Saved || (notice is BackupNotice.Restored && notice.result.failed == 0)
+    val good = model.work != null || notice is BackupNotice.Saved || (notice is BackupNotice.Restored && notice.result.failed == 0 && notice.errors == 0)
     Text(
         text,
         modifier = Modifier.fillMaxWidth().testTag(BackupTags.NOTICE).semantics { liveRegion = LiveRegionMode.Polite },
@@ -176,14 +180,54 @@ private fun RestorePart(model: BackupViewModel, onPick: () -> Unit, modifier: Mo
                     stringResource(R.string.backup_already_here, plan.alreadyHere),
                 style = MaterialTheme.typography.bodyLarge,
             )
+            val enabled = model.work == null
             if (plan.toAdd > 0) {
-                Button(onClick = model::onRestore, enabled = model.work == null, modifier = Modifier.testTag(BackupTags.RESTORE)) {
-                    Text(pluralStringResource(R.plurals.backup_restore, plan.toAdd, plan.toAdd))
+                ChoiceRow(
+                    stringResource(R.string.backup_people), "people", model.includePeople, enabled, model::choosePeople,
+                )
+            }
+            if (model.choices.isNotEmpty()) Text(stringResource(R.string.backup_part_note))
+            for (item in model.choices) {
+                val title = stringResource(partTitle(item.id))
+                val label = when {
+                    !item.available -> stringResource(R.string.backup_locked, title)
+                    item.existing -> stringResource(R.string.backup_replace, title)
+                    else -> title
                 }
+                ChoiceRow(label, item.id, item.selected, enabled && item.available) { model.choosePart(item.id, it) }
+            }
+            Button(onClick = model::onRestore, enabled = model.canRestore, modifier = Modifier.testTag(BackupTags.RESTORE)) {
+                Text(stringResource(R.string.backup_restore_selected))
             }
         }
         TextButton(onClick = model::onPutAway, enabled = model.work == null) { Text(stringResource(R.string.backup_put_away)) }
     }
+}
+
+@Composable
+private fun ChoiceRow(label: String, id: String, checked: Boolean, enabled: Boolean, onChoose: (Boolean) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().testTag("backup_part_" + id)
+            .toggleable(value = checked, enabled = enabled, role = Role.Checkbox, onValueChange = onChoose)
+            .heightIn(min = 48.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Checkbox(checked = checked, enabled = enabled, onCheckedChange = null)
+        Text(label, Modifier.padding(start = 8.dp))
+    }
+}
+
+private fun partTitle(id: String) = when (id) {
+    "dashboard" -> R.string.backup_part_dashboard
+    "voice" -> R.string.backup_part_voice
+    "insights" -> R.string.backup_part_insights
+    "dates" -> R.string.backup_part_dates
+    "topics" -> R.string.backup_part_topics
+    "makeover" -> R.string.backup_part_makeover
+    "faceoff" -> R.string.backup_part_faceoff
+    "keyboardrules" -> R.string.backup_part_keyboardrules
+    "keepintouch" -> R.string.backup_part_keepintouch
+    else -> R.string.backup_unknown
 }
 
 @Composable
@@ -218,6 +262,7 @@ private fun BackupNotice.text(): String = when (this) {
     BackupNotice.WrongPassword -> stringResource(R.string.backup_wrong_password)
     is BackupNotice.Restored -> listOfNotNull(
         pluralStringResource(R.plurals.backup_restored, result.added, result.added),
+        if (written + skipped + errors > 0) stringResource(R.string.backup_counts, written, skipped, errors) else null,
         if (result.usernamesSkipped > 0) {
             pluralStringResource(R.plurals.backup_usernames_skipped, result.usernamesSkipped, result.usernamesSkipped)
         } else {

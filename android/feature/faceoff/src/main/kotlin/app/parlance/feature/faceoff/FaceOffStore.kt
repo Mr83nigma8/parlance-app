@@ -37,6 +37,9 @@ internal class FaceOffStore(
     private val file by lazy { File(folder(), FILE_NAME) }
     private val mutex = Mutex()
 
+    /** Reading a backup preview must never clean up files. */
+    suspend fun rankingsForBackup(): List<Ranking> = withContext(Dispatchers.IO) { mutex.withLock { read().rankings } }
+
     suspend fun load(): Archive = withContext(Dispatchers.IO) { mutex.withLock { read().also(::clean) } }
 
     /** The authenticated read must succeed before even a reset can replace the file. */

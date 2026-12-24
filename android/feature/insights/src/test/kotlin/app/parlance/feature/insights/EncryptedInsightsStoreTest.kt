@@ -95,6 +95,19 @@ class EncryptedInsightsStoreTest {
     )
 
     @Test
+    fun backupPartUsesTheEncryptedStoreAndRespectsReplace() = runTest {
+        val source = store()
+        val part = InsightsBackupModule.part(source)
+        val original = sampleState()
+        assertTrue(source.save(original))
+        val bytes = checkNotNull(part.export())
+        assertFalse(part.restore(bytes))
+        assertTrue(source.save(StoredInsightsState()))
+        assertTrue(part.restore(bytes))
+        assertEquals(original, source.load())
+    }
+
+    @Test
     fun missingFileReturnsEmptyStateWithoutTouchingKeystore() = runTest {
         val loaded = store().load()
         assertEquals(StoredInsightsState(), loaded)
