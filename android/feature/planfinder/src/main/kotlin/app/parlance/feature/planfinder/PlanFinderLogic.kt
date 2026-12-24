@@ -7,12 +7,14 @@ import app.parlance.core.timeparse.TimeMention
 import app.parlance.core.timeparse.TimeParser
 import app.parlance.core.timeparse.TimePrecision
 import java.time.DayOfWeek
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.Month
 import java.time.Year
 import java.time.ZoneId
+import java.time.ZoneOffset
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeParseException
@@ -290,19 +292,46 @@ internal object PlanFinderLogic {
     /**
      * Builds Android's standard calendar insert intent. Needs no calendar permissions and never
      * writes to any calendar without the owner confirming in their own calendar app.
+     *
+     * Android's `CalendarContract` requires all-day events to use UTC midnight boundaries and
+     * `EVENT_TIMEZONE = "UTC"` so the event lands on the exact calendar date in every time zone.
      */
     fun buildCalendarInsertIntent(event: ResolvedCalendarEvent): Intent =
         Intent(Intent.ACTION_INSERT).apply {
             data = CalendarContract.Events.CONTENT_URI
-            putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, event.start.toInstant().toEpochMilli())
-            putExtra(CalendarContract.EXTRA_EVENT_END_TIME, event.end.toInstant().toEpochMilli())
-            putExtra(CalendarContract.EXTRA_EVENT_ALL_DAY, event.allDay)
+            if (event.allDay) {
+                val localDate = event.start.toLocalDate()
+                putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, allDayUtcStartMillis(localDate))
+                putExtra(CalendarContract.EXTRA_EVENT_END_TIME, allDayUtcEndMillis(localDate))
+                putExtra(CalendarContract.EXTRA_EVENT_ALL_DAY, true)
+                putExtra(CalendarContract.Events.EVENT_TIMEZONE, "UTC")
+            } else {
+                putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, event.start.toInstant().toEpochMilli())
+                putExtra(CalendarContract.EXTRA_EVENT_END_TIME, event.end.toInstant().toEpochMilli())
+                putExtra(CalendarContract.EXTRA_EVENT_ALL_DAY, false)
+                putExtra(CalendarContract.Events.EVENT_TIMEZONE, event.start.zone.id)
+            }
             putExtra(CalendarContract.Events.TITLE, event.title)
-            putExtra(CalendarContract.Events.EVENT_TIMEZONE, event.start.zone.id)
             if (event.place.isNotEmpty()) {
                 putExtra(CalendarContract.Events.EVENT_LOCATION, event.place)
             }
         }
+
+    /** Exact UTC midnight epoch millis for an Android all-day event's start date. */
+    fun allDayUtcStartMillis(date: LocalDate): Long =
+        date.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+
+    /** Exact UTC midnight epoch millis for an Android all-day event's exclusive end date. */
+    fun allDayUtcEndMillis(date: LocalDate): Long =
+        date.plusDays(1).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+
+    /** Converts a Material 3 UTC-midnight DatePicker selection back to a [LocalDate]. */
+    fun utcPickerMillisToLocalDate(millis: Long): LocalDate =
+        Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate()
+
+    /** Local-zone start instant passed to `onAddReminder(title, startMillis)`. */
+    fun reminderStartMillis(event: ResolvedCalendarEvent): Long =
+        event.start.toInstant().toEpochMilli()
 
     fun parseLocalDate(raw: String): LocalDate? {
         val trimmed = raw.trim()

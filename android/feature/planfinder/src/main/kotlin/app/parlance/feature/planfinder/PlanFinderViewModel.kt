@@ -8,6 +8,7 @@ import app.parlance.core.timeparse.PlanCategory
 import app.parlance.feature.planfinder.di.PlanFinderClock
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.LocalDate
+import java.time.LocalTime
 import javax.inject.Inject
 
 /** Non-sensitive transient notices shown on the Plan finder screen. */
@@ -15,6 +16,7 @@ internal enum class PlanFinderNotice {
     OPENED_CALENDAR,
     NO_CALENDAR_APP,
     CLIPBOARD_EMPTY,
+    REMINDER_SENT,
 }
 
 /**
@@ -26,6 +28,8 @@ internal enum class PlanFinderNotice {
 internal class PlanFinderViewModel @Inject constructor(
     private val clock: PlanFinderClock,
 ) : ViewModel() {
+
+    private var initialTextApplied: Boolean = false
 
     var messageText: String by mutableStateOf("")
         private set
@@ -48,6 +52,18 @@ internal class PlanFinderViewModel @Inject constructor(
     val selectedItem: DetectedPlanItem?
         get() = selectedIndex?.let { idx -> items.firstOrNull { it.index == idx } }
 
+    /**
+     * Applies [initialText] at most once per screen entry, strictly in memory (never saved state).
+     * Re-entering composition after folding/unfolding or clearing will not re-populate it.
+     */
+    fun applyInitialTextOnce(initialText: String?) {
+        if (initialTextApplied) return
+        initialTextApplied = true
+        if (!initialText.isNullOrBlank() && messageText.isBlank()) {
+            onMessageTextChange(initialText)
+        }
+    }
+
     fun dismissNotice() {
         notice = null
     }
@@ -62,6 +78,10 @@ internal class PlanFinderViewModel @Inject constructor(
 
     fun onNoCalendarApp() {
         notice = PlanFinderNotice.NO_CALENDAR_APP
+    }
+
+    fun onReminderRequested() {
+        notice = PlanFinderNotice.REMINDER_SENT
     }
 
     fun onMessageTextChange(text: String) {
@@ -94,8 +114,7 @@ internal class PlanFinderViewModel @Inject constructor(
     }
 
     fun chooseAmbiguousDate(date: LocalDate) {
-        draft = draft.copy(dateText = date.toString())
-        recomputeResolution()
+        onDatePicked(date)
     }
 
     fun onTitleChange(value: String) {
@@ -103,18 +122,28 @@ internal class PlanFinderViewModel @Inject constructor(
         recomputeResolution()
     }
 
-    fun onDateChange(value: String) {
-        draft = draft.copy(dateText = value)
+    fun onDatePicked(date: LocalDate) {
+        draft = draft.copy(dateText = date.toString())
         recomputeResolution()
     }
 
-    fun onStartTimeChange(value: String) {
-        draft = draft.copy(startTimeText = value)
+    fun onStartTimePicked(time: LocalTime) {
+        val currentEnd = PlanFinderLogic.parseLocalTime(draft.endTimeText)
+        val crossesMidnight = currentEnd != null && time.hour >= 20 && currentEnd.hour <= 5
+        val adjustedEnd = if (currentEnd == null || (!currentEnd.isAfter(time) && !crossesMidnight)) {
+            time.plusHours(1)
+        } else {
+            currentEnd
+        }
+        draft = draft.copy(
+            startTimeText = PlanFinderLogic.formatTime24(time),
+            endTimeText = PlanFinderLogic.formatTime24(adjustedEnd),
+        )
         recomputeResolution()
     }
 
-    fun onEndTimeChange(value: String) {
-        draft = draft.copy(endTimeText = value)
+    fun onEndTimePicked(time: LocalTime) {
+        draft = draft.copy(endTimeText = PlanFinderLogic.formatTime24(time))
         recomputeResolution()
     }
 
@@ -163,6 +192,15 @@ internal class PlanFinderViewModel @Inject constructor(
             null
         }
     }
+
+    internal fun currentDateOrDefault(): LocalDate =
+        PlanFinderLogic.parseLocalDate(draft.dateText) ?: safeNow().toLocalDate()
+
+    internal fun currentStartTimeOrDefault(): LocalTime =
+        PlanFinderLogic.parseLocalTime(draft.startTimeText) ?: LocalTime.of(19, 0)
+
+    internal fun currentEndTimeOrDefault(): LocalTime =
+        PlanFinderLogic.parseLocalTime(draft.endTimeText) ?: currentStartTimeOrDefault().plusHours(1)
 
     private fun safeNow() = clock.now()
 

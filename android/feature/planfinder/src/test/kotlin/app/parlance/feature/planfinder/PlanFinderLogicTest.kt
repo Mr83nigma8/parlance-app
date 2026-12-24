@@ -3,11 +3,16 @@ package app.parlance.feature.planfinder
 import android.content.Intent
 import android.provider.CalendarContract
 import app.parlance.core.timeparse.PlanCategory
+import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.ZoneId
+import java.time.ZoneOffset
 import java.time.ZonedDateTime
+import java.util.Locale
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -16,7 +21,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** Unit tests for [PlanFinderLogic] covering ambiguity, DST transitions, past times, and Calendar intent. TEST DATA. */
+/** Unit tests for [PlanFinderLogic] covering ambiguity, DST transitions, past times, UTC all-day, and pickers. TEST DATA. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [37])
 class PlanFinderLogicTest {
@@ -117,5 +122,60 @@ class PlanFinderLogicTest {
         val noPlaceValid = PlanFinderLogic.resolveDraft(draft.copy(place = "   "), wednesday, ny) as DraftResolution.Valid
         val noPlaceIntent = PlanFinderLogic.buildCalendarInsertIntent(noPlaceValid.event)
         assertNull(noPlaceIntent.getStringExtra(CalendarContract.Events.EVENT_LOCATION))
+    }
+
+    @Test
+    fun allDayEventsLandOnUtcMidnightInChicagoLondonAndTokyo() {
+        val zones = listOf(
+            ZoneId.of("America/Chicago"),
+            ZoneId.of("Europe/London"),
+            ZoneId.of("Asia/Tokyo"),
+        )
+        val dates = listOf(
+            LocalDate.of(2026, 12, 25), // winter (CST -6, GMT 0, JST +9)
+            LocalDate.of(2026, 7, 4), // summer DST (CDT -5, BST +1, JST +9)
+        )
+
+        for (zone in zones) {
+            for (targetDate in dates) {
+                val now = ZonedDateTime.of(targetDate.minusDays(2), LocalTime.of(12, 0), zone)
+                val draft = CalendarEventDraft(
+                    title = "Day trip (TEST DATA)",
+                    dateText = targetDate.toString(),
+                    allDay = true,
+                )
+                val valid = PlanFinderLogic.resolveDraft(draft, now, zone) as DraftResolution.Valid
+                val intent = PlanFinderLogic.buildCalendarInsertIntent(valid.event)
+
+                val expectedBeginUtc = targetDate.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+                val expectedEndUtc = targetDate.plusDays(1).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+                val actualBegin = intent.getLongExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, -1L)
+                val actualEnd = intent.getLongExtra(CalendarContract.EXTRA_EVENT_END_TIME, -1L)
+
+                assertTrue("Expected ALL_DAY=true in $zone", intent.getBooleanExtra(CalendarContract.EXTRA_EVENT_ALL_DAY, false))
+                assertEquals("Expected UTC timezone for all-day in $zone", "UTC", intent.getStringExtra(CalendarContract.Events.EVENT_TIMEZONE))
+                assertEquals("All-day begin must be UTC midnight in $zone on $targetDate", expectedBeginUtc, actualBegin)
+                assertEquals("All-day end must be next UTC midnight in $zone on $targetDate", expectedEndUtc, actualEnd)
+                assertEquals(targetDate, Instant.ofEpochMilli(actualBegin).atZone(ZoneOffset.UTC).toLocalDate())
+                assertEquals(targetDate.plusDays(1), Instant.ofEpochMilli(actualEnd).atZone(ZoneOffset.UTC).toLocalDate())
+                assertEquals(targetDate, PlanFinderLogic.utcPickerMillisToLocalDate(PlanFinderLogic.allDayUtcStartMillis(targetDate)))
+            }
+        }
+    }
+
+    @Test
+    fun localizedDateAndTimeFormattingRespectsLocaleAndClockMode() {
+        val evening = LocalTime.of(19, 30)
+        val formatted24 = formatLocalizedTime(evening, is24Hour = true, locale = Locale.US)
+        val formatted12 = formatLocalizedTime(evening, is24Hour = false, locale = Locale.US)
+
+        assertTrue("24-hour clock must show 19:30, got '$formatted24'", formatted24.contains("19") && formatted24.contains("30"))
+        assertTrue("12-hour clock must show 7:30, got '$formatted12'", formatted12.contains("7") && formatted12.contains("30"))
+        assertNotEquals(formatted24, formatted12)
+
+        val date = LocalDate.of(2026, 12, 25)
+        val usDate = formatLocalizedDate(date, Locale.US)
+        val frDate = formatLocalizedDate(date, Locale.FRANCE)
+        assertNotEquals(usDate, frDate)
     }
 }

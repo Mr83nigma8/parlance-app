@@ -3,6 +3,7 @@ package app.parlance.feature.planfinder
 import android.content.ActivityNotFoundException
 import android.content.ClipboardManager
 import android.content.Intent
+import android.text.format.DateFormat
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -31,6 +32,11 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -50,10 +56,6 @@ import app.parlance.core.designsystem.adaptive.AdaptivePanes
 import app.parlance.core.designsystem.adaptive.MaxContentWidth
 import app.parlance.core.timeparse.PlanCategory
 import app.parlance.core.timeparse.TimePrecision
-import java.time.LocalDate
-import java.time.ZonedDateTime
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 
 /** Test tags for Plan finder UI tests. */
 internal object PlanFinderTags {
@@ -65,33 +67,50 @@ internal object PlanFinderTags {
     const val HIGHLIGHT_PREVIEW = "plan_finder_highlight_preview"
     const val AMBIGUOUS_BOX = "plan_finder_ambiguous_box"
     const val TITLE_INPUT = "plan_finder_title_input"
-    const val DATE_INPUT = "plan_finder_date_input"
+    const val DATE_PICKER_BUTTON = "plan_finder_date_picker_button"
     const val ALL_DAY_SWITCH = "plan_finder_all_day_switch"
-    const val START_INPUT = "plan_finder_start_input"
-    const val END_INPUT = "plan_finder_end_input"
+    const val START_TIME_BUTTON = "plan_finder_start_time_button"
+    const val END_TIME_BUTTON = "plan_finder_end_time_button"
+    const val DATE_PICKER_DIALOG = "plan_finder_date_picker_dialog"
+    const val DATE_PICKER_CONFIRM = "plan_finder_date_picker_confirm"
+    const val DATE_PICKER_DISMISS = "plan_finder_date_picker_dismiss"
+    const val TIME_PICKER_DIALOG = "plan_finder_time_picker_dialog"
+    const val TIME_PICKER_CONFIRM = "plan_finder_time_picker_confirm"
+    const val TIME_PICKER_DISMISS = "plan_finder_time_picker_dismiss"
     const val PLACE_INPUT = "plan_finder_place_input"
     const val PAST_WARNING = "plan_finder_past_warning"
     const val MOVE_UPCOMING = "plan_finder_move_upcoming"
     const val DST_NOTICE = "plan_finder_dst_notice"
     const val VALIDATION_ERROR = "plan_finder_validation_error"
     const val ADD_TO_CALENDAR = "plan_finder_add_to_calendar"
+    const val REMIND_ME_TOO = "plan_finder_remind_me_too"
     const val PRIVACY_NOTE = "plan_finder_privacy_note"
 
     fun mentionCard(index: Int): String = "plan_finder_mention_$index"
     fun dateChoiceChip(index: Int): String = "plan_finder_date_choice_$index"
 }
 
+private enum class ActiveTimePicker {
+    START,
+    END,
+}
+
 /**
- * Plan finder screen (issue #168): finds times and meetup plans in a pasted message with
- * `:core:timeparse`, lets the owner review and edit details (including ambiguous two-date phrases,
- * DST changes, and past times), and opens Android's calendar insert intent with no permissions.
+ * Plan finder screen (issues #168, #189): finds times and meetup plans in a pasted or handed-off
+ * chat message with `:core:timeparse`, lets the owner review and edit details with Material 3
+ * date and time pickers (following the phone's language and 12/24-hour clock), opens Android's
+ * calendar insert intent with no permissions, and optionally forwards a reminder via
+ * [onAddReminder].
  *
+ * [initialText] is consumed at most once in memory and never put in saved state.
  * One column on the Galaxy Z Fold8's cover screen; two side-by-side panes from 600 dp.
  */
 @Composable
 fun PlanFinderScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    initialText: String? = null,
+    onAddReminder: (title: String, startMillis: Long) -> Unit = { _, _ -> },
 ) {
     val context = LocalContext.current
     val viewModel: PlanFinderViewModel = hiltViewModel()
@@ -104,6 +123,8 @@ fun PlanFinderScreen(
         onLaunchCalendarIntent = { intent ->
             context.startActivity(intent)
         },
+        initialText = initialText,
+        onAddReminder = onAddReminder,
         modifier = modifier,
     )
 }
@@ -113,9 +134,17 @@ internal fun PlanFinderContent(
     onBack: () -> Unit,
     viewModel: PlanFinderViewModel,
     onLaunchCalendarIntent: (Intent) -> Unit,
+    initialText: String? = null,
+    onAddReminder: (title: String, startMillis: Long) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
+    val is24Hour = DateFormat.is24HourFormat(context)
+
+    LaunchedEffect(viewModel) {
+        viewModel.applyInitialTextOnce(initialText)
+    }
+
     val pasteFromClipboard: () -> Unit = {
         val manager = context.getSystemService(ClipboardManager::class.java)
         val clip = try {
@@ -152,6 +181,14 @@ internal fun PlanFinderContent(
         }
     }
 
+    val sendReminder: () -> Unit = {
+        val valid = viewModel.resolution as? DraftResolution.Valid
+        if (valid != null) {
+            onAddReminder(valid.event.title, PlanFinderLogic.reminderStartMillis(valid.event))
+            viewModel.onReminderRequested()
+        }
+    }
+
     Surface(
         modifier = modifier.fillMaxSize(),
         color = MaterialTheme.colorScheme.background,
@@ -167,13 +204,16 @@ internal fun PlanFinderContent(
                 first = {
                     PasteAndMatchesPane(
                         viewModel = viewModel,
+                        is24Hour = is24Hour,
                         onPasteClick = pasteFromClipboard,
                     )
                 },
                 second = {
                     EventCheckPane(
                         viewModel = viewModel,
+                        is24Hour = is24Hour,
                         onAddToCalendar = openCalendar,
+                        onAddReminder = sendReminder,
                     )
                 },
                 modifier = Modifier
@@ -222,6 +262,7 @@ private fun PlanFinderTopBar(onBack: () -> Unit) {
 @Composable
 private fun PasteAndMatchesPane(
     viewModel: PlanFinderViewModel,
+    is24Hour: Boolean,
     onPasteClick: () -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -357,7 +398,7 @@ private fun PasteAndMatchesPane(
                                     }
                                     Text(text = titleLine, style = MaterialTheme.typography.titleSmall)
                                     Text(
-                                        text = formatMentionSummary(item),
+                                        text = formatMentionSummary(item, is24Hour = is24Hour),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
@@ -375,11 +416,56 @@ private fun PasteAndMatchesPane(
 @Composable
 private fun EventCheckPane(
     viewModel: PlanFinderViewModel,
+    is24Hour: Boolean,
     onAddToCalendar: () -> Unit,
+    onAddReminder: () -> Unit,
 ) {
     val selected = viewModel.selectedItem
     val draft = viewModel.draft
     val resolution = viewModel.resolution
+
+    var showDatePicker by remember { mutableStateOf(false) }
+    var activeTimePicker by remember { mutableStateOf<ActiveTimePicker?>(null) }
+
+    if (showDatePicker) {
+        PlanDatePickerDialog(
+            initialDate = viewModel.currentDateOrDefault(),
+            onConfirm = { picked ->
+                viewModel.onDatePicked(picked)
+                showDatePicker = false
+            },
+            onDismiss = { showDatePicker = false },
+        )
+    }
+
+    activeTimePicker?.let { which ->
+        val title = stringResource(
+            if (which == ActiveTimePicker.START) {
+                R.string.plan_finder_pick_start_title
+            } else {
+                R.string.plan_finder_pick_end_title
+            },
+        )
+        val initial = if (which == ActiveTimePicker.START) {
+            viewModel.currentStartTimeOrDefault()
+        } else {
+            viewModel.currentEndTimeOrDefault()
+        }
+        PlanTimePickerDialog(
+            title = title,
+            initialTime = initial,
+            is24Hour = is24Hour,
+            onConfirm = { picked ->
+                if (which == ActiveTimePicker.START) {
+                    viewModel.onStartTimePicked(picked)
+                } else {
+                    viewModel.onEndTimePicked(picked)
+                }
+                activeTimePicker = null
+            },
+            onDismiss = { activeTimePicker = null },
+        )
+    }
 
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Card(
@@ -444,14 +530,14 @@ private fun EventCheckPane(
                             .fillMaxWidth()
                             .testTag(PlanFinderTags.TITLE_INPUT),
                     )
-                    OutlinedTextField(
-                        value = draft.dateText,
-                        onValueChange = viewModel::onDateChange,
-                        label = { Text(stringResource(R.string.plan_finder_field_date)) },
-                        singleLine = true,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag(PlanFinderTags.DATE_INPUT),
+
+                    val displayedDate = formatLocalizedDate(viewModel.currentDateOrDefault())
+                    PickerValueField(
+                        label = stringResource(R.string.plan_finder_field_date),
+                        value = displayedDate,
+                        testTag = PlanFinderTags.DATE_PICKER_BUTTON,
+                        onClick = { showDatePicker = true },
+                        modifier = Modifier.fillMaxWidth(),
                     )
 
                     Row(
@@ -471,24 +557,28 @@ private fun EventCheckPane(
                     }
 
                     if (!draft.allDay) {
+                        val displayedStart = formatLocalizedTime(
+                            viewModel.currentStartTimeOrDefault(),
+                            is24Hour = is24Hour,
+                        )
+                        val displayedEnd = formatLocalizedTime(
+                            viewModel.currentEndTimeOrDefault(),
+                            is24Hour = is24Hour,
+                        )
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedTextField(
-                                value = draft.startTimeText,
-                                onValueChange = viewModel::onStartTimeChange,
-                                label = { Text(stringResource(R.string.plan_finder_field_start)) },
-                                singleLine = true,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .testTag(PlanFinderTags.START_INPUT),
+                            PickerValueField(
+                                label = stringResource(R.string.plan_finder_field_start),
+                                value = displayedStart,
+                                testTag = PlanFinderTags.START_TIME_BUTTON,
+                                onClick = { activeTimePicker = ActiveTimePicker.START },
+                                modifier = Modifier.weight(1f),
                             )
-                            OutlinedTextField(
-                                value = draft.endTimeText,
-                                onValueChange = viewModel::onEndTimeChange,
-                                label = { Text(stringResource(R.string.plan_finder_field_end)) },
-                                singleLine = true,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .testTag(PlanFinderTags.END_INPUT),
+                            PickerValueField(
+                                label = stringResource(R.string.plan_finder_field_end),
+                                value = displayedEnd,
+                                testTag = PlanFinderTags.END_TIME_BUTTON,
+                                onClick = { activeTimePicker = ActiveTimePicker.END },
+                                modifier = Modifier.weight(1f),
                             )
                         }
                     }
@@ -519,7 +609,7 @@ private fun EventCheckPane(
                                 val dstText = when (dst) {
                                     DstNotice.SPRING_FORWARD_GAP -> stringResource(
                                         R.string.plan_finder_dst_spring,
-                                        formatClock(event.start),
+                                        formatLocalizedTime(event.start, is24Hour = is24Hour),
                                         event.start.zone.id,
                                     )
 
@@ -564,12 +654,24 @@ private fun EventCheckPane(
                     }
 
                     HorizontalDivider()
-                    Button(
-                        onClick = onAddToCalendar,
-                        enabled = resolution is DraftResolution.Valid,
-                        modifier = Modifier.testTag(PlanFinderTags.ADD_TO_CALENDAR),
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Text(stringResource(R.string.plan_finder_add_to_calendar))
+                        Button(
+                            onClick = onAddToCalendar,
+                            enabled = resolution is DraftResolution.Valid,
+                            modifier = Modifier.testTag(PlanFinderTags.ADD_TO_CALENDAR),
+                        ) {
+                            Text(stringResource(R.string.plan_finder_add_to_calendar))
+                        }
+                        OutlinedButton(
+                            onClick = onAddReminder,
+                            enabled = resolution is DraftResolution.Valid,
+                            modifier = Modifier.testTag(PlanFinderTags.REMIND_ME_TOO),
+                        ) {
+                            Text(stringResource(R.string.plan_finder_remind_me_too))
+                        }
                     }
                 }
             }
@@ -600,6 +702,7 @@ private fun PlanFinderNoticeCard(
         PlanFinderNotice.OPENED_CALENDAR -> R.string.plan_finder_notice_opened
         PlanFinderNotice.NO_CALENDAR_APP -> R.string.plan_finder_notice_no_calendar
         PlanFinderNotice.CLIPBOARD_EMPTY -> R.string.plan_finder_notice_clipboard_empty
+        PlanFinderNotice.REMINDER_SENT -> R.string.plan_finder_notice_reminder_sent
     }
     val isError = notice == PlanFinderNotice.NO_CALENDAR_APP
     Card(
@@ -652,7 +755,7 @@ private fun categoryLabel(category: PlanCategory): String = when (category) {
 
 @Composable
 private fun dateChoiceLabel(choice: DateChoice): String {
-    val formatted = formatFullDate(choice.date)
+    val formatted = formatLocalizedFullDate(choice.date)
     return when (choice.labelKind) {
         DateChoiceKind.MONTH_DAY -> stringResource(R.string.plan_finder_choice_month_day, formatted)
         DateChoiceKind.DAY_MONTH -> stringResource(R.string.plan_finder_choice_day_month, formatted)
@@ -662,8 +765,8 @@ private fun dateChoiceLabel(choice: DateChoice): String {
 }
 
 @Composable
-private fun formatMentionSummary(item: DetectedPlanItem): String {
-    val dateStr = formatFullDate(item.mention.start.toLocalDate())
+private fun formatMentionSummary(item: DetectedPlanItem, is24Hour: Boolean): String {
+    val dateStr = formatLocalizedFullDate(item.mention.start.toLocalDate())
     if (item.mention.precision == TimePrecision.DAY) {
         return "$dateStr · ${stringResource(R.string.plan_finder_all_day_label)}"
     }
@@ -675,8 +778,8 @@ private fun formatMentionSummary(item: DetectedPlanItem): String {
     return stringResource(
         R.string.plan_finder_time_range,
         dateStr,
-        formatClock(item.mention.start),
-        formatClock(endZoned),
+        formatLocalizedTime(item.mention.start, is24Hour = is24Hour),
+        formatLocalizedTime(endZoned, is24Hour = is24Hour),
     )
 }
 
@@ -688,9 +791,3 @@ private fun validationErrorText(error: DraftValidationError): String = when (err
     DraftValidationError.INVALID_END_TIME -> stringResource(R.string.plan_finder_err_end)
     DraftValidationError.END_BEFORE_START -> stringResource(R.string.plan_finder_err_end_before)
 }
-
-private fun formatFullDate(date: LocalDate): String =
-    date.format(DateTimeFormatter.ofPattern("EEEE, MMMM d, yyyy", Locale.getDefault()))
-
-private fun formatClock(zoned: ZonedDateTime): String =
-    zoned.format(DateTimeFormatter.ofPattern("h:mm a", Locale.getDefault()))
