@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="studio_title">X Studio</string>
+    <string name="studio_open">Open photo</string>
+    <string name="studio_back">Back</string>
+    <string name="studio_before">Original photo</string>
+    <string name="studio_after">Edited preview</string>
+    <string name="studio_hint">Hold the preview to see the original.</string>
+    <string name="studio_switch_view">Compare with original</string>
+    <string name="studio_start">Choose one photo. Edits stay on this phone and the original stays untouched.</string>
+    <string name="studio_open_failed">Couldn’t open this photo. Try another one.</string>
+    <string name="studio_render_failed">Couldn’t update the preview. Undo or try again.</string>
+    <string name="studio_save_failed">Couldn’t save a copy. Check available space or reopen the photo.</string>
+    <string name="studio_memory">Not enough memory. Try a smaller photo.</string>
+    <string name="studio_saved">Copy saved to Pictures/Parlance.</string>
+    <string name="studio_save">Save a copy</string>
+    <string name="studio_discard">Discard unsaved edits?</string>
+    <string name="studio_yes">Discard</string>
+    <string name="studio_no">Keep editing</string>
+    <string name="studio_undo">Undo</string>
+    <string name="studio_redo">Redo</string>
+    <string name="studio_reset_all">Reset all</string>
+    <string name="studio_reset">Reset %1$s</string>
+    <string name="studio_reset_button">Reset</string>
+    <string name="studio_auto">Auto enhance</string>
+    <string name="studio_crop">Crop</string>
+    <string name="studio_free">No crop</string>
+    <string name="studio_rotate">Rotate 90°</string>
+    <string name="studio_flip_h">Flip horizontally</string>
+    <string name="studio_flip_v">Flip vertically</string>
+    <string name="studio_amount">%1$s  %2$.2f</string>
+    <string name="studio_exposure_ev">Exposure</string>
+    <string name="studio_contrast">Contrast</string>
+    <string name="studio_highlights">Highlights</string>
+    <string name="studio_shadows">Shadows</string>
+    <string name="studio_temperature">Warmth</string>
+    <string name="studio_tint">Tint</string>
+    <string name="studio_saturation">Saturation</string>
+    <string name="studio_vibrance">Vibrance</string>
+    <string name="studio_sharpness">Sharpness</string>
+    <string name="studio_noise_reduction">Reduce noise</string>
+    <string name="studio_straighten_deg">Straighten</string>
+    <string name="studio_intensity">Overall strength</string>
+</resources>
