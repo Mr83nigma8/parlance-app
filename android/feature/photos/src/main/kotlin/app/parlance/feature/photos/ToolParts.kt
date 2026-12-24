@@ -56,7 +56,7 @@ private fun Small(text: String) =
 
 /** What the phone found about a photo. The words are about the picture, never about him. */
 @Composable
-internal fun CheckSummary(check: PhotoCheck, nearCopy: Boolean) {
+internal fun CheckSummary(check: PhotoCheck, nearCopy: Boolean, face: Boolean = false) {
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(text = stringResource(R.string.photos_quality, check.score), style = MaterialTheme.typography.titleSmall)
         Text(
@@ -67,6 +67,7 @@ internal fun CheckSummary(check: PhotoCheck, nearCopy: Boolean) {
             },
             style = MaterialTheme.typography.bodyMedium,
         )
+        if (face) Text(text = stringResource(R.string.photos_face), style = MaterialTheme.typography.bodyMedium)
         if (nearCopy) Text(text = stringResource(R.string.photos_near_copy), style = MaterialTheme.typography.bodyMedium)
     }
 }
@@ -75,7 +76,7 @@ internal fun CheckSummary(check: PhotoCheck, nearCopy: Boolean) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun CheckPart(viewModel: PhotosViewModel, grid: LazyGridState, onChoose: () -> Unit) {
+internal fun CheckPart(viewModel: PhotosViewModel, grid: LazyGridState, onScan: () -> Unit, onChoose: () -> Unit) {
     val candidates = viewModel.candidates
     val data = viewModel.data
     val library = data.library
@@ -90,7 +91,10 @@ internal fun CheckPart(viewModel: PhotosViewModel, grid: LazyGridState, onChoose
                 style = MaterialTheme.typography.bodyLarge,
             )
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = onChoose, enabled = viewModel.work == null, modifier = Modifier.testTag(PhotosTags.CHOOSE_TO_CHECK)) {
+                Button(onClick = onScan, enabled = viewModel.work == null, modifier = Modifier.testTag(PhotosTags.SCAN)) {
+                    Text(stringResource(R.string.photos_scan))
+                }
+                OutlinedButton(onClick = onChoose, enabled = viewModel.work == null, modifier = Modifier.testTag(PhotosTags.CHOOSE_TO_CHECK)) {
                     Text(stringResource(R.string.photos_choose_to_check))
                 }
                 if (candidates.isNotEmpty()) {
@@ -128,7 +132,7 @@ internal fun CheckPart(viewModel: PhotosViewModel, grid: LazyGridState, onChoose
                     onTick = { viewModel.onChoose(candidate.photo) },
                     modifier = Modifier.testTag(PhotosTags.candidate(index)),
                     picture = { Picture(candidate.thumbnail, null, ContentScale.Crop, Modifier.size(96.dp)) },
-                ) { CheckSummary(candidate.check, candidate.nearCopy) }
+                ) { CheckSummary(candidate.check, candidate.nearCopy, candidate.face) }
             }
         } else {
             itemsIndexed(couldBeBetter, key = { _, id -> id }) { _, id ->

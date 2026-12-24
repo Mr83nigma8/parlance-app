@@ -85,6 +85,9 @@ dependencies {
     // Reminders (issue #139) and his own photos (issue #140).
     implementation(project(":feature:dashboard"))
     implementation(project(":feature:photos"))
+    // Date ideas (issue #141) and how he writes (issue #142).
+    implementation(project(":feature:dates"))
+    implementation(project(":feature:voice"))
     implementation(project(":feature:reply"))
     implementation(project(":feature:settings"))
     implementation(project(":feature:welcome"))

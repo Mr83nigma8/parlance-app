@@ -7,6 +7,7 @@ import android.util.LruCache
 import app.parlance.core.gateway.PhotoRatingLimits
 import app.parlance.core.photoquality.ArgbImage
 import app.parlance.core.photoquality.PhotoQualityAnalyzer
+import app.parlance.core.photoquality.PhotoQualityResult
 import app.parlance.core.security.AesGcmKeyWrapper
 import app.parlance.core.security.AndroidKeystoreKey
 import app.parlance.core.security.KeyWrapper
@@ -57,6 +58,7 @@ internal fun phonePhotoStore(context: Context): PhotoStore {
         folder = { File(appContext.noBackupFilesDir, PHOTOS_FOLDER) },
         keyWrapper = AesGcmKeyWrapper(PHOTO_KEY_PURPOSE, keystoreKey::existingOrNew, keystoreKey::existing),
         decoder = PhonePhotoDecoder(appContext),
+        faceFinder = PhoneFaceFinder(),
     )
 }
 
@@ -65,13 +67,14 @@ internal fun phonePhotoStore(context: Context): PhotoStore {
  * [STORED_SIDE] on its long side, without the original's location) and a thumbnail, and one more file
  * holds [PhotosData]. All are AES-256-GCM under a random photo key, which is itself kept only wrapped
  * by a Keystore key, because the Keystore is slow with files this big. A file's name is bound to its
- * content, so files can't be swapped. One photo is decoded at a time. Nothing is logged, and problems
- * come back as null or false.
+ * content, so files can't be swapped. One photo is decoded at a time, or
+ * a few small ones in a scan. Nothing is logged, and problems come back as null or false.
  */
 class PhotoStore internal constructor(
     folder: () -> File,
     private val keyWrapper: KeyWrapper,
     private val decoder: PhotoDecoder,
+    private val faceFinder: FaceFinder,
     private val io: CoroutineDispatcher = Dispatchers.IO,
 ) {
     private val folder: File by lazy(folder)
@@ -118,11 +121,34 @@ class PhotoStore internal constructor(
     /** Checks a picked photo without keeping it. */
     internal suspend fun check(photo: Uri): CheckedPhoto? = attempt { decoder.read(photo)?.let(::checkOf) }
 
-    private fun checkOf(file: ByteArray): CheckedPhoto? {
-        val photo = decoder.decode(file, CHECK_SIDE) ?: return null
+    /** Measures one of the phone's photos for a scan. Faces are looked for only when it's good enough to suggest. */
+    internal suspend fun scan(photo: Uri): ScannedPhoto? = attempt {
+        val picture = decoder.read(photo)?.let { decoder.decode(it, CHECK_SIDE) } ?: return@attempt null
+        val result = measure(picture)
+        ScannedPhoto(result.score, result.dHash, if (result.score >= LOWEST_USABLE_SCORE) faceFinder.faces(picture) else null)
+    }
+
+    /** What earlier scans found. Empty if there's nothing, or it can't be opened: then photos are scanned again. */
+    internal suspend fun loadScan(): Map<String, ScannedPhoto> = attempt {
+        if (File(folder, SCAN_FILE).exists()) scanFromJson(String(unseal(SCAN_FILE), Charsets.UTF_8)) else null
+    } ?: emptyMap()
+
+    /** Finishes even when the scan was cancelled or the screen closed. */
+    internal suspend fun saveScan(scanned: Map<String, ScannedPhoto>) {
+        withContext(NonCancellable) {
+            saving.withLock { attempt { seal(SCAN_FILE, scanned.toScanJson().toByteArray(Charsets.UTF_8)) } }
+        }
+    }
+
+    private fun measure(photo: Bitmap): PhotoQualityResult {
         val pixels = IntArray(photo.width * photo.height)
         photo.getPixels(pixels, 0, photo.width, 0, 0, photo.width, photo.height)
-        val result = analyzer.analyze(ArgbImage(photo.width, photo.height, pixels))
+        return analyzer.analyze(ArgbImage(photo.width, photo.height, pixels))
+    }
+
+    private fun checkOf(file: ByteArray): CheckedPhoto? {
+        val photo = decoder.decode(file, CHECK_SIDE) ?: return null
+        val result = measure(photo)
         return CheckedPhoto(PhotoCheck(result.score, result.reasons, result.dHash, result.metrics.sharpness), photo.scaledTo(THUMBNAIL_SIDE))
     }
 
@@ -157,7 +183,7 @@ class PhotoStore internal constructor(
     /** Deletes photo files that no saved photo uses, such as after the app was stopped halfway. */
     private fun sweep(ids: Set<String>) {
         folder.listFiles().orEmpty()
-            .filter { !it.name.startsWith(INDEX_FILE) && !it.name.startsWith(KEY_FILE) && it.name.substringBefore('.') !in ids }
+            .filter { file -> KEPT_FILES.none { file.name.startsWith(it) } && file.name.substringBefore('.') !in ids }
             .forEach { it.delete() }
     }
 
@@ -227,6 +253,8 @@ class PhotoStore internal constructor(
         private const val KEY_BYTES = 32
         private const val INDEX_FILE = "index.bin"
         private const val KEY_FILE = "key.bin"
+        private const val SCAN_FILE = "scan.bin"
+        private val KEPT_FILES = listOf(INDEX_FILE, KEY_FILE, SCAN_FILE)
 
         fun photoFile(id: String): String = "$id.photo"
 

@@ -239,6 +239,81 @@ class PhotosViewModelTest {
         assertTrue(model.candidates.isEmpty())
     }
 
+    // Scanning the whole phone
+
+    @Test
+    fun aScanSuggestsTheBestAndSendsAndCopiesNothing() {
+        world.onPhone = listOf(
+            world.phonePhoto(3),
+            world.phonePhoto(2, generatedPhoto(2, dark = true)),
+            world.phonePhoto(1),
+            world.phonePhoto(4, generatedPhoto(1, quality = 80)),
+            world.phonePhoto(5, "broken".toByteArray()),
+        )
+        val model = opened()
+        model.onScan()
+
+        assertEquals("One of the near copies, and not the dark one", 2, model.candidates.size)
+        assertEquals(2, model.chosen.size)
+        assertEquals(PhotosNotice.Scanned(5, suggested = 2, unreadable = 1, onlySome = false), model.notice)
+        assertEquals("Not looked for in the dark one", 3, world.facesLookedFor)
+        assertTrue(world.photoFiles().isEmpty() && world.sent.isEmpty())
+        assertNull(model.work)
+    }
+
+    @Test
+    fun theNextScanChecksOnlyNewPhotosAndLeavesOutWhatsInTheLibrary() {
+        world.onPhone = List(3) { world.phonePhoto(it) }
+        val model = opened()
+        model.onScan()
+        assertEquals(3, world.facesLookedFor)
+        model.onAddChosen(EVERYDAY)
+
+        world.onPhone = List(4) { world.phonePhoto(it) }
+        val later = opened()
+        later.onScan()
+        assertEquals("Only the new one was scanned", 4, world.facesLookedFor)
+        assertEquals(1, later.candidates.size)
+    }
+
+    @Test
+    fun aCancelledScanGoesOnWhereItStopped() {
+        world = PhotosTestWorld(StandardTestDispatcher(time))
+        world.onPhone = List(12) { world.phonePhoto(it) }
+        val model = world.viewModel()
+        model.open()
+        time.advanceUntilIdle()
+        world.onFaceLookup = { if (world.facesLookedFor == 5) model.onCancel() }
+        model.onScan()
+        time.advanceUntilIdle()
+        assertNull(model.work)
+        assertTrue(model.candidates.isEmpty())
+        assertTrue(world.facesLookedFor < 12)
+
+        model.onScan()
+        time.advanceUntilIdle()
+        assertEquals(12, model.candidates.size)
+        assertTrue("The first four weren't scanned again: ${world.facesLookedFor}", world.facesLookedFor < 17)
+    }
+
+    @Test
+    fun withoutAccessNothingIsScanned() {
+        world.phoneAccess = PhoneAccess.NONE
+        world.onPhone = listOf(world.phonePhoto(1))
+        val model = opened()
+        model.onScan()
+        assertEquals(PhotosNotice.NeedsAccess, model.notice)
+        assertEquals(0, world.facesLookedFor)
+
+        world.phoneAccess = PhoneAccess.SOME
+        model.onScan()
+        assertEquals(PhotosNotice.Scanned(1, suggested = 1, unreadable = 0, onlySome = true), model.notice)
+
+        world.onPhone = null
+        model.onScan()
+        assertEquals(PhotosNotice.NotListed, model.notice)
+    }
+
     // Ratings
 
     @Test

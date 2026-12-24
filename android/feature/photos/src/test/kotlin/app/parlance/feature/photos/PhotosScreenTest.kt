@@ -187,6 +187,24 @@ class PhotosScreenTest {
         composeRule.runOnIdle { assertEquals(1, left) }
     }
 
+    @Test
+    @Config(qualifiers = COVER)
+    fun scanningThePhoneShowsWhatItFound() {
+        world.faces = 1
+        world.onPhone = List(3) { world.phonePhoto(it) }
+        show(photos = 0)
+        openTab(PhotosTab.CHECK)
+        scrollTo(PhotosTags.SCAN)
+        tap(PhotosTags.SCAN)
+        composeRule.onNodeWithText("Scanned 3 photos.").assertIsDisplayed()
+        scrollTo(PhotosTags.candidate(2))
+        composeRule.onNodeWithTag(PhotosTags.candidate(2)).assertIsOn()
+
+        world.phoneAccess = PhoneAccess.SOME
+        composeRule.runOnIdle { model.onScan() }
+        composeRule.onNodeWithTag(PhotosTags.PHOTO_ACCESS).assertIsDisplayed()
+    }
+
     /** MainActivity's manifest entry handles these changes itself, so the test's activity must too. */
     private fun hostHandlesFoldAndUnfoldLikeMainActivity() {
         val context = RuntimeEnvironment.getApplication()

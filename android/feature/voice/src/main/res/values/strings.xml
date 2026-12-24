@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="voice_title">Your writing style</string>
+    <string name="voice_back_description">Back</string>
+    <string name="voice_not_connected_notice">Not used for reply ideas yet. Parlance keeps what it learns ready on your phone until reply ideas connect to it.</string>
+    <string name="voice_styles_heading">Style</string>
+    <string name="voice_new_style_button">New style</string>
+    <string name="voice_new_style_label">Style name (e.g. Work or Family)</string>
+    <string name="voice_new_style_save">Use style</string>
+    <string name="voice_add_writing_heading">Add writing for %1$s</string>
+    <string name="voice_privacy_note">Read on your phone only. Files and messages are never copied, saved or sent anywhere.</string>
+    <string name="voice_import_file_button">Import a chat file</string>
+    <string name="voice_import_file_hint">Works with exported WhatsApp (.txt), Telegram, Instagram or Messenger (.json), and SMS Backup (.xml) files.</string>
+    <string name="voice_paste_label">Paste your own messages</string>
+    <string name="voice_paste_placeholder">One message per line. Paste only what you wrote.</string>
+    <string name="voice_learn_pasted_button">Learn from pasted messages</string>
+    <string name="voice_which_one_is_you_title">Which one is you?</string>
+    <string name="voice_which_one_is_you_body">Pick your own name from this chat. Parlance uses only your messages and drops the rest right away.</string>
+    <string name="voice_use_only_my_messages">Use only my messages</string>
+    <string name="voice_result_heading">%1$s style</string>
+    <string name="voice_empty_style_body">Nothing learned for this style yet. Import a chat file or paste a few of your own messages to teach Parlance how you write.</string>
+    <string name="voice_all_traits_removed">All learned traits are hidden for this style.</string>
+    <string name="voice_traits_subheading">Remove anything that feels wrong</string>
+    <string name="voice_remove_trait">Remove</string>
+    <string name="voice_restore_traits">Restore removed traits</string>
+    <string name="voice_stored_summary_note">Only this summary is stored, encrypted on your phone and left out of backups. No messages are kept.</string>
+    <string name="voice_delete_style_button">Delete %1$s style</string>
+    <string name="voice_controls_heading">Controls</string>
+    <string name="voice_pause_label">Pause X Voice</string>
+    <string name="voice_pause_off_hint">Your styles stay ready when reply ideas connect to them.</string>
+    <string name="voice_pause_on_hint">Paused. Parlance won\'t use your writing styles until you turn this off.</string>
+    <string name="voice_delete_all_button">Delete all styles</string>
+    <string name="voice_delete_style_dialog_title">Delete %1$s style?</string>
+    <string name="voice_delete_style_dialog_body">This removes the learned summary for this style from your phone.</string>
+    <string name="voice_delete_confirm">Delete</string>
+    <string name="voice_delete_all_dialog_title">Delete all writing styles?</string>
+    <string name="voice_delete_all_dialog_body">This deletes every saved writing style and its encryption key from your phone.</string>
+    <string name="voice_delete_all_confirm">Delete all</string>
+    <string name="voice_cancel">Cancel</string>
+    <string name="voice_unreadable_title">Saved styles couldn\'t be opened</string>
+    <string name="voice_unreadable_body">The encrypted style file couldn\'t be read with your phone\'s key. Parlance left it alone so nothing was overwritten. You can delete it and start fresh.</string>
+    <string name="voice_unreadable_reset_button">Delete unreadable file and start fresh</string>
+    <string name="voice_notice_nothing_to_learn">Add at least one of your own messages first.</string>
+    <string name="voice_notice_file_too_large">That file is over 10 MB. Export one conversation without media and try again.</string>
+    <string name="voice_notice_file_unsafe_xml">That XML file wasn\'t safe to open, so Parlance skipped it.</string>
+    <string name="voice_notice_file_unsupported">No chat messages were found in that file. Choose a WhatsApp, Telegram, Instagram, Messenger or SMS export.</string>
+    <string name="voice_notice_file_read_failed">That file couldn\'t be opened.</string>
+    <string name="voice_notice_no_file_picker">No file picker was found on this phone.</string>
+    <string name="voice_notice_save_failed">Your style couldn\'t be saved on this phone.</string>
+    <string name="voice_notice_style_name_invalid">Enter a short name (up to 30 characters) for the new style.</string>
+    <string name="voice_notice_too_many_styles">You can keep up to 12 styles. Delete one to add another.</string>
+    <string name="voice_notice_style_deleted">Style deleted.</string>
+    <string name="voice_notice_all_deleted">All writing styles deleted.</string>
+    <string name="voice_notice_delete_failed">The saved styles couldn\'t be deleted.</string>
+
+    <plurals name="voice_participant_message_count">
+        <item quantity="one">%1$d message</item>
+        <item quantity="other">%1$d messages</item>
+    </plurals>
+    <plurals name="voice_learned_from_count">
+        <item quantity="one">Based on %1$d message</item>
+        <item quantity="other">Based on %1$d messages</item>
+    </plurals>
+    <plurals name="voice_notice_learned">
+        <item quantity="one">Learned from %1$d message. The text was not kept.</item>
+        <item quantity="other">Learned from %1$d messages. No messages were kept.</item>
+    </plurals>
+</resources>
