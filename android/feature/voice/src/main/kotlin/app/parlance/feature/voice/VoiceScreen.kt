@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -46,6 +47,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -354,7 +356,7 @@ private fun InputPane(
                                 .fillMaxWidth()
                                 .testTag(VoiceTags.NEW_STYLE_INPUT),
                         )
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Button(
                                 onClick = viewModel::confirmCustomStyle,
                                 enabled = viewModel.customStyleDraft.isNotBlank(),
@@ -458,6 +460,7 @@ private fun InputPane(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun WhichOneIsYouCard(
     pending: PendingChatImport,
@@ -498,6 +501,7 @@ private fun WhichOneIsYouCard(
                             onClick = { onSelect(choice.id) },
                             role = Role.RadioButton,
                         )
+                        .heightIn(min = 48.dp)
                         .padding(vertical = 6.dp)
                         .testTag(VoiceTags.importParticipant(choice.id)),
                     verticalAlignment = Alignment.CenterVertically,
@@ -523,7 +527,7 @@ private fun WhichOneIsYouCard(
                 }
             }
 
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(
                     onClick = onConfirm,
                     enabled = !busy && pending.selectedParticipantId != null,
@@ -665,9 +669,10 @@ private fun ResultPane(viewModel: VoiceViewModel) {
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
+                    val label = stringResource(R.string.voice_pause_label)
                     Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
                         Text(
-                            text = stringResource(R.string.voice_pause_label),
+                            text = label,
                             style = MaterialTheme.typography.bodyLarge,
                         )
                         Text(
@@ -685,7 +690,7 @@ private fun ResultPane(viewModel: VoiceViewModel) {
                     Switch(
                         checked = viewModel.paused,
                         onCheckedChange = viewModel::togglePaused,
-                        modifier = Modifier.testTag(VoiceTags.PAUSE_SWITCH),
+                        modifier = Modifier.testTag(VoiceTags.PAUSE_SWITCH).semantics { contentDescription = label },
                     )
                 }
 

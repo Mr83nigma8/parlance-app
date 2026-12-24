@@ -416,8 +416,6 @@ internal fun TopBar(title: String, onBack: () -> Unit) {
         Text(
             text = title,
             style = MaterialTheme.typography.titleLarge,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f).semantics { heading() },
         )
     }

@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package app.parlance.feature.settings
 
 import android.content.ClipboardManager
@@ -5,9 +7,11 @@ import android.content.Context
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
@@ -35,6 +39,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -278,7 +284,7 @@ private fun TopBar(onBack: () -> Unit) {
         Text(
             text = stringResource(R.string.settings_title),
             style = MaterialTheme.typography.titleLarge,
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(1f).semantics { heading() },
         )
     }
 }
@@ -322,7 +328,7 @@ private fun SavedKey(key: KeyStatus.Saved, state: SettingsUiState, actions: Sett
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
     if (state.showKeyInput) return
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedButton(onClick = actions.onReplaceKey, modifier = Modifier.testTag(SettingsScreenTags.REPLACE_KEY)) {
             Text(stringResource(R.string.settings_key_replace))
         }
@@ -378,7 +384,7 @@ private fun KeyInput(state: SettingsUiState, actions: SettingsActions) {
             modifier = Modifier.testTag(SettingsScreenTags.KEY_PROBLEM),
         )
     }
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedButton(onClick = actions.onPasteKey, modifier = Modifier.testTag(SettingsScreenTags.PASTE_KEY)) {
             Text(stringResource(R.string.settings_key_paste))
         }
@@ -407,7 +413,7 @@ private fun LimitSection(state: SettingsUiState, actions: SettingsActions) {
             modifier = Modifier.testTag(SettingsScreenTags.USAGE),
         )
         Text(stringResource(R.string.settings_limit_explainer), style = MaterialTheme.typography.bodyMedium)
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(
                 value = state.limitInput,
                 onValueChange = actions.onLimitInputChange,
@@ -415,7 +421,7 @@ private fun LimitSection(state: SettingsUiState, actions: SettingsActions) {
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
                 isError = state.limitInvalid,
-                modifier = Modifier.weight(1f).testTag(SettingsScreenTags.LIMIT_INPUT),
+                modifier = Modifier.fillMaxWidth().testTag(SettingsScreenTags.LIMIT_INPUT),
             )
             Button(onClick = actions.onSaveLimit, modifier = Modifier.testTag(SettingsScreenTags.SAVE_LIMIT)) {
                 Text(stringResource(R.string.settings_limit_save))
@@ -478,6 +484,7 @@ private fun KeyboardSection(keyboard: KeyboardSettings, actions: SettingsActions
                     modifier = Modifier
                         .fillMaxWidth()
                         .selectable(selected = selected, role = Role.RadioButton, onClick = { actions.onChooseMainKeyboard(choice.id) })
+                        .heightIn(min = 48.dp)
                         .padding(vertical = 8.dp)
                         .testTag(SettingsScreenTags.mainKeyboard(choice.id)),
                     verticalAlignment = Alignment.CenterVertically,
@@ -506,6 +513,7 @@ private fun AssistSection(assist: AssistSettings, actions: SettingsActions) {
             modifier = Modifier
                 .fillMaxWidth()
                 .toggleable(value = assist.bubbleOn, role = Role.Switch, onValueChange = actions.onBubbleOnChange)
+                .heightIn(min = 48.dp)
                 .padding(vertical = 4.dp)
                 .testTag(SettingsScreenTags.BUBBLE_SWITCH),
             verticalAlignment = Alignment.CenterVertically,
@@ -655,7 +663,7 @@ private fun UsernameForm(usernames: UsernamesSettings, actions: SettingsActions)
             modifier = Modifier.testTag(SettingsScreenTags.USERNAMES_PROBLEM),
         )
     }
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Button(onClick = actions.onSaveUsername, enabled = usernames.canSave, modifier = Modifier.testTag(SettingsScreenTags.SAVE_USERNAME)) {
             Text(stringResource(if (editing) R.string.settings_usernames_save else R.string.settings_usernames_add))
         }
