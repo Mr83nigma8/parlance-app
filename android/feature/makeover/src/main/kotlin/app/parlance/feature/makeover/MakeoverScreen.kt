@@ -521,10 +521,7 @@ private fun LiveBioTipsBlock(
     val infoFg = MaterialTheme.colorScheme.onTertiaryContainer
 
     Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .semantics(mergeDescendants = true) {}
-            .then(if (tipsTag != null) Modifier.testTag(tipsTag) else Modifier),
+        modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Text(
@@ -571,23 +568,31 @@ private fun LiveBioTipsBlock(
             )
         }
 
-        report.tips.forEach { tip ->
-            val tagLabel = stringResource(
-                if (tip.severity == Severity.CAUTION) {
-                    R.string.makeover_severity_caution
-                } else {
-                    R.string.makeover_severity_info
-                },
-            )
-            Text(
-                text = "$tagLabel: ${tip.reason}",
-                style = MaterialTheme.typography.bodySmall,
-                color = if (tip.severity == Severity.CAUTION) {
-                    MaterialTheme.colorScheme.error
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                },
-            )
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .semantics(mergeDescendants = true) {}
+                .then(if (tipsTag != null) Modifier.testTag(tipsTag) else Modifier),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            report.tips.forEach { tip ->
+                val tagLabel = stringResource(
+                    if (tip.severity == Severity.CAUTION) {
+                        R.string.makeover_severity_caution
+                    } else {
+                        R.string.makeover_severity_info
+                    },
+                )
+                Text(
+                    text = "$tagLabel: ${tip.reason}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (tip.severity == Severity.CAUTION) {
+                        MaterialTheme.colorScheme.error
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                )
+            }
         }
     }
 }
