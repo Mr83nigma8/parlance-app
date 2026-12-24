@@ -4,6 +4,8 @@ Newest first. "Owner" means the product owner decided. "Technical" means Claude 
 
 | Date | Area | Decision | Decided by |
 | --- | --- | --- | --- |
+| 2026-12-24 | Public repository | The owner made the repository public, so GitHub's builds are free again. No account secrets were found in its history. The checked-in test signing key is public too, so Parlance is installed only from this repository's parlance-latest release. Pull requests and issues from strangers are never merged or acted on without the owner. | Owner |
+| 2026-12-24 | Writing style in reply ideas (#142) | Reply ideas follow the style chosen in Your style, lightly, after the goal and tone. Gemini gets only its one-line summary, with names masked, never his messages. Paused, empty or unreadable means ideas come as before. | Owner-delegated |
 | 2026-12-23 | Home screen buttons (#139, #140) | Get reply ideas stays on top. Under it, each feature has a button in two columns, so new screens fit on the cover screen without a separate menu. | Owner-delegated |
 | 2026-12-23 | Build cache | Libraries and build results are now two caches of our own, because Gradle's starts from nothing whenever a build file changes. Downloading every library again made Maven Central refuse the build of #138 (error 429). Results are saved even when a build fails. | Technical |
 | 2026-12-23 | Scan every photo on the phone | The owner chose the full scan over picking photos ("I want full scan"), so X Discover's 2026-12-17 plan stands. **Scan all my photos** asks Android for full photo access the first time; picking still needs none. The scan runs on the phone and sends nothing. It keeps a score, a fingerprint and a face count for each photo, encrypted, and never a copy. | Owner |

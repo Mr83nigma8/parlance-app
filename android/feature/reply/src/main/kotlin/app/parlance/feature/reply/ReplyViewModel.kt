@@ -33,6 +33,7 @@ import app.parlance.core.gateway.ScreenshotReading
 import app.parlance.core.gateway.SenderSortOutcome
 import app.parlance.core.gateway.SenderSortRequestBuilder
 import app.parlance.core.gateway.Speaker
+import app.parlance.core.gateway.WritingStyle
 import app.parlance.core.model.ChannelLink
 import app.parlance.core.model.Connection
 import app.parlance.core.model.ConnectionId
@@ -196,6 +197,7 @@ class ReplyViewModel @Inject constructor(
     private val myUsernames: MyUsernames,
     private val chatAreas: ChatAreaFrames,
     private val vault: ConnectionVault,
+    private val writingStyle: WritingStyle = WritingStyle { null },
 ) : ViewModel() {
 
     /** The chat read from the screen or from screenshots. */
@@ -1194,7 +1196,7 @@ class ReplyViewModel @Inject constructor(
         }
     }
 
-    private fun buildRequestFor(person: ReplyPerson?, maskPerson: Boolean): PreparedReplyRequest? =
+    private fun buildRequestFor(person: ReplyPerson?, maskPerson: Boolean, style: String? = null): PreparedReplyRequest? =
         ReplyRequestBuilder.build(
             messages = messages.mapNotNull { message -> message.speaker?.let { ConversationMessage(it, message.text) } },
             goal = goal,
@@ -1203,7 +1205,17 @@ class ReplyViewModel @Inject constructor(
             profileFacts = person?.toProfileFacts().orEmpty(),
             allowOpenerWithoutChat = person != null,
             askForLearnedFacts = person != null,
+            writingStyle = style,
         )
+
+    /** Ideas still come without his style if it can't be read. */
+    private suspend fun styleOrNull(): String? = try {
+        writingStyle.guidance()
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (unreadable: Exception) {
+        null
+    }
 
     /**
      * Asks for reply ideas (or profile-based openers when the chat is empty and a person is chosen)
@@ -1237,6 +1249,8 @@ class ReplyViewModel @Inject constructor(
                     return@launch
                 }
             }
+            // Before the person is re-read, so nothing waits between that check and sending.
+            val style = styleOrNull()
             // Wrong-person protection: re-read confirmed details for the chosen person inside withConnection(id).
             val verifiedPerson = if (targetPersonId != null) {
                 if (selectedPerson?.id != targetPersonId) {
@@ -1266,7 +1280,7 @@ class ReplyViewModel @Inject constructor(
                 personId = targetPersonId,
                 maskPersonName = targetMask,
             )
-            val prepared = buildRequestFor(verifiedPerson, targetMask)
+            val prepared = buildRequestFor(verifiedPerson, targetMask, style)
             if (prepared == null) {
                 work = null
                 return@launch

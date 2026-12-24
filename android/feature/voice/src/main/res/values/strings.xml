@@ -2,13 +2,13 @@
 <resources>
     <string name="voice_title">Your writing style</string>
     <string name="voice_back_description">Back</string>
-    <string name="voice_not_connected_notice">Not used for reply ideas yet. Parlance keeps what it learns ready on your phone until reply ideas connect to it.</string>
+    <string name="voice_in_use_notice">Reply ideas use the style you pick here. Only its short summary goes to Gemini with a request, never your messages.</string>
     <string name="voice_styles_heading">Style</string>
     <string name="voice_new_style_button">New style</string>
     <string name="voice_new_style_label">Style name (e.g. Work or Family)</string>
     <string name="voice_new_style_save">Use style</string>
     <string name="voice_add_writing_heading">Add writing for %1$s</string>
-    <string name="voice_privacy_note">Read on your phone only. Files and messages are never copied, saved or sent anywhere.</string>
+    <string name="voice_privacy_note">Files and messages are read on your phone only. They\'re never copied, saved or sent.</string>
     <string name="voice_import_file_button">Import a chat file</string>
     <string name="voice_import_file_hint">Works with exported WhatsApp (.txt), Telegram, Instagram or Messenger (.json), and SMS Backup (.xml) files.</string>
     <string name="voice_paste_label">Paste your own messages</string>
@@ -27,7 +27,7 @@
     <string name="voice_delete_style_button">Delete %1$s style</string>
     <string name="voice_controls_heading">Controls</string>
     <string name="voice_pause_label">Pause X Voice</string>
-    <string name="voice_pause_off_hint">Your styles stay ready when reply ideas connect to them.</string>
+    <string name="voice_pause_off_hint">Reply ideas try to sound like you.</string>
     <string name="voice_pause_on_hint">Paused. Parlance won\'t use your writing styles until you turn this off.</string>
     <string name="voice_delete_all_button">Delete all styles</string>
     <string name="voice_delete_style_dialog_title">Delete %1$s style?</string>

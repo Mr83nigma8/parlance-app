@@ -56,7 +56,7 @@ import app.parlance.core.designsystem.adaptive.MaxContentWidth
 /** Test tags for X Voice UI tests. */
 internal object VoiceTags {
     const val BACK = "voice_back"
-    const val NOT_CONNECTED_BANNER = "voice_not_connected_banner"
+    const val IN_USE_BANNER = "voice_in_use_banner"
     const val NOTICE = "voice_notice"
     const val PASTE_INPUT = "voice_paste_input"
     const val LEARN_PASTED = "voice_learn_pasted"
@@ -288,10 +288,10 @@ private fun InputPane(
             ),
             modifier = Modifier
                 .fillMaxWidth()
-                .testTag(VoiceTags.NOT_CONNECTED_BANNER),
+                .testTag(VoiceTags.IN_USE_BANNER),
         ) {
             Text(
-                text = stringResource(R.string.voice_not_connected_notice),
+                text = stringResource(R.string.voice_in_use_notice),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSecondaryContainer,
                 modifier = Modifier.padding(14.dp),

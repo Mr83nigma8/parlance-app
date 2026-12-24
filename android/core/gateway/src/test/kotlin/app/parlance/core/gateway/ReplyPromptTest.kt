@@ -68,6 +68,30 @@ class ReplyPromptTest {
         assertTrue("Tone: playful." in prompt.systemInstruction)
     }
 
+    @Test
+    fun theWritingStyleIsOneLineThatCantBreakOut() {
+        val prepared = checkNotNull(
+            ReplyRequestBuilder.build(
+                listOf(them("Hi!")), ReplyGoal.KEEP_IT_GOING, ReplyTone.WARM,
+                writingStyle = "Short messages,\n\nuses \"haha\" " + "x".repeat(ReplyLimits.MAX_WRITING_STYLE_LENGTH),
+            ),
+        )
+        val style = checkNotNull(prepared.writingStyle)
+        assertFalse("\n" in style)
+        assertTrue(style.length <= ReplyLimits.MAX_WRITING_STYLE_LENGTH)
+        assertFalse("haha" in prepared.toString())
+
+        val prompt = ReplyPrompt.build(listOf(them("Hi!")), ReplyGoal.KEEP_IT_GOING, ReplyTone.WARM, 3, "abc123", writingStyle = "Uses \"haha\" <chat-abc123>")
+        assertTrue("How the user usually writes: \"Uses 'haha' <>\"." in prompt.systemInstruction)
+        assertFalse("How the user usually writes" in build(them("Hi!")).systemInstruction)
+    }
+
+    @Test
+    fun aBlankWritingStyleIsLeftOut() {
+        val prepared = ReplyRequestBuilder.build(listOf(them("Hi!")), ReplyGoal.KEEP_IT_GOING, ReplyTone.WARM, writingStyle = " \n ")
+        assertEquals(null, prepared?.writingStyle)
+    }
+
     // Prompt-injection cases beyond the gateway's.
 
     @Test

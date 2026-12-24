@@ -26,6 +26,9 @@ object ReplyLimits {
     const val MAX_SUGGESTION_LENGTH = 500
     const val MAX_WHY_LENGTH = 280
 
+    /** Characters of the owner's writing style summary (issue #142). */
+    const val MAX_WRITING_STYLE_LENGTH = 600
+
     /** Confirmed profile details sent to Gemini as context for one person (issue #62). */
     const val MAX_PROFILE_FACTS = 40
     const val MAX_PROFILE_FACT_LENGTH = 300
