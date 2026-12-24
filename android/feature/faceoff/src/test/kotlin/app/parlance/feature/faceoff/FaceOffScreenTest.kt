@@ -48,6 +48,7 @@ class FaceOffScreenTest {
             assertFalse(folder.walk().any { it.isFile && it.readBytes().contentEquals(sample) })
             val model = FaceOffViewModel(compose.activity.applicationContext, store)
             fun settle() {
+                compose.waitForIdle()
                 val end = System.nanoTime() + 10_000_000_000L
                 while (model.busy) {
                     check(System.nanoTime() < end)
@@ -76,8 +77,10 @@ class FaceOffScreenTest {
                 settle()
             }
             compose.onNodeWithText("Return to ranking").performScrollTo().performClick()
-            compose.onNodeWithText("Finish and keep ranking").performScrollTo().performClick()
+            compose.onNodeWithText("Finish and keep ranking")
+                .performScrollTo().assertIsDisplayed().assertIsEnabled().performClick()
             settle()
+            compose.onNodeWithText("Saved rankings").performScrollTo().assertIsDisplayed()
             val final = runBlocking { store.load() }
             assertNull(final.active)
             assertEquals(3, final.rankings.single().order.size)

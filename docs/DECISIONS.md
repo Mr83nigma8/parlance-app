@@ -4,6 +4,7 @@ Newest first. "Owner" means the product owner decided. "Technical" means Claude 
 
 | Date | Area | Decision | Decided by |
 | --- | --- | --- | --- |
+| 2026-12-24 | Photo face-off result layout (#164) | Reserve space for each thumbnail before decoding so the Finish and Remove actions stay still while images load. | Technical |
 | 2026-12-24 | Photo face-off comparisons (#164) | Compare each unique pair once. The engine cannot suggest an unseen photo, so introduce photos without decisive picks first, then take its first unplayed pair. Close calls consume a pair without adding a win. Show the number of pairs left and flag incomplete rankings. No AI scores or ratings of people. | Technical |
 | 2026-12-24 | Photo face-off lifetime (#164) | Re-encode picker selections at up to 1,080 px. Only an open round keeps Keystore-wrapped copies in no-backup storage. The encrypted index records progress, friend restrictions and rankings by selection number. Finish or remove drops the copies. On reopen, clean interrupted imports and finishes after authenticating the index. | Technical |
 | 2026-12-24 | Photo face-off handoff (#164) | Before friend voting explain that the phone itself is unlocked. Hide rankings and navigation and intercept Back until all pairs have a decision, then request the phone back. Stack photos on the cover and place them side by side from 600 dp. | Technical |

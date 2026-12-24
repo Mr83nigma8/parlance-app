@@ -128,7 +128,10 @@ private fun Results(model: FaceOffViewModel, round: Round, result: Result) {
                 value = null
                 value = model.thumbnail(round, number)
             }
-            photo?.let { Image(it.asImageBitmap(), null, Modifier.size(72.dp)) }
+            // Reserve the row before decode so Finish cannot move under a tap.
+            Box(Modifier.size(72.dp)) {
+                photo?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxSize()) }
+            }
             Text(stringResource(R.string.faceoff_result, index + 1, number), Modifier.padding(8.dp))
         }
     }
