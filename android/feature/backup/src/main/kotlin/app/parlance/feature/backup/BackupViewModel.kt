@@ -87,6 +87,7 @@ internal class BackupViewModel @Inject constructor(
     private var file: ByteArray? = null
     private var opened: BackupArchive? = null
     private var pendingPlan: RestorePlan? = null
+    private var previewDigests: Map<String, ByteArray?> = emptyMap()
 
     val passwordsMatch: Boolean get() = password == repeated
     val canSave: Boolean get() = work == null && password.length >= BackupFile.MIN_PASSWORD_LENGTH && passwordsMatch
@@ -144,16 +145,19 @@ internal class BackupViewModel @Inject constructor(
                 val archive = codec.open(bytes, secret)
                 try {
                     val found = attempt { people.plan(archive.records) } ?: return@run BackupNotice.PeopleUnreadable
+                    val digests = HashMap<String, ByteArray?>()
                     choices = archive.parts.map { section ->
-                        val occupied = attempt {
-                            val current = section.part.export()
-                            current?.fill(0)
-                            current != null
-                        }
-                        PartChoice(section.part.id, occupied == true, occupied != null, selected = occupied == false)
+                        val state = attempt { digestOf(section.part) }
+                        if (state != null) digests[section.part.id] = state.digest
+                        val occupied = state?.digest != null
+                        PartChoice(section.part.id, occupied, state != null, selected = state != null && !occupied)
                     }
+                    previewDigests = digests
                     opened = archive
                     pendingPlan = found
+                    // Archive is decrypted in memory; drop the ciphertext buffer now.
+                    file?.fill(0)
+                    file = null
                     null
                 } finally {
                     if (opened !== archive) archive.clear()
@@ -168,6 +172,7 @@ internal class BackupViewModel @Inject constructor(
         val archive = opened ?: return
         if (!canRestore) return
         val selected = choices.filter { it.selected }.associateBy { it.id }
+        val expectedDigests = previewDigests
         val addPeople = includePeople
         restored = 0 to 0
         run(BackupWork.RESTORING, BackupNotice.PeopleUnreadable) {
@@ -182,7 +187,25 @@ internal class BackupViewModel @Inject constructor(
             var errors = 0
             for (section in archive.parts) {
                 val choice = selected[section.part.id] ?: continue
-                when (attempt { section.part.restore(section.bytes, freshIds, replace = choice.existing) }) {
+                if (choice.existing) {
+                    val current = attempt { digestOf(section.part) }
+                    if (current == null) {
+                        errors++
+                        continue
+                    }
+                    val previewed = expectedDigests[section.part.id]
+                    if (previewed == null || current.digest == null || !current.digest.contentEquals(previewed)) {
+                        // Section changed on this phone after preview: never silently overwrite newer data.
+                        continue
+                    }
+                }
+                val copy = archive.copyBytes(section) ?: continue
+                val outcome = try {
+                    attempt { section.part.restore(copy, freshIds, replace = choice.existing) }
+                } finally {
+                    copy.fill(0)
+                }
+                when (outcome) {
                     true -> written++
                     false -> Unit
                     null -> errors++
@@ -198,9 +221,11 @@ internal class BackupViewModel @Inject constructor(
     }
 
     private fun forgetFile() {
+        file?.fill(0)
         file = null
         opened?.clear()
         opened = null
+        previewDigests = emptyMap()
         includePeople = true
         choices = emptyList()
         pendingPlan = null
@@ -228,8 +253,11 @@ internal class BackupViewModel @Inject constructor(
                 // SQLCipher's native library couldn't load.
                 BackupNotice.PeopleUnreadable
             }
-            filePicked = file != null
+            filePicked = file != null || pendingPlan != null
             plan = pendingPlan
+            if (kind == BackupWork.OPENING && pendingPlan != null && said == null) {
+                restorePassword = ""
+            }
             if (said is BackupNotice.Saved) {
                 password = ""
                 repeated = ""
@@ -237,6 +265,17 @@ internal class BackupViewModel @Inject constructor(
             if (said is BackupNotice.Restored) forgetFile()
             notice = said
             work = null
+        }
+    }
+
+    private class SectionDigest(val digest: ByteArray?)
+
+    private suspend fun digestOf(part: BackupPart): SectionDigest {
+        val current = part.export() ?: return SectionDigest(null)
+        return try {
+            SectionDigest(java.security.MessageDigest.getInstance("SHA-256").digest(current))
+        } finally {
+            current.fill(0)
         }
     }
 

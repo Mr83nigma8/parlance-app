@@ -188,7 +188,16 @@ internal fun PlanFinderContent(
         val valid = viewModel.resolution as? DraftResolution.Valid
         if (valid != null) {
             scope.launch {
-                viewModel.onReminderAnswer(onAddReminder(valid.event.title, PlanFinderLogic.reminderStartMillis(valid.event)))
+                val added = try {
+                    onAddReminder(valid.event.title, PlanFinderLogic.reminderStartMillis(valid.event))
+                } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    false
+                } catch (_: LinkageError) {
+                    false
+                }
+                viewModel.onReminderAnswer(added)
             }
         }
     }

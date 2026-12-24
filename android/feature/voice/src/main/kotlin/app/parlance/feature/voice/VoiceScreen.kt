@@ -165,7 +165,10 @@ internal fun VoiceContent(
                         InputPane(
                             viewModel = viewModel,
                             onImportFileClick = launchFilePicker,
-                            onAddRecording = onAddRecording,
+                            onAddRecording = {
+                                viewModel.onStartRecording()
+                                onAddRecording()
+                            },
                         )
                     },
                     second = {

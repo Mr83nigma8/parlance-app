@@ -307,9 +307,13 @@ internal class InsightsViewModel @Inject constructor(
         val current = versionDraft ?: return
         if (current.periods.size <= 1) return
         val target = current.periods.firstOrNull { it.id == periodId } ?: return
-        if (target.saved && current.editingVersionId != null) {
+        val storedVersion = current.editingVersionId?.let { id -> versions.firstOrNull { it.id == id } }
+        val canDeleteImmediatelyFromDisk = target.saved &&
+            storedVersion != null &&
+            storedVersion.livePeriods.count { it.id != periodId } >= 1
+        if (canDeleteImmediatelyFromDisk) {
             pendingDelete = PendingDelete.LivePeriod(
-                versionId = current.editingVersionId,
+                versionId = storedVersion.id,
                 periodId = periodId,
             )
         } else {

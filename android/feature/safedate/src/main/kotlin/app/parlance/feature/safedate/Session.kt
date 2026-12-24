@@ -15,8 +15,8 @@ internal val dateFormat: DateTimeFormatter =
     DateTimeFormatter.ofPattern("uuuu-MM-dd HH:mm").withResolverStyle(ResolverStyle.STRICT)
 
 internal data class Draft(
-    val start: String = dateFormat.format(LocalDateTime.now()),
-    val end: String = dateFormat.format(LocalDateTime.now().plusHours(2)),
+    val start: String = defaultStart(),
+    val end: String = defaultEnd(),
     val place: Place = Place.UNKNOWN,
     val first: Boolean = true,
     val minutes: Int = 30,
@@ -39,6 +39,34 @@ internal data class Draft(
     }
 
     fun suggestsPublic() = SafetyPlan(Instant.EPOCH, Instant.EPOCH.plusSeconds(1), place, emptyList(), firstDate = first).advice != null
+
+    companion object {
+        /** Builds a default draft whose start and end are always unique local wall times, even on DST nights. */
+        fun default(now: ZonedDateTime = ZonedDateTime.now()): Draft {
+            val startTime = uniqueLocalAfter(now)
+            val endTime = uniqueLocalAfter(startTime.plusHours(2))
+            return Draft(
+                start = dateFormat.format(startTime.toLocalDateTime()),
+                end = dateFormat.format(endTime.toLocalDateTime()),
+            )
+        }
+
+        private fun defaultStart(now: ZonedDateTime = ZonedDateTime.now()): String =
+            dateFormat.format(uniqueLocalAfter(now).toLocalDateTime())
+
+        private fun defaultEnd(now: ZonedDateTime = ZonedDateTime.now()): String =
+            dateFormat.format(uniqueLocalAfter(uniqueLocalAfter(now).plusHours(2)).toLocalDateTime())
+
+        private fun uniqueLocalAfter(zoned: ZonedDateTime): ZonedDateTime {
+            var candidate = zoned.withSecond(0).withNano(0)
+            val rules = candidate.zone.rules
+            // On a fall-back overlap hour, shift forward past the overlap so wall-clock parsing stays unambiguous.
+            while (rules.getValidOffsets(candidate.toLocalDateTime()).size != 1) {
+                candidate = candidate.plusHours(1)
+            }
+            return candidate
+        }
+    }
 }
 
 @Serializable

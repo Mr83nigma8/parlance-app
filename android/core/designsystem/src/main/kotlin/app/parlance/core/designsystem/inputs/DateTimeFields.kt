@@ -24,14 +24,18 @@ import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
+@Composable
+private fun currentLocale(): java.util.Locale =
+    LocalConfiguration.current.locales.takeUnless { it.isEmpty }?.get(0) ?: java.util.Locale.getDefault()
+
 /** Formatting is local. Stored dates and the calendar's UTC day numbers are separate. */
 @Composable
 fun dateLabel(value: LocalDate): String =
-    value.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(LocalConfiguration.current.locales[0]))
+    value.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(currentLocale()))
 
 @Composable
 fun timeLabel(value: LocalTime): String {
-    val locale = LocalConfiguration.current.locales[0]
+    val locale = currentLocale()
     val skeleton = if (DateFormat.is24HourFormat(LocalContext.current)) "Hm" else "hm"
     return value.format(DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, skeleton), locale))
 }
@@ -41,6 +45,13 @@ fun dateTimeLabel(value: LocalDateTime): String = dateLabel(value.toLocalDate())
 
 internal fun LocalDate.calendarMillis() = atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
 internal fun calendarDay(millis: Long) = Instant.ofEpochMilli(millis).atOffset(ZoneOffset.UTC).toLocalDate()
+
+internal fun LocalDate.clampedTo(earliest: LocalDate?, latest: LocalDate?): LocalDate = when {
+    earliest != null && latest != null && earliest > latest -> this
+    earliest != null && this < earliest -> earliest
+    latest != null && this > latest -> latest
+    else -> this
+}
 
 /** The caller retains the last confirmed value if a fold destroys the dialog. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -69,7 +80,7 @@ fun DateField(
             }
         }
     }
-    val shown = initial.coerceIn(earliest, latest)
+    val shown = initial.clampedTo(earliest, latest)
     val state = rememberDatePickerState(
         initialSelectedDateMillis = shown.calendarMillis(),
         yearRange = minOf(1900, shown.year)..maxOf(2100, shown.year),
@@ -153,7 +164,11 @@ fun DateTimeFields(
     tag: String,
     latest: LocalDate? = null,
 ) {
-    val initial = remember(value) { value ?: LocalDateTime.now().withSecond(0).withNano(0) }
+    val initial = remember(value, latest) {
+        value ?: LocalDateTime.now().withSecond(0).withNano(0).let { now ->
+            now.toLocalDate().clampedTo(null, latest).atTime(now.toLocalTime())
+        }
+    }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         DateField(
             value?.toLocalDate(), { onChoose(it.atTime(initial.toLocalTime())) },

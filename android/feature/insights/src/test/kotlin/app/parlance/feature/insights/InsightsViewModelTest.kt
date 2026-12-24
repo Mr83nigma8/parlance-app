@@ -293,4 +293,35 @@ class InsightsViewModelTest {
             assertFalse("Leaked platform in: $output", output.contains(secretPlatform))
         }
     }
+
+    @Test
+    fun replacingOnlySavedLivePeriodWithNewDraftPeriodWorksCleanly() {
+        val original = StoredVersion(
+            id = "v-one",
+            kind = StoredAssetKind.BIO,
+            label = "TEST DATA Original Bio",
+            platform = "Hinge",
+            createdDate = "2026-11-01",
+            livePeriods = listOf(StoredLivePeriod("p-old", "2026-11-01", "2026-11-10")),
+        )
+        val store = FakeInsightsStore(state = StoredInsightsState(versions = listOf(original)))
+        val vm = InsightsViewModel(store, fixedClock)
+
+        vm.startEditVersion("v-one")
+        vm.onVersionLabelChange("TEST DATA Updated Bio")
+        vm.addDraftPeriod()
+        assertEquals(2, vm.versionDraft!!.periods.size)
+        val newPeriodId = vm.versionDraft!!.periods[1].id
+        vm.onPeriodStartChange(newPeriodId, "2026-12-01")
+
+        // Removing the single originally saved period when an unsaved replacement exists must update the draft directly.
+        vm.requestRemovePeriod("p-old")
+        assertNull("Should not open a doomed immediate-disk-delete dialog when only 1 saved period exists", vm.pendingDelete)
+        assertEquals(listOf(newPeriodId), vm.versionDraft!!.periods.map { it.id })
+        assertEquals("TEST DATA Updated Bio", vm.versionDraft!!.label)
+
+        vm.saveVersionDraft()
+        assertEquals(InsightsNotice.VERSION_SAVED, vm.notice)
+        assertEquals(listOf("2026-12-01"), vm.versions.single().livePeriods.map { it.startDate })
+    }
 }
