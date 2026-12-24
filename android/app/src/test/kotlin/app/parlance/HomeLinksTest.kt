@@ -27,7 +27,7 @@ class HomeLinksTest {
         composeRule.onNodeWithText(label).performScrollTo().performClick()
         composeRule.onNodeWithText("Get reply ideas").assertDoesNotExist()
         composeRule.runOnUiThread { composeRule.activity.onBackPressedDispatcher.onBackPressed() }
-        composeRule.onNodeWithText("Get reply ideas").assertIsDisplayed()
+        composeRule.onNodeWithText("Get reply ideas").performScrollTo().assertIsDisplayed()
     }
 
     @Test
@@ -41,4 +41,10 @@ class HomeLinksTest {
 
     @Test
     fun yourStyleOpens() = opensAndReturns("Your style")
+
+    @Test
+    fun chatCheckOpens() = opensAndReturns("Chat check")
+
+    @Test
+    fun whatWorksOpens() = opensAndReturns("What works")
 }

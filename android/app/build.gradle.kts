@@ -88,6 +88,9 @@ dependencies {
     // Date ideas (issue #141) and how he writes (issue #142).
     implementation(project(":feature:dates"))
     implementation(project(":feature:voice"))
+    // Chat check (issue #151) and results (issue #152).
+    implementation(project(":feature:chatcheck"))
+    implementation(project(":feature:insights"))
     implementation(project(":feature:reply"))
     implementation(project(":feature:settings"))
     implementation(project(":feature:welcome"))
