@@ -55,7 +55,7 @@ class TopicsScreenTest {
     private var key: SecretKey? = null
     private lateinit var store: EncryptedTopicsStore
     private lateinit var database: app.parlance.core.vault.UnencryptedTestVault
-    private lateinit var personId: ConnectionId
+    private var personId: ConnectionId = ConnectionId("unset")
     private lateinit var viewModel: TopicsViewModel
     private var lastAskText: String? = null
     private var lastAskConnectionId: ConnectionId? = null

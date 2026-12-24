@@ -25,6 +25,7 @@ class TopicInterestMatcherTest {
         text = text,
         provenance = provenance,
         confirmed = confirmed,
+        createdAt = Instant.EPOCH,
         updatedAt = Instant.EPOCH,
     )
 
