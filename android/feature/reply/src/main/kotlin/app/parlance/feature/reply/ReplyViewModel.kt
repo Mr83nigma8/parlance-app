@@ -39,6 +39,8 @@ import app.parlance.core.model.Connection
 import app.parlance.core.model.ConnectionId
 import app.parlance.core.model.FactCategory
 import app.parlance.core.model.Provenance
+import app.parlance.core.replycheck.ReplyTip
+import app.parlance.core.replycheck.ReplyTipKind
 import app.parlance.core.vault.ChannelAlreadyLinkedException
 import app.parlance.core.vault.ChannelLinkedElsewhereException
 import app.parlance.core.vault.ConnectionVault
@@ -151,11 +153,20 @@ data class ReplyUiState(
     val namesOverLimitCount: Int = 0,
     /** New details Gemini noticed in the chat, offered to save as unconfirmed suggestions for [selectedPerson]. */
     val learnedFacts: List<LearnedFactItem> = emptyList(),
+    /** Owner's own draft in "Check my own message" (issue #188). Memory only, never saved or sent. */
+    val draftCheckText: String = "",
+    /** Active on-device `:core:replycheck` tips for [draftCheckText]. */
+    val draftCheckTips: List<ReplyTip> = emptyList(),
+    /** True right after copying [draftCheckText]. */
+    val draftCheckCopied: Boolean = false,
+    /** Active on-device `:core:replycheck` tips per suggestion index (omitted when empty). */
+    val suggestionTips: Map<Int, List<ReplyTip>> = emptyMap(),
 ) {
     val canClear: Boolean
         get() = conversationText.isNotEmpty() || namesText.isNotEmpty() || messages.isNotEmpty() ||
             screenshots.isNotEmpty() || topic != null || outcome != null || work != null || chatNotice != null ||
-            pickNote != null || selectedPerson != null || detectedPerson != null || learnedFacts.isNotEmpty()
+            pickNote != null || selectedPerson != null || detectedPerson != null || learnedFacts.isNotEmpty() ||
+            draftCheckText.isNotEmpty()
 
     /** No request is running, so another may start. */
     val canSend: Boolean get() = work == null
@@ -273,6 +284,12 @@ class ReplyViewModel @Inject constructor(
     private var learnedFactsPersonId by mutableStateOf<ConnectionId?>(null)
     private var learnedFactSeq = 0
 
+    // On-device draft & suggestion tips (issue #188). Memory only, never saved or sent.
+    private var draftCheckText by mutableStateOf("")
+    private var draftCheckCopied by mutableStateOf(false)
+    private var dismissedDraftTips by mutableStateOf<Set<ReplyTipKind>>(emptySet())
+    private var dismissedSuggestionTips by mutableStateOf<Map<Int, Set<ReplyTipKind>>>(emptyMap())
+
     private val parsed by derivedStateOf { ConversationParser.parse(conversationText) }
 
     /** The text field's lines with their senders: labels first, then decisions, else not known yet. */
@@ -337,6 +354,23 @@ class ReplyViewModel @Inject constructor(
         outcome is ReplyOutcome.Suggestions && ideasSignature != null && ideasSignature != currentSignature
     }
 
+    private val draftCheckTips by derivedStateOf {
+        ReplyTipsBridge.checkText(draftCheckText, messages)
+            .filterNot { it.kind in dismissedDraftTips }
+    }
+
+    private val suggestionTips by derivedStateOf {
+        val currentOutcome = outcome as? ReplyOutcome.Suggestions ?: return@derivedStateOf emptyMap()
+        buildMap {
+            currentOutcome.suggestions.forEachIndexed { index, suggestion ->
+                val dismissed = dismissedSuggestionTips[index].orEmpty()
+                val active = ReplyTipsBridge.checkText(suggestion.text, messages)
+                    .filterNot { it.kind in dismissed }
+                if (active.isNotEmpty()) put(index, active)
+            }
+        }
+    }
+
     /** Everything the screen shows, recomputed when any part of it changes. */
     val state: ReplyUiState by derivedStateOf {
         ReplyUiState(
@@ -379,6 +413,10 @@ class ReplyViewModel @Inject constructor(
             } else {
                 emptyList()
             },
+            draftCheckText = draftCheckText,
+            draftCheckTips = draftCheckTips,
+            draftCheckCopied = draftCheckCopied,
+            suggestionTips = suggestionTips,
         )
     }
 
@@ -1310,6 +1348,7 @@ class ReplyViewModel @Inject constructor(
                 return@launch
             }
             outcome = result
+            dismissedSuggestionTips = emptyMap()
             if (result is ReplyOutcome.Suggestions) {
                 ideasSignature = signatureAtSend
                 if (targetPersonId != null && result.learnedFacts.isNotEmpty()) {
@@ -1397,6 +1436,31 @@ class ReplyViewModel @Inject constructor(
         forgetConversation()
     }
 
+    fun onDraftCheckChange(text: String) {
+        draftCheckText = text
+        draftCheckCopied = false
+        if (text.isBlank()) dismissedDraftTips = emptySet()
+    }
+
+    fun onDraftCheckCopied() {
+        draftCheckCopied = true
+    }
+
+    fun onClearDraftCheck() {
+        draftCheckText = ""
+        draftCheckCopied = false
+        dismissedDraftTips = emptySet()
+    }
+
+    fun onDismissDraftTip(kind: ReplyTipKind) {
+        dismissedDraftTips = dismissedDraftTips + kind
+    }
+
+    fun onDismissSuggestionTip(index: Int, kind: ReplyTipKind) {
+        val current = dismissedSuggestionTips[index].orEmpty()
+        dismissedSuggestionTips = dismissedSuggestionTips + (index to (current + kind))
+    }
+
     private fun forgetConversation() {
         cancelPickerProposal()
         readChat = emptyList()
@@ -1425,6 +1489,10 @@ class ReplyViewModel @Inject constructor(
         dismissedDetectedIds = emptySet()
         personPicker = null
         personError = null
+        draftCheckText = ""
+        draftCheckCopied = false
+        dismissedDraftTips = emptySet()
+        dismissedSuggestionTips = emptyMap()
         clearLearnedFacts()
     }
 

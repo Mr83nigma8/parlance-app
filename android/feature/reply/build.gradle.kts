@@ -21,6 +21,7 @@ dependencies {
     implementation(project(":core:designsystem"))
     implementation(project(":core:gateway"))
     implementation(project(":core:model"))
+    implementation(project(":core:replycheck"))
     implementation(project(":core:vault"))
     // Parlance Keyboard: whether it's turned on, and the phone's keyboard list.
     implementation(project(":feature:keyboard"))
