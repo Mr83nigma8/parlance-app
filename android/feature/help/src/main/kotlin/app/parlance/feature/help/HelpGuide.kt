@@ -1,0 +1,684 @@
+package app.parlance.feature.help
+
+/** Home-like grouping for the feature guide list. */
+internal enum class HelpGroup {
+    CHATS,
+    DATES,
+    PROFILE,
+    APP,
+}
+
+/**
+ * Reference to a real button or control label inside [module]'s `strings.xml`.
+ * Verified by `HelpButtonVerificationTest` so renamed or removed buttons fail CI immediately.
+ */
+internal data class HelpButtonRef(
+    val module: String,
+    val label: String,
+)
+
+/** One short offline guide page for a Parlance feature (issue #191). */
+internal data class HelpFeaturePage(
+    val target: HelpTarget,
+    val group: HelpGroup,
+    val title: String,
+    val summary: String,
+    val steps: List<String>,
+    val leavesPhone: String,
+    val neverLeavesPhone: String,
+    val buttons: List<HelpButtonRef>,
+)
+
+/** One entry in the "Something isn't working" section (issue #191). */
+internal data class TroubleshootingTopic(
+    val id: String,
+    val title: String,
+    val cause: String,
+    val steps: List<String>,
+    val relatedTarget: HelpTarget,
+    val relatedFeatureName: String,
+    val buttons: List<HelpButtonRef>,
+)
+
+/**
+ * Offline plain-language guide to every Parlance feature and common troubleshooting steps
+ * (issue #191). Uses no screenshots and makes no network requests.
+ */
+internal object HelpGuide {
+
+    val featurePages: List<HelpFeaturePage> = listOf(
+        // --- Chats ---
+        HelpFeaturePage(
+            target = HelpTarget.REPLY,
+            group = HelpGroup.CHATS,
+            title = "Reply ideas",
+            summary = "Turn a chat into up to five natural reply ideas matched to your goal, tone, and optional saved person profile.",
+            steps = listOf(
+                "Tap \"Paste\" to drop in a copied chat, tap \"Add screenshots\" for up to 10 pictures, or tap \"Add recording\" for a screen recording.",
+                "Tap \"Choose person\" if you want confirmed details from People included, and check that Me and Them are right on each bubble.",
+                "Pick your goal and tone, then tap \"Get reply ideas\" (or \"Start the conversation\" when starting fresh).",
+                "Tap \"Copy\" on an idea you like, or tap \"Use with Parlance Keyboard\" to insert it straight into your chat app.",
+            ),
+            leavesPhone = "Only when you tap Read or \"Get reply ideas\": the masked chat, any confirmed details for the chosen person, or downscaled screenshots without metadata go directly to Gemini over HTTPS with logging turned off.",
+            neverLeavesPhone = "Your Gemini key, unconfirmed details, other people in People, hidden names/handles/emails/phones/links, and anything you never tap to send.",
+            buttons = listOf(
+                HelpButtonRef("reply", "Paste"),
+                HelpButtonRef("reply", "Add screenshots"),
+                HelpButtonRef("reply", "Add recording"),
+                HelpButtonRef("reply", "Choose person"),
+                HelpButtonRef("reply", "Get reply ideas"),
+                HelpButtonRef("reply", "Start the conversation"),
+                HelpButtonRef("reply", "Copy"),
+                HelpButtonRef("reply", "Use with Parlance Keyboard"),
+            ),
+        ),
+        HelpFeaturePage(
+            target = HelpTarget.PEOPLE,
+            group = HelpGroup.CHATS,
+            title = "People",
+            summary = "Your encrypted local notebook (X Vault) for keeping each person's name, usernames, and details separate so nothing ever mixes between people.",
+            steps = listOf(
+                "Tap \"Add person\" and enter a name, a username with its app or website, or both.",
+                "Open a person's page to add details, or tap \"Add a username\" to link another app.",
+                "Review any suggested details and tap \"Confirm\" only for facts you want Reply ideas allowed to use.",
+                "If two entries are the same person, tap \"Merge with someone\" and review both sides before confirming.",
+            ),
+            leavesPhone = "Nothing leaves People on its own. Confirmed facts for one selected person go to Gemini only when you explicitly ask for reply ideas for that person.",
+            neverLeavesPhone = "Unconfirmed details, everyone else in your vault, your database encryption key, and any deleted person (erased and overwritten on the phone).",
+            buttons = listOf(
+                HelpButtonRef("connections", "Add person"),
+                HelpButtonRef("connections", "Add a username"),
+                HelpButtonRef("connections", "Confirm"),
+                HelpButtonRef("connections", "Merge with someone"),
+            ),
+        ),
+        HelpFeaturePage(
+            target = HelpTarget.ASSIST,
+            group = HelpGroup.CHATS,
+            title = "Parlance Assist bubble",
+            summary = "A floating P bubble that reads the chat currently open in another app when you tap it and hands it straight to Reply ideas.",
+            steps = listOf(
+                "In Settings, allow \"Allow Appear on top\" and \"Open accessibility settings\", then switch on \"Show the bubble\".",
+                "Open a chat in another app and tap the P bubble once.",
+                "The first time in an app or website, drag the frame over just the messages and tap \"Done\" (or tap \"Whole screen\").",
+                "Check the guessed senders in Reply ideas, or tap \"Cancel\" on the frame if you don't want anything read.",
+            ),
+            leavesPhone = "Nothing leaves the phone when you tap the bubble — screen reading and the one-frame screenshot backup stay completely on your phone.",
+            neverLeavesPhone = "Background activity, password or typing boxes, screenshots read on the phone, and chat text unless you later tap Get reply ideas.",
+            buttons = listOf(
+                HelpButtonRef("settings", "Allow Appear on top"),
+                HelpButtonRef("settings", "Open accessibility settings"),
+                HelpButtonRef("settings", "Show the bubble"),
+                HelpButtonRef("assist", "Done"),
+                HelpButtonRef("assist", "Whole screen"),
+                HelpButtonRef("assist", "Cancel"),
+            ),
+        ),
+        HelpFeaturePage(
+            target = HelpTarget.KEYBOARD,
+            group = HelpGroup.CHATS,
+            title = "Parlance Keyboard",
+            summary = "A visit-mode keyboard panel that inserts a chosen reply into a chat box in one tap and returns you to your regular keyboard.",
+            steps = listOf(
+                "Turn on Parlance Keyboard via \"Open keyboard list\" in Settings and pick your regular Main keyboard to return to.",
+                "In Reply ideas, tap \"Use with Parlance Keyboard\" under the reply you want.",
+                "Switch to Parlance Keyboard in your chat app and tap \"Insert reply\" to put the text into the box.",
+                "Tap \"Back to my keyboard\" if Android doesn't switch back automatically.",
+            ),
+            leavesPhone = "Nothing. Parlance Keyboard has no internet code and asks for no permissions.",
+            neverLeavesPhone = "Anything you type, anything already in the text box (it never reads the box), and any password, one-time code, number-only, or private field.",
+            buttons = listOf(
+                HelpButtonRef("settings", "Open keyboard list"),
+                HelpButtonRef("reply", "Use with Parlance Keyboard"),
+                HelpButtonRef("keyboard", "Insert reply"),
+                HelpButtonRef("keyboard", "Back to my keyboard"),
+            ),
+        ),
+        HelpFeaturePage(
+            target = HelpTarget.KEYBOARD_RULES,
+            group = HelpGroup.CHATS,
+            title = "Keyboard rules",
+            summary = "Choose which apps may use Parlance Keyboard and keep banking apps, password managers, authenticators, and wallets off limits.",
+            steps = listOf(
+                "Scroll or search for an app on your phone and tap it to view its current rule.",
+                "Choose \"Starting rule\", \"Allowed\", \"Visit only\", or \"Blocked\" for that app.",
+                "Use the pause buttons to temporarily disable Parlance Keyboard in that app for 1, 8, or 24 hours.",
+                "Tap \"Reset to the starting rules\" at any time to restore the built-in safety defaults.",
+            ),
+            leavesPhone = "Nothing. App discovery uses Android's launcher list locally and sends nothing off the phone.",
+            neverLeavesPhone = "Your installed app list, your per-app rules (stored encrypted on the phone), and password/code/PIN/card fields which always stay blocked.",
+            buttons = listOf(
+                HelpButtonRef("keyboardrules", "Starting rule"),
+                HelpButtonRef("keyboardrules", "Allowed"),
+                HelpButtonRef("keyboardrules", "Visit only"),
+                HelpButtonRef("keyboardrules", "Blocked"),
+                HelpButtonRef("keyboardrules", "Reset to the starting rules"),
+            ),
+        ),
+        HelpFeaturePage(
+            target = HelpTarget.CHAT_CHECK,
+            group = HelpGroup.CHATS,
+            title = "Chat check",
+            summary = "An on-device check (X Shield) that spots scam patterns, pressure tactics, or off-balance momentum in a pasted conversation.",
+            steps = listOf(
+                "Tap \"Paste\" or type a conversation into the box.",
+                "Tap any message bubble to fix who sent it (\"Me\", \"Them\", or \"Not sure\").",
+                "Read any flagged warnings linked to specific messages and the suggested next step.",
+                "Tap \"Clear\" when finished to wipe the chat from memory.",
+            ),
+            leavesPhone = "Nothing. Every safety and momentum check runs 100% on your phone with no AI call.",
+            neverLeavesPhone = "Any pasted messages, sender edits, or check results — nothing is saved to disk or sent anywhere.",
+            buttons = listOf(
+                HelpButtonRef("chatcheck", "Paste"),
+                HelpButtonRef("chatcheck", "Me"),
+                HelpButtonRef("chatcheck", "Them"),
+                HelpButtonRef("chatcheck", "Not sure"),
+                HelpButtonRef("chatcheck", "Clear"),
+            ),
+        ),
+        HelpFeaturePage(
+            target = HelpTarget.VOICE,
+            group = HelpGroup.CHATS,
+            title = "Your writing style",
+            summary = "Learn your natural writing habits (X Voice) from messages you wrote so Reply ideas sound like you instead of a robot.",
+            steps = listOf(
+                "Tap \"New style\" if you want separate styles (such as Dating, Friends, or Work).",
+                "Paste only your own lines and tap \"Learn from pasted messages\", or tap \"Import a chat file\" and confirm \"Use only my messages\".",
+                "Review the plain-English traits Parlance learned and remove any trait that doesn't feel right.",
+                "Toggle \"Pause X Voice\" whenever you want Reply ideas without style guidance.",
+            ),
+            leavesPhone = "Only a short one-line summary of your active style habits (never your messages) goes with Reply ideas unless paused.",
+            neverLeavesPhone = "Your pasted messages, imported chat files, other people's messages, and your encrypted style file.",
+            buttons = listOf(
+                HelpButtonRef("voice", "New style"),
+                HelpButtonRef("voice", "Learn from pasted messages"),
+                HelpButtonRef("voice", "Import a chat file"),
+                HelpButtonRef("voice", "Use only my messages"),
+                HelpButtonRef("voice", "Pause X Voice"),
+            ),
+        ),
+        HelpFeaturePage(
+            target = HelpTarget.TOPICS,
+            group = HelpGroup.CHATS,
+            title = "Things to talk about",
+            summary = "Browse offline conversation starters matched to a topic, stage, tone, or one person's confirmed interests in People.",
+            steps = listOf(
+                "Pick a person from People (or leave it on Anyone) and choose a stage, tone, or interest filter.",
+                "Tap \"Surprise me\" whenever you want a fresh mix of starting points.",
+                "Tap \"Copy\" to copy a line, \"Save\" to bookmark it, or \"Mark used\" so it isn't offered for that person again.",
+                "Tap \"Ask it my way\" to open Reply ideas with that topic ready to put in your own words.",
+            ),
+            leavesPhone = "Nothing leaves while browsing. Only if you tap \"Ask it my way\" and then ask Gemini in Reply ideas is that topic line included.",
+            neverLeavesPhone = "Your saved and used marks (stored encrypted using opaque IDs only, without names or prompt text) and your People vault.",
+            buttons = listOf(
+                HelpButtonRef("topics", "Surprise me"),
+                HelpButtonRef("topics", "Copy"),
+                HelpButtonRef("topics", "Save"),
+                HelpButtonRef("topics", "Mark used"),
+                HelpButtonRef("topics", "Ask it my way"),
+            ),
+        ),
+        HelpFeaturePage(
+            target = HelpTarget.KEEP_IN_TOUCH,
+            group = HelpGroup.CHATS,
+            title = "Keep in touch",
+            summary = "Track whose turn it is to reply without storing any chat text, so good conversations don't quietly slip away.",
+            steps = listOf(
+                "Tap \"Choose from People\" to add someone you're chatting with.",
+                "Tap \"Record a message\" and pick \"I just wrote\" or \"They just wrote\" to log the latest turn.",
+                "Check the grouped lists to see who wrote last, who you're waiting on, or who has gone quiet.",
+                "Tap \"Snooze for a day\" to hide someone until tomorrow.",
+            ),
+            leavesPhone = "Nothing. Turn history and grouping stay completely offline on your phone.",
+            neverLeavesPhone = "Message content (never entered or stored), names (read from People on demand), and your encrypted turn log.",
+            buttons = listOf(
+                HelpButtonRef("keepintouch", "Choose from People"),
+                HelpButtonRef("keepintouch", "Record a message"),
+                HelpButtonRef("keepintouch", "I just wrote"),
+                HelpButtonRef("keepintouch", "They just wrote"),
+                HelpButtonRef("keepintouch", "Snooze for a day"),
+            ),
+        ),
+
+        // --- Dates and reminders ---
+        HelpFeaturePage(
+            target = HelpTarget.DASHBOARD,
+            group = HelpGroup.DATES,
+            title = "Dashboard",
+            summary = "See upcoming birthdays, holidays, and personal reminders in one quiet place with discreet lock-screen notifications.",
+            steps = listOf(
+                "If alerts are off, tap \"Turn on notifications\" (or \"Open Android's settings\") so reminders can ring on time.",
+                "Tap \"Add a reminder\" to schedule a discreet alert linked to a person or note.",
+                "Use \"Snooze\" on an active reminder to push it back by an hour, a day, or a week.",
+                "Adjust quiet hours, daily alert limits, or per-person alerts anytime.",
+            ),
+            leavesPhone = "Nothing. Reminders and notification schedules run locally through Android alarms and notifications.",
+            neverLeavesPhone = "Your reminder notes, person IDs (stored encrypted on this phone), and private details — lock-screen notifications stay discreet by default.",
+            buttons = listOf(
+                HelpButtonRef("dashboard", "Turn on notifications"),
+                HelpButtonRef("dashboard", "Open Android's settings"),
+                HelpButtonRef("dashboard", "Add a reminder"),
+                HelpButtonRef("dashboard", "Snooze"),
+            ),
+        ),
+        HelpFeaturePage(
+            target = HelpTarget.DATES,
+            group = HelpGroup.DATES,
+            title = "X Dates",
+            summary = "Generate realistic date ideas on your phone filtered by stage, budget, setting, and a person's confirmed interests.",
+            steps = listOf(
+                "Tap \"Choose from People\" to tailor ideas to someone's confirmed interests, or tap \"Plan without a person\".",
+                "Pick the stage, budget limit, and indoor/outdoor setting.",
+                "Tap \"Show ideas\" to browse tailored date plans, checklists, and conversation starters.",
+            ),
+            leavesPhone = "Nothing. All date ideas, interest matching, and saved lists run 100% offline on your phone.",
+            neverLeavesPhone = "Saved date lists, checklists, and every person detail in People.",
+            buttons = listOf(
+                HelpButtonRef("dates", "Choose from People"),
+                HelpButtonRef("dates", "Plan without a person"),
+                HelpButtonRef("dates", "Show ideas"),
+            ),
+        ),
+        HelpFeaturePage(
+            target = HelpTarget.PLAN_FINDER,
+            group = HelpGroup.DATES,
+            title = "Plan finder",
+            summary = "Pull dates and meetup times out of a message on your phone and open your calendar app with the event filled in.",
+            steps = listOf(
+                "Tap \"Paste\" or type a message mentioning a day or clock time.",
+                "Check the highlighted match, pick the right date if a phrase is ambiguous, and review Title, date, time, and place.",
+                "If the time has already passed, tap \"Move to next day\" to shift it forward.",
+                "Tap \"Add to calendar\" to open your calendar app (nothing is saved until you confirm there), or tap \"Clear\" to erase the text.",
+            ),
+            leavesPhone = "Nothing. Time detection runs locally on your phone; tapping \"Add to calendar\" only hands the draft to your own calendar app.",
+            neverLeavesPhone = "Pasted messages and event drafts stay strictly in memory and vanish when you clear or leave the screen.",
+            buttons = listOf(
+                HelpButtonRef("planfinder", "Paste"),
+                HelpButtonRef("planfinder", "Move to next day"),
+                HelpButtonRef("planfinder", "Add to calendar"),
+                HelpButtonRef("planfinder", "Clear"),
+            ),
+        ),
+        HelpFeaturePage(
+            target = HelpTarget.SAFE_DATE,
+            group = HelpGroup.DATES,
+            title = "Safe date",
+            summary = "A local check-in timer for dates that reminds you to tap in at regular intervals and prepares an optional check-in message if you miss one.",
+            steps = listOf(
+                "Enter where you're meeting, start and end times, check-in interval, and an optional trusted person.",
+                "Tap \"Turn on check-ins\" to start the local discreet timer.",
+                "When a check-in arrives, tap \"I’m OK\", \"Snooze 10 min\", or \"Extend 30 min\".",
+                "Tap \"End\" when you're safely home to remove the plan and contact details.",
+            ),
+            leavesPhone = "Nothing leaves automatically. Safe date never sends SMS or shares your location on its own.",
+            neverLeavesPhone = "Your date location, timer schedule, and optional trusted contact (encrypted locally and deleted as soon as you tap \"End\").",
+            buttons = listOf(
+                HelpButtonRef("safedate", "Turn on check-ins"),
+                HelpButtonRef("safedate", "I’m OK"),
+                HelpButtonRef("safedate", "Snooze 10 min"),
+                HelpButtonRef("safedate", "Extend 30 min"),
+                HelpButtonRef("safedate", "End"),
+            ),
+        ),
+        HelpFeaturePage(
+            target = HelpTarget.RECORDING,
+            group = HelpGroup.DATES,
+            title = "Screen recording",
+            summary = "Pull clean frames out of a short screen recording of a long chat or profile so you don't have to take ten separate screenshots.",
+            steps = listOf(
+                "Tap \"Choose a recording\" (or share a recording directly into Parlance).",
+                "Review the picked frames on your phone and untick any frame you don't want used.",
+                "Tap \"Read the chat\" to send only the ticked frames to Gemini, \"Suggest details for a person\" for a profile, or \"Save as screenshots\" to keep them locally.",
+                "When reading a chat, tap \"Use this chat\" to open it in Reply ideas.",
+            ),
+            leavesPhone = "Only the ticked, downscaled frames (stripped of metadata) go to Gemini — and only when you tap \"Read the chat\" or \"Suggest details for a person\".",
+            neverLeavesPhone = "The original video file, unticked frames, and anything when you choose \"Save as screenshots\".",
+            buttons = listOf(
+                HelpButtonRef("recording", "Choose a recording"),
+                HelpButtonRef("recording", "Read the chat"),
+                HelpButtonRef("recording", "Suggest details for a person"),
+                HelpButtonRef("recording", "Save as screenshots"),
+                HelpButtonRef("recording", "Use this chat"),
+            ),
+        ),
+
+        // --- Photos and profile ---
+        HelpFeaturePage(
+            target = HelpTarget.PHOTOS,
+            group = HelpGroup.PROFILE,
+            title = "Photos",
+            summary = "Organize your profile photos, check blur and duplicates on your phone, optionally ask Gemini to rate photo craft, and arrange your 6- or 9-photo lineup.",
+            steps = listOf(
+                "In Library, tap \"Add photos\" to pick photos without full-library access, or use Check to tap \"Scan all my photos\" on your phone.",
+                "Tag categories and mark favorites or your main photo on the phone.",
+                "In Ratings, tap \"Tick all unrated\" or select specific photos if you want Gemini to rate lighting, clarity, and composition.",
+                "In Lineup, arrange your slots, check what categories are missing, and tap \"Save to gallery\" when ready.",
+            ),
+            leavesPhone = "Only the exact photos you tick and explicitly submit on the Ratings tab go to Gemini as downscaled JPEGs without metadata (judging craft, never looks).",
+            neverLeavesPhone = "Your full photo library scan, unticked photos, original files, and encrypted library index on your phone.",
+            buttons = listOf(
+                HelpButtonRef("photos", "Add photos"),
+                HelpButtonRef("photos", "Scan all my photos"),
+                HelpButtonRef("photos", "Tick all unrated"),
+                HelpButtonRef("photos", "Save to gallery"),
+            ),
+        ),
+        HelpFeaturePage(
+            target = HelpTarget.STUDIO,
+            group = HelpGroup.PROFILE,
+            title = "X Studio",
+            summary = "Make clean, non-destructive photo adjustments (lighting, crop, rotate, straighten, warmth) on your phone and export a fresh copy.",
+            steps = listOf(
+                "Tap \"Open photo\" to pick an image from your phone.",
+                "Tap \"Auto enhance\" or adjust exposure, contrast, warmth, and crop sliders.",
+                "Tap \"Compare with original\" (or hold the preview) to check your changes, and use \"Undo\" anytime.",
+                "Tap \"Save a copy\" to export a fresh JPEG to Pictures/Parlance without touching the original.",
+            ),
+            leavesPhone = "Nothing. Every preview render and full-resolution export runs 100% locally on your phone's CPU.",
+            neverLeavesPhone = "Your original photo, its metadata/EXIF location, and your edited copies.",
+            buttons = listOf(
+                HelpButtonRef("studio", "Open photo"),
+                HelpButtonRef("studio", "Auto enhance"),
+                HelpButtonRef("studio", "Compare with original"),
+                HelpButtonRef("studio", "Undo"),
+                HelpButtonRef("studio", "Save a copy"),
+            ),
+        ),
+        HelpFeaturePage(
+            target = HelpTarget.POSE,
+            group = HelpGroup.PROFILE,
+            title = "X Pose",
+            summary = "A hands-free timer and burst camera designed for taking your own profile photos, including Fold tabletop mode.",
+            steps = listOf(
+                "Tap \"Open camera\", choose front or back camera, and set a 3, 5, or 10 second countdown.",
+                "Pick single shot, \"Burst of 3\", or \"Auto · 3 timed shots\" and optionally enable spoken countdown.",
+                "Tap \"Take photo\" and step into frame.",
+                "Review each shot in memory and tap \"Keep\" only on the ones you want saved to Pictures/Parlance, or \"Delete\" to drop the rest.",
+            ),
+            leavesPhone = "Nothing. Camera capture, countdown speech (using your phone's offline voice), and review stay completely on the phone.",
+            neverLeavesPhone = "Any shot you don't tap \"Keep\" on (held in memory only and discarded immediately).",
+            buttons = listOf(
+                HelpButtonRef("pose", "Open camera"),
+                HelpButtonRef("pose", "Burst of 3"),
+                HelpButtonRef("pose", "Auto · 3 timed shots"),
+                HelpButtonRef("pose", "Take photo"),
+                HelpButtonRef("pose", "Keep"),
+                HelpButtonRef("pose", "Delete"),
+            ),
+        ),
+        HelpFeaturePage(
+            target = HelpTarget.FACE_OFF,
+            group = HelpGroup.PROFILE,
+            title = "Photo face-off",
+            summary = "Rank your candidate photos privately two at a time — on your own or by handing the phone to a friend in Friend mode.",
+            steps = listOf(
+                "Pick a category and tap \"Choose photos\" to select the photos you want to compare.",
+                "Turn on \"Friend mode\" if you're handing your unlocked phone to a friend so rankings and navigation stay hidden.",
+                "Tap \"Start comparing\" and pick the stronger photo in each pair (or tap \"Too close to call\").",
+                "Tap \"Finish and keep ranking\" to save the final ranking and drop temporary copies.",
+            ),
+            leavesPhone = "Nothing. Photo face-off never calls AI, never scores attractiveness, and never uses the internet.",
+            neverLeavesPhone = "Your photos (temporary copies are encrypted during an open round and deleted on finish) and your saved rankings.",
+            buttons = listOf(
+                HelpButtonRef("faceoff", "Choose photos"),
+                HelpButtonRef("faceoff", "Friend mode"),
+                HelpButtonRef("faceoff", "Start comparing"),
+                HelpButtonRef("faceoff", "Too close to call"),
+                HelpButtonRef("faceoff", "Finish and keep ranking"),
+            ),
+        ),
+        HelpFeaturePage(
+            target = HelpTarget.MAKEOVER,
+            group = HelpGroup.PROFILE,
+            title = "X Makeover",
+            summary = "Check your dating bio, prompt answers, and photo lineup together on your phone to see what to improve first and track progress over time.",
+            steps = listOf(
+                "Pick your app (Hinge, Tinder, Bumble, or Other) and type or paste your bio.",
+                "Tap \"Add prompt\" to check each prompt answer with live highlighted tips.",
+                "Optionally tap \"Add photo slot\" to summarize your lineup and unlock overall readiness.",
+                "Tap \"Save report\" to snapshot your score for before-and-after comparisons, or \"Delete all saved data\" to wipe it.",
+            ),
+            leavesPhone = "Live writing checks, readiness scores, and saved snapshots run 100% on your phone. Any optional AI wording help sends only the draft you explicitly confirm.",
+            neverLeavesPhone = "Your saved drafts, encrypted snapshot history, encryption key, and your actual photos.",
+            buttons = listOf(
+                HelpButtonRef("makeover", "Add prompt"),
+                HelpButtonRef("makeover", "Add photo slot"),
+                HelpButtonRef("makeover", "Save report"),
+                HelpButtonRef("makeover", "Delete all saved data"),
+            ),
+        ),
+        HelpFeaturePage(
+            target = HelpTarget.INSIGHTS,
+            group = HelpGroup.PROFILE,
+            title = "X Insights",
+            summary = "Log which profile versions (photos, bio, prompts, or openers) you ran and compare honest, clearly labeled results.",
+            steps = listOf(
+                "Tap \"Add a version\" (or \"Add version\") and name the photo set, bio, prompts, or opener style you tried.",
+                "Tap \"Add results\" to log actual, user-reported, or estimated counts with dates.",
+                "Compare any two versions to see rates, confidence ranges, and plain-English guidance.",
+                "Tap \"Delete\" whenever you want to remove an entry or version.",
+            ),
+            leavesPhone = "Nothing. All versions, counts, statistics, and comparisons run locally on your phone.",
+            neverLeavesPhone = "Your logged counts, version notes, and encrypted insights file.",
+            buttons = listOf(
+                HelpButtonRef("insights", "Add a version"),
+                HelpButtonRef("insights", "Add version"),
+                HelpButtonRef("insights", "Add results"),
+                HelpButtonRef("insights", "Delete"),
+            ),
+        ),
+
+        // --- Parlance and setup ---
+        HelpFeaturePage(
+            target = HelpTarget.SETUP,
+            group = HelpGroup.APP,
+            title = "Setup",
+            summary = "A step-by-step readiness checklist for your Gemini key, Assist bubble, Parlance Keyboard, notifications, first person, and Fold tips.",
+            steps = listOf(
+                "Check which items show Ready vs Needs setup — you can use the rest of Parlance at any time.",
+                "Use \"Open key settings\", \"Open appear on top\", \"Open Accessibility\", \"Open keyboard list\", or \"Open People\" to finish each item.",
+                "Tap \"Skip\" to hide any optional step for now, or \"Resume\" to bring it back.",
+                "Review \"Samsung Fold tips\" for smooth cover-to-inner folding on Galaxy Z Fold.",
+            ),
+            leavesPhone = "Nothing. Every permission and readiness check runs locally on Android.",
+            neverLeavesPhone = "Your setup progress and skip preferences (stored in an encrypted no-backup file on your phone).",
+            buttons = listOf(
+                HelpButtonRef("setup", "Open key settings"),
+                HelpButtonRef("setup", "Open appear on top"),
+                HelpButtonRef("setup", "Open Accessibility"),
+                HelpButtonRef("setup", "Open keyboard list"),
+                HelpButtonRef("setup", "Open People"),
+                HelpButtonRef("setup", "Skip"),
+                HelpButtonRef("setup", "Resume"),
+                HelpButtonRef("setup", "Samsung Fold tips"),
+            ),
+        ),
+        HelpFeaturePage(
+            target = HelpTarget.BACKUP,
+            group = HelpGroup.APP,
+            title = "Backup",
+            summary = "Export everyone in People to one password-encrypted file you control, and restore safely without overwriting existing people.",
+            steps = listOf(
+                "Under Save a backup, pick a strong password only you know and type it twice.",
+                "Tap \"Save backup\" and choose where to save the encrypted file (such as local storage or Google Drive).",
+                "To restore on this or another phone, tap \"Choose a backup\", enter the password, and tap \"Open backup\".",
+            ),
+            leavesPhone = "Nothing is uploaded by Parlance itself — the encrypted file leaves your phone only if you save it to a cloud folder or copy it yourself.",
+            neverLeavesPhone = "Your unencrypted People database, your backup password (never stored or recoverable), and photos/reminders/style/settings (not included in backups).",
+            buttons = listOf(
+                HelpButtonRef("backup", "Save backup"),
+                HelpButtonRef("backup", "Choose a backup"),
+                HelpButtonRef("backup", "Open backup"),
+            ),
+        ),
+        HelpFeaturePage(
+            target = HelpTarget.SETTINGS,
+            group = HelpGroup.APP,
+            title = "Settings",
+            summary = "Manage your Gemini API key, daily request limit, Parlance Keyboard, Parlance bubble permissions, and your own usernames.",
+            steps = listOf(
+                "Paste your Gemini API key, tap \"Save key\", and tap \"Test the key\" to confirm Gemini accepts it.",
+                "Set your daily request cap and tap \"Save limit\" to protect your Google AI Pro credit.",
+                "Turn on \"Show the bubble\" or open \"Open keyboard list\" to set up the Assist bubble and keyboard.",
+                "Under My usernames, tap \"Add\" so Parlance recognizes your own messages automatically in website chats.",
+            ),
+            leavesPhone = "Only when you tap \"Test the key\": one tiny test request goes to Gemini over HTTPS with your key in the header and logging turned off.",
+            neverLeavesPhone = "Your saved Gemini key (encrypted under Android Keystore), your daily count, and your encrypted usernames list.",
+            buttons = listOf(
+                HelpButtonRef("settings", "Save key"),
+                HelpButtonRef("settings", "Test the key"),
+                HelpButtonRef("settings", "Save limit"),
+                HelpButtonRef("settings", "Show the bubble"),
+                HelpButtonRef("settings", "Open keyboard list"),
+                HelpButtonRef("settings", "Add"),
+            ),
+        ),
+    )
+
+    val troubleshooting: List<TroubleshootingTopic> = listOf(
+        TroubleshootingTopic(
+            id = "bubble_not_showing",
+            title = "The bubble isn't showing",
+            cause = "Android hides floating bubbles until both Appear on top and Accessibility are allowed, and the switch in Settings is on.",
+            steps = listOf(
+                "Open Settings and tap \"Allow Appear on top\" to allow Parlance to draw over other apps.",
+                "Tap \"Open accessibility settings\" and turn on Parlance Assist.",
+                "Back in Settings, turn on \"Show the bubble\" (if you dragged the bubble to ✕ earlier, turning it back on restores it).",
+                "Check Android notification permissions if the bubble disappears after leaving Parlance.",
+            ),
+            relatedTarget = HelpTarget.SETTINGS,
+            relatedFeatureName = "Settings",
+            buttons = listOf(
+                HelpButtonRef("settings", "Allow Appear on top"),
+                HelpButtonRef("settings", "Open accessibility settings"),
+                HelpButtonRef("settings", "Show the bubble"),
+            ),
+        ),
+        TroubleshootingTopic(
+            id = "restricted_settings",
+            title = "Restricted settings blocks screen reading",
+            cause = "Because Parlance is installed directly as an APK rather than from Google Play, Android blocks Accessibility until you allow restricted settings once.",
+            steps = listOf(
+                "In Settings, tap \"Open App info\" for Parlance.",
+                "Tap the three-dot menu (⋮) in the top-right corner of Android's App info screen and tap Allow restricted settings.",
+                "Unlock with your fingerprint or PIN if Android asks.",
+                "Return to Settings and tap \"Open accessibility settings\" — Parlance Assist can now be switched on.",
+            ),
+            relatedTarget = HelpTarget.SETTINGS,
+            relatedFeatureName = "Settings",
+            buttons = listOf(
+                HelpButtonRef("settings", "Open App info"),
+                HelpButtonRef("settings", "Open accessibility settings"),
+            ),
+        ),
+        TroubleshootingTopic(
+            id = "keyboard_not_switching_back",
+            title = "The keyboard isn't switching back",
+            cause = "Some Android versions won't let an input method jump straight back to another keyboard unless you picked your Main keyboard in Settings or use Android's switcher.",
+            steps = listOf(
+                "Open Settings and choose your everyday keyboard (such as Samsung Keyboard or Gboard) under Main keyboard.",
+                "After tapping \"Insert reply\", tap \"Back to my keyboard\" on the Parlance Keyboard panel.",
+                "If Android still stays on Parlance Keyboard, tap \"Open keyboard list\" (or the keyboard icon in Android's bottom navigation bar) to pick your regular keyboard.",
+            ),
+            relatedTarget = HelpTarget.SETTINGS,
+            relatedFeatureName = "Settings",
+            buttons = listOf(
+                HelpButtonRef("keyboard", "Insert reply"),
+                HelpButtonRef("keyboard", "Back to my keyboard"),
+                HelpButtonRef("settings", "Open keyboard list"),
+            ),
+        ),
+        TroubleshootingTopic(
+            id = "refused_gemini_key",
+            title = "Gemini refused my API key",
+            cause = "The key may have a stray space, may have been revoked or rotated in Google AI Studio, or its Google Cloud project may need billing enabled.",
+            steps = listOf(
+                "Open Settings and tap \"Replace\" under Gemini API key.",
+                "Copy a fresh key from Google AI Studio, paste it, and tap \"Save key\".",
+                "Tap \"Test the key\" to confirm Gemini accepts it.",
+                "If it still fails with a quota or billing message, verify your Google AI Pro monthly credit at Google AI Studio billing.",
+            ),
+            relatedTarget = HelpTarget.SETTINGS,
+            relatedFeatureName = "Settings",
+            buttons = listOf(
+                HelpButtonRef("settings", "Replace"),
+                HelpButtonRef("settings", "Save key"),
+                HelpButtonRef("settings", "Test the key"),
+            ),
+        ),
+        TroubleshootingTopic(
+            id = "daily_limit",
+            title = "Daily limit reached",
+            cause = "Parlance tracks how many Gemini requests you make each day on your phone (default 50) to protect your monthly credit from surprises.",
+            steps = listOf(
+                "Wait until tomorrow for the local counter to reset automatically.",
+                "If you want more requests today, open Settings, raise Requests a day, and tap \"Save limit\".",
+                "Remember that offline tools — Chat check, Plan finder, Things to talk about, X Dates, X Studio, and X Makeover live checks — never count against the limit.",
+            ),
+            relatedTarget = HelpTarget.SETTINGS,
+            relatedFeatureName = "Settings",
+            buttons = listOf(
+                HelpButtonRef("settings", "Save limit"),
+            ),
+        ),
+        TroubleshootingTopic(
+            id = "late_reminders",
+            title = "Reminders arrive late or don't ring",
+            cause = "Samsung's battery optimization or disabled notification/alarm permissions can delay background reminders.",
+            steps = listOf(
+                "Open Dashboard and tap \"Turn on notifications\" if alerts are off.",
+                "Tap \"Open Android's settings\" to confirm notifications and exact alarms are allowed for Parlance.",
+                "In Samsung Battery settings, set Parlance to Unrestricted and make sure it isn't in Sleeping or Deep sleeping apps.",
+            ),
+            relatedTarget = HelpTarget.DASHBOARD,
+            relatedFeatureName = "Dashboard",
+            buttons = listOf(
+                HelpButtonRef("dashboard", "Turn on notifications"),
+                HelpButtonRef("dashboard", "Open Android's settings"),
+            ),
+        ),
+        TroubleshootingTopic(
+            id = "folding_closes_app",
+            title = "Folding closes or restarts the app",
+            cause = "By default, Samsung One UI can lock or restart apps when closing from the inner screen to the cover screen unless Continue apps on cover screen is turned on.",
+            steps = listOf(
+                "Open Setup and read \"Samsung Fold tips\".",
+                "In Samsung Settings → Display → Continue apps on cover screen, turn on Parlance.",
+                "Keep Parlance out of Samsung's Deep sleeping apps so Android doesn't kill in-memory drafts while folded.",
+            ),
+            relatedTarget = HelpTarget.SETUP,
+            relatedFeatureName = "Setup",
+            buttons = listOf(
+                HelpButtonRef("setup", "Samsung Fold tips"),
+            ),
+        ),
+    )
+
+    fun pageFor(target: HelpTarget): HelpFeaturePage =
+        featurePages.first { it.target == target }
+
+    fun searchPages(query: String): List<HelpFeaturePage> {
+        val needle = query.trim().lowercase()
+        if (needle.isEmpty()) return featurePages
+        return featurePages.filter { page ->
+            page.title.lowercase().contains(needle) ||
+                page.summary.lowercase().contains(needle) ||
+                page.steps.any { it.lowercase().contains(needle) } ||
+                page.leavesPhone.lowercase().contains(needle) ||
+                page.neverLeavesPhone.lowercase().contains(needle) ||
+                page.buttons.any { it.label.lowercase().contains(needle) }
+        }
+    }
+
+    fun searchTroubleshooting(query: String): List<TroubleshootingTopic> {
+        val needle = query.trim().lowercase()
+        if (needle.isEmpty()) return troubleshooting
+        return troubleshooting.filter { topic ->
+            topic.title.lowercase().contains(needle) ||
+                topic.cause.lowercase().contains(needle) ||
+                topic.steps.any { it.lowercase().contains(needle) } ||
+                topic.relatedFeatureName.lowercase().contains(needle) ||
+                topic.buttons.any { it.label.lowercase().contains(needle) }
+        }
+    }
+}
