@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="setup_title">Setup</string>
+    <string name="setup_back">Back</string>
+    <string name="setup_loading">Checking setup…</string>
+    <string name="setup_summary">%1$d of %2$d ready. You can use the app at any time.</string>
+    <string name="setup_temporary">Skip choices will last only while this screen is open. Your saved choices couldn’t be read or updated.</string>
+    <string name="setup_key">Reply ideas</string>
+    <string name="setup_assist">Assist bubble</string>
+    <string name="setup_keyboard">Parlance Keyboard</string>
+    <string name="setup_people">First person</string>
+    <string name="setup_key_why">Your Gemini key lets Parlance suggest replies.</string>
+    <string name="setup_assist_why">The bubble brings help into the app you’re using.</string>
+    <string name="setup_keyboard_why">Switch to Parlance to draft a reply where you type.</string>
+    <string name="setup_people_why">Save a person to keep their details together offline.</string>
+    <string name="setup_done">Ready</string>
+    <string name="setup_needs">Needs setup</string>
+    <string name="setup_partial">Partly ready</string>
+    <string name="setup_skipped">Skipped</string>
+    <string name="setup_unavailable">Couldn’t check this step. You can still open it.</string>
+    <string name="setup_add_key">Add a Gemini key in Settings.</string>
+    <string name="setup_overlay">Allow Parlance to appear on top.</string>
+    <string name="setup_accessibility">Turn on Parlance in Accessibility.</string>
+    <string name="setup_enable_keyboard">Enable Parlance Keyboard.</string>
+    <string name="setup_main_keyboard">Choose the keyboard to return to.</string>
+    <string name="setup_add_person">Save your first person in People.</string>
+    <string name="setup_restricted">Android may require Allow restricted settings in Parlance’s app info first.</string>
+    <string name="setup_skip">Skip</string>
+    <string name="setup_resume">Resume</string>
+    <string name="setup_go_key">Open key settings</string>
+    <string name="setup_go_overlay">Open appear on top</string>
+    <string name="setup_go_access">Open Accessibility</string>
+    <string name="setup_go_keyboard">Open keyboard list</string>
+    <string name="setup_go_main">Choose main keyboard</string>
+    <string name="setup_go_people">Open People</string>
+    <string name="setup_tips">Samsung Fold tips</string>
+    <string name="setup_fold">In Display, turn on Continue apps on cover screen for Parlance to keep it open when folding.</string>
+    <string name="setup_permissions">The bubble needs Appear on top and Accessibility. Enable Parlance under Keyboard list and default, then choose your usual keyboard in Parlance.</string>
+    <string name="setup_alerts_on">Notifications allowed</string>
+    <string name="setup_alerts_off">Notifications off</string>
+    <string name="setup_alerts_unknown">Couldn’t check notifications</string>
+    <string name="setup_go_alerts">Notification settings</string>
+</resources>
