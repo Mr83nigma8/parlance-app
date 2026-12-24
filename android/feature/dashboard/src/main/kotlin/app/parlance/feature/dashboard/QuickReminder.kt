@@ -32,16 +32,26 @@ class QuickReminder @Inject internal constructor(private val center: ReminderCen
 
     private fun reminder(title: String, start: ZonedDateTime, at: ZonedDateTime): StoredReminder {
         val time = start.format(DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT))
-        val ending = ", $time"
         return StoredReminder(
             id = UUID.randomUUID().toString(),
             personId = null,
-            text = title.trim().take(MAX_REMINDER_TEXT - ending.length) + ending,
+            text = formatReminderText(title, ", $time"),
             at = at.toLocalDateTime().withSecond(0).withNano(0).toString(),
         )
     }
 
-    private companion object {
+    internal companion object {
         val LEAD_MINUTES = listOf(120L, 30L, 0L)
+
+        /** Keeps reminder text within [MAX_REMINDER_TEXT] without negative take counts or split emoji surrogates. */
+        internal fun formatReminderText(title: String, ending: String, maxChars: Int = MAX_REMINDER_TEXT): String {
+            val cleanTitle = title.trim()
+            val room = (maxChars - ending.length).coerceAtLeast(0)
+            if (room == 0) {
+                return cleanTitle.take(maxChars).dropLastWhile { it.isHighSurrogate() }
+            }
+            val head = cleanTitle.take(room).dropLastWhile { it.isHighSurrogate() }
+            return head + ending
+        }
     }
 }

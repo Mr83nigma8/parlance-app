@@ -56,6 +56,10 @@ internal class FaceOffViewModel @Inject constructor(
 
     fun reload() = work { store.load() }
 
+    fun onPickerMissing() {
+        error = R.string.faceoff_error
+    }
+
     fun start(uris: List<Uri>) {
         if (uris.isEmpty()) return
         if (uris.distinct().size != uris.size || uris.size !in 3..20) {

@@ -7,6 +7,7 @@ import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
 import dagger.hilt.android.EntryPointAccessors
 import dagger.hilt.components.SingletonComponent
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -21,11 +22,16 @@ internal class DashboardReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action !in ACTIONS) return
-        val center = EntryPointAccessors.fromApplication(context.applicationContext, DashboardEntryPoint::class.java).reminderCenter()
         val result = goAsync()
         CoroutineScope(Dispatchers.Default).launch {
             try {
-                withTimeoutOrNull(MAX_MILLIS) { handle(center, intent) }
+                runSafely {
+                    val center = EntryPointAccessors.fromApplication(
+                        context.applicationContext,
+                        DashboardEntryPoint::class.java,
+                    ).reminderCenter()
+                    withTimeoutOrNull(MAX_MILLIS) { handle(center, intent) }
+                }
             } finally {
                 result.finish()
             }
@@ -47,6 +53,18 @@ internal class DashboardReceiver : BroadcastReceiver() {
             Intent.ACTION_TIME_CHANGED,
             Intent.ACTION_TIMEZONE_CHANGED,
         )
+
+        internal suspend fun runSafely(block: suspend () -> Unit) {
+            try {
+                block()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                // Keystore, vault or alarm can be temporarily unavailable on boot/wake.
+            } catch (_: LinkageError) {
+                // Native SQLCipher or Keystore library unavailable.
+            }
+        }
 
         suspend fun handle(center: ReminderCenter, intent: Intent) {
             if (intent.action == ACTION_SNOOZE) {

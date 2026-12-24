@@ -110,9 +110,19 @@ internal fun TopicsContent(
     val context = LocalContext.current
     val clipboardLabel = stringResource(R.string.topics_clipboard_label)
     val copyToClipboard: (String) -> Unit = { text ->
-        val manager = context.getSystemService(ClipboardManager::class.java)
-        manager?.setPrimaryClip(ClipData.newPlainText(clipboardLabel, text))
-        viewModel.onCopiedPrompt()
+        val clip = ClipData.newPlainText(clipboardLabel, text).apply {
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+                description.extras = android.os.PersistableBundle().apply {
+                    putBoolean(android.content.ClipDescription.EXTRA_IS_SENSITIVE, true)
+                }
+            }
+        }
+        try {
+            context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(clip)
+            viewModel.onCopiedPrompt()
+        } catch (_: SecurityException) {
+            // Focus can shift momentarily during multi-window or fold transitions.
+        }
     }
 
     Surface(
