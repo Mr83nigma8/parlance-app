@@ -99,6 +99,14 @@ class ChatCheckScreenTest {
         tag("check_editor").assertIsDisplayed()
         tag("check_line_0").assertDoesNotExist()
         tag("check_next").assertDoesNotExist()
+
+        text("Paste").performClick()
+        settled()
+        assertEquals(2, model.state.lines.size)
+        compose.onNodeWithContentDescription("Back").performClick()
+        compose.waitForIdle()
+        assertEquals(1, exits)
+        assertEquals(ChatCheckState(), model.state)
     }
 
     @Test
@@ -140,7 +148,7 @@ class ChatCheckScreenTest {
 
     @Test
     @Config(qualifiers = COVER)
-    fun foldingKeepsCorrectionsButSavedStateAndBackKeepNoChat() {
+    fun foldingKeepsCorrectionsButSavedStateContainsNoChat() {
         // Match the configuration changes handled by MainActivity.
         val app = RuntimeEnvironment.getApplication()
         val pm = app.packageManager
@@ -169,6 +177,7 @@ class ChatCheckScreenTest {
             tag("check_editor").assertTextContains(message)
         }
 
+        // Saving the activity takes it out of the resumed state. Keep this check last.
         val saved = Bundle()
         compose.runOnIdle {
             InstrumentationRegistry.getInstrumentation().callActivityOnSaveInstanceState(compose.activity, saved)
@@ -182,10 +191,6 @@ class ChatCheckScreenTest {
             val part = "Testwell".toByteArray(encoding)
             assertFalse((0..written.size - part.size).any { start -> part.indices.all { written[start + it] == part[it] } })
         }
-        compose.onNodeWithContentDescription("Back").performClick()
-        compose.waitForIdle()
-        assertEquals(1, exits)
-        assertEquals(ChatCheckState(), model.state)
     }
 
     private companion object {
