@@ -597,31 +597,22 @@ private fun RemovalSnackbar(removal: Int?, hostState: SnackbarHostState, onUndo:
 
 @Composable
 private fun TopBar(canClear: Boolean, onBack: () -> Unit, onOpenSettings: () -> Unit, onClear: () -> Unit) {
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        IconButton(onClick = onBack) {
-            Icon(
-                painter = painterResource(R.drawable.reply_ic_back),
-                contentDescription = stringResource(R.string.reply_back),
-            )
-        }
-        Text(
-            text = stringResource(R.string.reply_title),
-            style = MaterialTheme.typography.titleLarge,
-            modifier = Modifier.weight(1f).semantics { heading() },
-        )
-        TextButton(onClick = onClear, enabled = canClear, modifier = Modifier.testTag(ReplyScreenTags.CLEAR)) {
-            Text(stringResource(R.string.reply_clear))
-        }
-        IconButton(onClick = onOpenSettings, modifier = Modifier.testTag(ReplyScreenTags.SETTINGS)) {
-            Icon(
-                painter = painterResource(R.drawable.reply_ic_settings),
-                contentDescription = stringResource(R.string.reply_settings),
-            )
-        }
-    }
+    app.parlance.core.designsystem.header.ScreenHeader(
+        title = stringResource(R.string.reply_title),
+        onBack = onBack,
+        backDescription = stringResource(R.string.reply_back),
+        actions = {
+            TextButton(onClick = onClear, enabled = canClear, modifier = Modifier.testTag(ReplyScreenTags.CLEAR)) {
+                Text(stringResource(R.string.reply_clear))
+            }
+            IconButton(onClick = onOpenSettings, modifier = Modifier.testTag(ReplyScreenTags.SETTINGS)) {
+                Icon(
+                    painter = painterResource(R.drawable.reply_ic_settings),
+                    contentDescription = stringResource(R.string.reply_settings),
+                )
+            }
+        },
+    )
 }
 
 /**

@@ -65,7 +65,7 @@ class FaceOffScreenTest {
             compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
             compose.waitForIdle()
             assertEquals(0, exits)
-            compose.onNodeWithText("Back").assertDoesNotExist()
+            compose.onNodeWithContentDescription("Back").assertDoesNotExist()
             compose.onNodeWithText("Remove face-off").assertDoesNotExist()
             compose.onNodeWithText("Too close to call").performScrollTo().performClick()
             settle()

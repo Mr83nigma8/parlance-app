@@ -233,34 +233,13 @@ internal fun PlanFinderContent(
 
 @Composable
 private fun PlanFinderTopBar(onBack: () -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 8.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        IconButton(
-            onClick = onBack,
-            modifier = Modifier.testTag(PlanFinderTags.BACK),
-        ) {
-            Icon(
-                painter = painterResource(R.drawable.plan_finder_ic_back),
-                contentDescription = stringResource(R.string.plan_finder_back),
-            )
-        }
-        Column(modifier = Modifier.padding(start = 4.dp)) {
-            Text(
-                text = stringResource(R.string.plan_finder_title),
-                style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.semantics { heading() },
-            )
-            Text(
-                text = stringResource(R.string.plan_finder_subtitle),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-    }
+    app.parlance.core.designsystem.header.ScreenHeader(
+        title = stringResource(R.string.plan_finder_title),
+        subtitle = stringResource(R.string.plan_finder_subtitle),
+        onBack = onBack,
+        backDescription = stringResource(R.string.plan_finder_back),
+        backTag = PlanFinderTags.BACK,
+    )
 }
 
 @Composable

@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import app.parlance.core.designsystem.adaptive.PaneLayout
 import app.parlance.core.designsystem.adaptive.currentPaneLayout
+import app.parlance.core.designsystem.header.ScreenHeader
 import app.parlance.core.momentum.ChatMessage
 import app.parlance.core.momentum.Sender
 import kotlinx.coroutines.launch
@@ -72,23 +73,20 @@ internal fun ChatCheckContent(
     }
     BackHandler(onBack = leave)
     Column(modifier.fillMaxSize().safeDrawingPadding()) {
-        Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = leave) {
-                Icon(painterResource(R.drawable.chat_check_ic_back), contentDescription = stringResource(R.string.chat_check_back))
-            }
-            Text(
-                stringResource(R.string.chat_check_title),
-                modifier = Modifier.weight(1f).semantics { heading() },
-                style = MaterialTheme.typography.titleLarge,
-            )
-            OutlinedButton(onClick = {
-                focus.clearFocus()
-                model.paste { clipboardText(context) }
-            }) { Text(stringResource(R.string.chat_check_paste)) }
-            TextButton(onClick = clear, enabled = state.input.isNotEmpty() || state.pasteFailed) {
-                Text(stringResource(R.string.chat_check_clear))
-            }
-        }
+        ScreenHeader(
+            title = stringResource(R.string.chat_check_title),
+            onBack = leave,
+            backDescription = stringResource(R.string.chat_check_back),
+            actions = {
+                OutlinedButton(onClick = {
+                    focus.clearFocus()
+                    model.paste { clipboardText(context) }
+                }) { Text(stringResource(R.string.chat_check_paste)) }
+                TextButton(onClick = clear, enabled = state.input.isNotEmpty() || state.pasteFailed) {
+                    Text(stringResource(R.string.chat_check_clear))
+                }
+            },
+        )
         key(model.editorKey) {
             ChatPanes(state, layout, model::edit, model::assign, Modifier.weight(1f))
         }

@@ -406,19 +406,12 @@ private fun DetailPane(
 
 @Composable
 internal fun TopBar(title: String, onBack: () -> Unit) {
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        IconButton(onClick = onBack, modifier = Modifier.testTag(PeopleTags.BACK)) {
-            Icon(painter = painterResource(R.drawable.people_ic_back), contentDescription = stringResource(R.string.people_back))
-        }
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleLarge,
-            modifier = Modifier.weight(1f).semantics { heading() },
-        )
-    }
+    app.parlance.core.designsystem.header.ScreenHeader(
+        title = title,
+        onBack = onBack,
+        backDescription = stringResource(R.string.people_back),
+        backTag = PeopleTags.BACK,
+    )
 }
 
 @Composable

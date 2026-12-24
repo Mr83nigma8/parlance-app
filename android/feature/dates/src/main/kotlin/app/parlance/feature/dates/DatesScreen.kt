@@ -41,6 +41,7 @@ import app.parlance.core.dates.dateCatalog
 import app.parlance.core.designsystem.adaptive.AdaptivePanes
 import app.parlance.core.designsystem.adaptive.PaneLayout
 import app.parlance.core.designsystem.adaptive.currentPaneLayout
+import app.parlance.core.designsystem.header.ScreenHeader
 
 /** Entry point for the coordinator. The navigation entry owns the ViewModel across folds. */
 @Composable
@@ -64,19 +65,16 @@ internal fun DatesContent(
     LaunchedEffect(model.person, model.list, model.choices) { results.scrollTo(0) }
 
     Column(modifier.fillMaxSize().safeDrawingPadding()) {
-        Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = { if (goBack) model.back() else onBack() }) {
-                Icon(painterResource(R.drawable.dates_ic_back), contentDescription = stringResource(R.string.dates_back))
-            }
-            Text(
-                stringResource(if (plan == null) R.string.dates_title else R.string.dates_plan),
-                modifier = Modifier.weight(1f).semantics { heading() },
-                style = MaterialTheme.typography.titleLarge,
-            )
-            if (!wide && model.page == DatesPage.IDEAS) {
-                TextButton(onClick = model::back) { Text(stringResource(R.string.dates_choices)) }
-            }
-        }
+        ScreenHeader(
+            title = stringResource(if (plan == null) R.string.dates_title else R.string.dates_plan),
+            onBack = { if (goBack) model.back() else onBack() },
+            backDescription = stringResource(R.string.dates_back),
+            actions = {
+                if (!wide && model.page == DatesPage.IDEAS) {
+                    TextButton(onClick = model::back) { Text(stringResource(R.string.dates_choices)) }
+                }
+            },
+        )
         if (plan != null) {
             AdaptivePanes(
                 first = { PlanOverview(model, plan) },

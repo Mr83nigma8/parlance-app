@@ -198,16 +198,12 @@ fun PhotosScreen(
 
 @Composable
 private fun TopBar(onBack: () -> Unit) {
-    Row(modifier = Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = onBack, modifier = Modifier.testTag(PhotosTags.BACK)) {
-            Icon(painterResource(R.drawable.photos_ic_back), contentDescription = stringResource(R.string.photos_back))
-        }
-        Text(
-            text = stringResource(R.string.photos_title),
-            style = MaterialTheme.typography.titleLarge,
-            modifier = Modifier.weight(1f).semantics { heading() },
-        )
-    }
+    app.parlance.core.designsystem.header.ScreenHeader(
+        title = stringResource(R.string.photos_title),
+        onBack = onBack,
+        backDescription = stringResource(R.string.photos_back),
+        backTag = PhotosTags.BACK,
+    )
 }
 
 @Composable

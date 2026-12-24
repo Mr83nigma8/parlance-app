@@ -158,28 +158,26 @@ internal fun DashboardContent(onBack: () -> Unit, viewModel: DashboardViewModel,
 
 @Composable
 private fun TopBar(viewModel: DashboardViewModel, onBack: () -> Unit) {
-    Row(modifier = Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = onBack, modifier = Modifier.testTag(DashboardTags.BACK)) {
-            Icon(painterResource(R.drawable.dashboard_ic_back), contentDescription = stringResource(R.string.dashboard_back))
-        }
-        Text(
-            text = stringResource(
-                when (viewModel.page) {
-                    DashboardPage.HOME -> R.string.dashboard_title
-                    DashboardPage.EDITOR ->
-                        if (viewModel.draft?.id == null) R.string.dashboard_new_reminder else R.string.dashboard_edit_reminder
-                    DashboardPage.SETTINGS -> R.string.dashboard_settings_title
-                },
-            ),
-            style = MaterialTheme.typography.titleLarge,
-            modifier = Modifier.weight(1f).semantics { heading() },
-        )
-        if (viewModel.page == DashboardPage.HOME && viewModel.state != null) {
-            TextButton(onClick = viewModel::onOpenSettings, modifier = Modifier.testTag(DashboardTags.SETTINGS)) {
-                Text(stringResource(R.string.dashboard_settings))
+    app.parlance.core.designsystem.header.ScreenHeader(
+        title = stringResource(
+            when (viewModel.page) {
+                DashboardPage.HOME -> R.string.dashboard_title
+                DashboardPage.EDITOR ->
+                    if (viewModel.draft?.id == null) R.string.dashboard_new_reminder else R.string.dashboard_edit_reminder
+                DashboardPage.SETTINGS -> R.string.dashboard_settings_title
+            },
+        ),
+        onBack = onBack,
+        backDescription = stringResource(R.string.dashboard_back),
+        backTag = DashboardTags.BACK,
+        actions = {
+            if (viewModel.page == DashboardPage.HOME && viewModel.state != null) {
+                TextButton(onClick = viewModel::onOpenSettings, modifier = Modifier.testTag(DashboardTags.SETTINGS)) {
+                    Text(stringResource(R.string.dashboard_settings))
+                }
             }
-        }
-    }
+        },
+    )
 }
 
 /** Two parts that sit side by side from 600 dp. */

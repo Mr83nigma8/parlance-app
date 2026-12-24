@@ -230,27 +230,12 @@ internal fun VoiceContent(
 
 @Composable
 private fun VoiceTopBar(onBack: () -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 8.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        IconButton(
-            onClick = onBack,
-            modifier = Modifier.testTag(VoiceTags.BACK),
-        ) {
-            Icon(
-                painter = painterResource(R.drawable.voice_ic_back),
-                contentDescription = stringResource(R.string.voice_back_description),
-            )
-        }
-        Text(
-            text = stringResource(R.string.voice_title),
-            style = MaterialTheme.typography.titleLarge,
-            modifier = Modifier.semantics { heading() },
-        )
-    }
+    app.parlance.core.designsystem.header.ScreenHeader(
+        title = stringResource(R.string.voice_title),
+        onBack = onBack,
+        backDescription = stringResource(R.string.voice_back_description),
+        backTag = VoiceTags.BACK,
+    )
 }
 
 @Composable

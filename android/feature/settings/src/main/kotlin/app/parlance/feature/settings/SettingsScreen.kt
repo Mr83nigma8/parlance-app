@@ -271,22 +271,11 @@ private fun SettingsContent(
 
 @Composable
 private fun TopBar(onBack: () -> Unit) {
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        IconButton(onClick = onBack) {
-            Icon(
-                painter = painterResource(R.drawable.settings_ic_back),
-                contentDescription = stringResource(R.string.settings_back),
-            )
-        }
-        Text(
-            text = stringResource(R.string.settings_title),
-            style = MaterialTheme.typography.titleLarge,
-            modifier = Modifier.weight(1f).semantics { heading() },
-        )
-    }
+    app.parlance.core.designsystem.header.ScreenHeader(
+        title = stringResource(R.string.settings_title),
+        onBack = onBack,
+        backDescription = stringResource(R.string.settings_back),
+    )
 }
 
 @Composable

@@ -160,19 +160,12 @@ fun RecordingScreen(
 
 @Composable
 private fun TopBar(onBack: () -> Unit) {
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        IconButton(onClick = onBack, modifier = Modifier.testTag(RecordingTags.BACK)) {
-            Icon(painterResource(R.drawable.recording_ic_back), contentDescription = stringResource(R.string.recording_back))
-        }
-        Text(
-            text = stringResource(R.string.recording_title),
-            style = MaterialTheme.typography.titleLarge,
-            modifier = Modifier.weight(1f).semantics { heading() },
-        )
-    }
+    app.parlance.core.designsystem.header.ScreenHeader(
+        title = stringResource(R.string.recording_title),
+        onBack = onBack,
+        backDescription = stringResource(R.string.recording_back),
+        backTag = RecordingTags.BACK,
+    )
 }
 
 @Composable

@@ -55,10 +55,11 @@ internal fun SetupContent(
     onBack: () -> Unit, onNotifications: () -> Unit, go: (StepRequirement) -> Unit, modifier: Modifier = Modifier,
 ) {
     Column(modifier.fillMaxSize().safeDrawingPadding()) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onBack) { Text(stringResource(R.string.setup_back)) }
-            Text(stringResource(R.string.setup_title), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
-        }
+        app.parlance.core.designsystem.header.ScreenHeader(
+            title = stringResource(R.string.setup_title),
+            onBack = onBack,
+            backDescription = stringResource(R.string.setup_back),
+        )
         if (live == null) {
             Text(stringResource(R.string.setup_loading), Modifier.padding(16.dp))
             return@Column

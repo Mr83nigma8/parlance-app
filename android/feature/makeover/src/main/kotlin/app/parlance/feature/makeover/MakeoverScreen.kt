@@ -170,34 +170,13 @@ internal fun MakeoverContent(
 
 @Composable
 private fun MakeoverTopBar(onBack: () -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 8.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        IconButton(
-            onClick = onBack,
-            modifier = Modifier.testTag(MakeoverTags.BACK),
-        ) {
-            Icon(
-                painter = painterResource(R.drawable.makeover_ic_back),
-                contentDescription = stringResource(R.string.makeover_back),
-            )
-        }
-        Column(modifier = Modifier.padding(start = 4.dp)) {
-            Text(
-                text = stringResource(R.string.makeover_title),
-                style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.semantics { heading() },
-            )
-            Text(
-                text = stringResource(R.string.makeover_subtitle),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-    }
+    app.parlance.core.designsystem.header.ScreenHeader(
+        title = stringResource(R.string.makeover_title),
+        subtitle = stringResource(R.string.makeover_subtitle),
+        onBack = onBack,
+        backDescription = stringResource(R.string.makeover_back),
+        backTag = MakeoverTags.BACK,
+    )
 }
 
 @Composable

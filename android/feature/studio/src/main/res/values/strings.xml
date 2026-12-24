@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="studio_title">X Studio</string>
+    <string name="studio_title">Photo editor</string>
     <string name="studio_open">Open photo</string>
     <string name="studio_back">Back</string>
     <string name="studio_before">Original photo</string>
