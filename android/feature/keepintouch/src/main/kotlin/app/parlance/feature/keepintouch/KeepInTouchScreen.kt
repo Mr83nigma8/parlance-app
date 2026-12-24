@@ -18,6 +18,9 @@ import app.parlance.core.designsystem.adaptive.PaneLayout
 import app.parlance.core.designsystem.adaptive.currentPaneLayout
 import app.parlance.core.followups.*
 import app.parlance.core.model.ConnectionId
+import app.parlance.core.designsystem.inputs.DateTimeFields
+import app.parlance.core.designsystem.inputs.dateTimeLabel
+import java.time.LocalDateTime
 import java.time.Instant
 
 @Composable
@@ -106,7 +109,8 @@ private fun Heading(res: Int) = Text(
 @Composable
 private fun Person.label() = name + " · " + (handle ?: stringResource(R.string.keepintouch_number, ordinal))
 
-private fun Overview.time(at: Long) = timeFormat.format(Instant.ofEpochMilli(at).atZone(now.zone))
+@Composable
+private fun Overview.time(at: Long) = dateTimeLabel(Instant.ofEpochMilli(at).atZone(now.zone).toLocalDateTime())
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -152,9 +156,12 @@ private fun RecordForm(model: KeepInTouchViewModel, person: Person) {
         Text(stringResource(R.string.keepintouch_recording, person.label()), style = MaterialTheme.typography.titleMedium)
         Button(enabled = !model.busy, onClick = { model.record(person.id, Choice.ME) }) { Text(stringResource(R.string.keepintouch_me)) }
         Button(enabled = !model.busy, onClick = { model.record(person.id, Choice.THEM) }) { Text(stringResource(R.string.keepintouch_them)) }
-        OutlinedTextField(
-            model.whenWritten, { model.whenWritten = it },
-            label = { Text(stringResource(R.string.keepintouch_older)) },
+        Text(stringResource(R.string.keepintouch_older))
+        DateTimeFields(
+            model.whenWritten.takeIf { it.isNotBlank() }?.let { LocalDateTime.parse(it, timeFormat) },
+            { model.whenWritten = timeFormat.format(it) },
+            tag = "earlier",
+            latest = java.time.LocalDate.now(),
         )
         model.error?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.error) }
         val enabled = !model.busy && model.whenWritten.isNotBlank()
