@@ -43,7 +43,7 @@ class GeminiService internal constructor(
     clientFactory: () -> OkHttpClient,
     private val nonce: () -> String = ReplyPrompt::newNonce,
     pause: suspend (Long) -> Unit = { delay(it) },
-) : ReplyRepository, GeminiKeyTester, ChatReader, ProfileReader {
+) : ReplyRepository, GeminiKeyTester, ChatReader, ProfileReader, PhotoRater {
 
     private val http = GeminiHttp(config, clientFactory, pause)
 
@@ -114,6 +114,33 @@ class GeminiService internal constructor(
             throw cancelled
         } catch (unexpected: Exception) {
             ProfileReadOutcome.Failed(GeminiProblem.Unavailable)
+        }
+    }
+
+    override suspend fun ratePhotos(request: PhotoRatingRequest): PhotoRatingOutcome {
+        return try {
+            val key = when (val stored = keys.storedKey()) {
+                is StoredKey.Present -> stored.key
+                StoredKey.Missing -> return PhotoRatingOutcome.Failed(GeminiProblem.NoKey)
+                StoredKey.Unreadable -> return PhotoRatingOutcome.Failed(GeminiProblem.KeyUnreadable)
+            }
+            if (!cap.tryUse()) return PhotoRatingOutcome.Failed(GeminiProblem.DailyLimitReached(cap.status().limit))
+            val encoder = Base64.getEncoder()
+            val parts = request.photos.flatMapIndexed { index, photo ->
+                listOf(
+                    textPart(PhotoRatingPrompt.label(index, request.photos.size, photo.category)),
+                    PartDto(inlineData = InlineDataDto(photo.picture.mimeType, encoder.encodeToString(photo.picture.bytes))),
+                )
+            } + textPart(PhotoRatingPrompt.REQUEST)
+            val body = picturesRequestBody(parts, PhotoRatingPrompt.systemInstruction, PhotoRatingPrompt.schema)
+            when (val result = http.generateContent(key, body, SCREENSHOT_CALL_TIMEOUT_SECONDS)) {
+                is CallResult.Answered -> readRatings(result.body, request.photos)
+                is CallResult.Failed -> PhotoRatingOutcome.Failed(result.failure.toProblem())
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (unexpected: Exception) {
+            PhotoRatingOutcome.Failed(GeminiProblem.Unavailable)
         }
     }
 
@@ -189,7 +216,12 @@ class GeminiService internal constructor(
             }
         }
         parts += textPart(request)
-        return GeminiJson.encodeToString(
+        return picturesRequestBody(parts, rules, schema)
+    }
+
+    /** One request holding pictures: [parts] are the pictures with their labels, then the request in words. */
+    private fun picturesRequestBody(parts: List<PartDto>, rules: String, schema: JsonObject): String =
+        GeminiJson.encodeToString(
             GenerateContentRequestDto.serializer(),
             GenerateContentRequestDto(
                 systemInstruction = ContentDto(listOf(textPart(rules))),
@@ -203,7 +235,6 @@ class GeminiService internal constructor(
                 store = false,
             ),
         )
-    }
 
     /** Text only: the masked chat quoted as data. The rules ask for exactly one sender per message. */
     private fun sortRequestBody(prompt: ModelPrompt): String = GeminiJson.encodeToString(
@@ -374,6 +405,18 @@ private fun readDetails(body: String, screenshots: Int): ProfileReadOutcome {
         details += ProfileDetail(kind, text, item.screenshot - 1, item.platform?.trimForGateway()?.takeIf { it.isNotEmpty() })
     }
     return if (details.isEmpty()) ProfileReadOutcome.NothingFound else ProfileReadOutcome.Read(details)
+}
+
+/** The ratings of [photos], or what went wrong. */
+private fun readRatings(body: String, photos: List<PhotoToRate>): PhotoRatingOutcome {
+    val answer = when (val read = modelAnswer(body)) {
+        is ModelAnswer.Written -> read
+        ModelAnswer.Blocked -> return PhotoRatingOutcome.Failed(GeminiProblem.Blocked)
+        ModelAnswer.Unreadable -> return PhotoRatingOutcome.Failed(GeminiProblem.Unavailable)
+    }
+    val ratings = PhotoRatingPrompt.read(answer.text, photos)
+        ?: return PhotoRatingOutcome.Failed(if (answer.safetyStop) GeminiProblem.Blocked else GeminiProblem.Unavailable)
+    return PhotoRatingOutcome.Rated(ratings)
 }
 
 /**
