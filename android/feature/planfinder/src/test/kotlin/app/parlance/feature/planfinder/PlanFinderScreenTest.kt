@@ -16,6 +16,8 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import app.parlance.core.designsystem.theme.ParlanceTheme
 import app.parlance.feature.planfinder.di.PlanFinderClock
+import java.time.LocalDate
+import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import org.junit.Assert.assertEquals
@@ -31,7 +33,8 @@ import org.robolectric.annotation.Config
 
 /**
  * Plan finder screen tests at Galaxy Z Fold8 cover, cover sideways, and inner sizes on Android 17
- * (Robolectric). TEST DATA throughout.
+ * (Robolectric) covering Material 3 date/time pickers, `initialText`, and `onAddReminder`.
+ * TEST DATA throughout.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [37])
@@ -48,15 +51,19 @@ class PlanFinderScreenTest {
     private lateinit var viewModel: PlanFinderViewModel
     private var launchedIntent: Intent? = null
     private var throwNoCalendarApp = false
+    private var reminderTitle: String? = null
+    private var reminderStartMillis: Long? = null
 
     @Before
     fun setUp() {
         viewModel = PlanFinderViewModel(clock)
         launchedIntent = null
         throwNoCalendarApp = false
+        reminderTitle = null
+        reminderStartMillis = null
     }
 
-    private fun show() {
+    private fun show(initialText: String? = null) {
         composeRule.setContent {
             ParlanceTheme {
                 PlanFinderContent(
@@ -66,13 +73,19 @@ class PlanFinderScreenTest {
                         if (throwNoCalendarApp) throw ActivityNotFoundException("no calendar")
                         launchedIntent = intent
                     },
+                    initialText = initialText,
+                    onAddReminder = { title, startMillis ->
+                        reminderTitle = title
+                        reminderStartMillis = startMillis
+                        true
+                    },
                 )
             }
         }
         composeRule.waitForIdle()
     }
 
-    private fun runFindHighlightEditAndCalendarIntentFlow() {
+    private fun runFindHighlightPickersCalendarAndReminderFlow() {
         show()
 
         composeRule.onNodeWithTag(PlanFinderTags.MESSAGE_INPUT).performScrollTo()
@@ -82,10 +95,35 @@ class PlanFinderScreenTest {
         composeRule.onNodeWithTag(PlanFinderTags.HIGHLIGHT_PREVIEW).performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag(PlanFinderTags.mentionCard(0)).performScrollTo().assertIsDisplayed()
 
+        // Open and confirm Material 3 date picker dialog
+        composeRule.onNodeWithTag(PlanFinderTags.DATE_PICKER_BUTTON).performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag(PlanFinderTags.DATE_PICKER_DIALOG).assertIsDisplayed()
+        composeRule.onNodeWithTag(PlanFinderTags.DATE_PICKER_CONFIRM).performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag(PlanFinderTags.DATE_PICKER_DIALOG).assertDoesNotExist()
+
+        // Open and confirm Material 3 start time picker dialog
+        composeRule.onNodeWithTag(PlanFinderTags.START_TIME_BUTTON).performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag(PlanFinderTags.TIME_PICKER_DIALOG).assertIsDisplayed()
+        composeRule.onNodeWithTag(PlanFinderTags.TIME_PICKER_CONFIRM).performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag(PlanFinderTags.TIME_PICKER_DIALOG).assertDoesNotExist()
+
         composeRule.onNodeWithTag(PlanFinderTags.TITLE_INPUT).performScrollTo()
             .performTextReplacement("Evening Coffee (TEST DATA)")
         composeRule.onNodeWithTag(PlanFinderTags.PLACE_INPUT).performScrollTo()
             .performTextInput("Harbor Cafe")
+
+        // Remind me too callback
+        composeRule.onNodeWithTag(PlanFinderTags.REMIND_ME_TOO).performScrollTo().performClick()
+        composeRule.waitForIdle()
+        val expectedStartMillis = (viewModel.resolution as DraftResolution.Valid).event.start.toInstant().toEpochMilli()
+        assertEquals("Evening Coffee (TEST DATA)", reminderTitle)
+        assertEquals(expectedStartMillis, reminderStartMillis)
+
+        // Add to calendar intent
         composeRule.onNodeWithTag(PlanFinderTags.ADD_TO_CALENDAR).performScrollTo().performClick()
         composeRule.waitForIdle()
 
@@ -97,15 +135,15 @@ class PlanFinderScreenTest {
 
     @Test
     @Config(qualifiers = COVER)
-    fun coverScreenFindEditAndAddToCalendar() = runFindHighlightEditAndCalendarIntentFlow()
+    fun coverScreenFindEditPickersAndAddToCalendar() = runFindHighlightPickersCalendarAndReminderFlow()
 
     @Test
     @Config(qualifiers = COVER_SIDEWAYS)
-    fun coverSidewaysFindEditAndAddToCalendar() = runFindHighlightEditAndCalendarIntentFlow()
+    fun coverSidewaysFindEditPickersAndAddToCalendar() = runFindHighlightPickersCalendarAndReminderFlow()
 
     @Test
     @Config(qualifiers = INNER)
-    fun innerScreenFindEditAndAddToCalendar() = runFindHighlightEditAndCalendarIntentFlow()
+    fun innerScreenFindEditPickersAndAddToCalendar() = runFindHighlightPickersCalendarAndReminderFlow()
 
     @Test
     @Config(qualifiers = INNER)
@@ -122,10 +160,12 @@ class PlanFinderScreenTest {
         composeRule.waitForIdle()
         assertEquals("2027-04-03", viewModel.draft.dateText)
 
-        // Setting a past date/time shows past warning
-        composeRule.onNodeWithTag(PlanFinderTags.DATE_INPUT).performScrollTo().performTextReplacement("2026-12-23")
-        composeRule.onNodeWithTag(PlanFinderTags.START_INPUT).performScrollTo().performTextReplacement("09:00")
-        composeRule.onNodeWithTag(PlanFinderTags.END_INPUT).performScrollTo().performTextReplacement("10:00")
+        // Picking a past date/time shows past warning
+        composeRule.runOnIdle {
+            viewModel.onDatePicked(LocalDate.of(2026, 12, 23))
+            viewModel.onStartTimePicked(LocalTime.of(9, 0))
+            viewModel.onEndTimePicked(LocalTime.of(10, 0))
+        }
         composeRule.waitForIdle()
         composeRule.onNodeWithTag(PlanFinderTags.PAST_WARNING).performScrollTo().assertIsDisplayed()
 
@@ -138,12 +178,11 @@ class PlanFinderScreenTest {
 
     @Test
     @Config(qualifiers = COVER)
-    fun unfoldingKeepsPastedMessageAndEditedPlace() {
+    fun initialTextPopulatesOnceAndUnfoldingKeepsEditsWithoutReapplyingAfterClear() {
         hostHandlesFoldAndUnfoldLikeMainActivity()
-        show()
+        show(initialText = "Walk tomorrow at 6pm (TEST DATA)")
 
-        composeRule.onNodeWithTag(PlanFinderTags.MESSAGE_INPUT).performScrollTo()
-            .performTextInput("Walk tomorrow at 6pm (TEST DATA)")
+        assertEquals("Walk tomorrow at 6pm (TEST DATA)", viewModel.messageText)
         composeRule.onNodeWithTag(PlanFinderTags.PLACE_INPUT).performScrollTo()
             .performTextInput("Bayfront Park")
         composeRule.waitForIdle()
@@ -156,6 +195,13 @@ class PlanFinderScreenTest {
         composeRule.onNodeWithTag(PlanFinderTags.PLACE_INPUT)
             .performScrollTo()
             .assertTextContains("Bayfront Park", substring = true)
+
+        // Clear drops everything and unfolding again does NOT re-populate initialText
+        composeRule.onNodeWithTag(PlanFinderTags.CLEAR_BUTTON).performScrollTo().performClick()
+        composeRule.waitForIdle()
+        RuntimeEnvironment.setQualifiers(COVER)
+        composeRule.waitForIdle()
+        assertEquals("", viewModel.messageText)
     }
 
     private fun hostHandlesFoldAndUnfoldLikeMainActivity() {

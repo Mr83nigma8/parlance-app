@@ -25,7 +25,7 @@ class MakeoverPrivacyTest {
     }
 
     @Test
-    fun mainSourcesNeverLogCallNetworkReadPhotosModuleOrUseSavedState() {
+    fun mainSourcesNeverLogCallRawHttpReadPhotosModuleOrUseSavedState() {
         val sourceRoot = File("src/main/kotlin/app/parlance/feature/makeover")
         assertTrue(sourceRoot.isDirectory)
 
@@ -42,9 +42,8 @@ class MakeoverPrivacyTest {
             "HttpURLConnection",
             "okhttp3",
             "retrofit2",
-            "core.gateway",
             "feature.photos",
-            "Gemini",
+            "Bitmap",
         )
 
         sourceRoot.walkTopDown().filter { it.isFile && it.extension == "kt" }.forEach { file ->

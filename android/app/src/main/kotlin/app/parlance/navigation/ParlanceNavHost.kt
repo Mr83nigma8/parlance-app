@@ -5,7 +5,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -20,6 +23,7 @@ import androidx.navigation3.ui.NavDisplay
 import app.parlance.R
 import app.parlance.di.deliverReplyStart
 import app.parlance.di.openNotificationSettings
+import app.parlance.di.quickReminder
 import app.parlance.di.setupStatus
 import app.parlance.feature.assist.openAppearOnTopSettings
 import app.parlance.feature.assist.openScreenReadingSettings
@@ -35,6 +39,9 @@ import app.parlance.feature.dates.DatesRoute
 import app.parlance.feature.dates.DatesScreen
 import app.parlance.feature.faceoff.FaceOffRoute
 import app.parlance.feature.faceoff.FaceOffScreen
+import app.parlance.feature.help.HelpRoute
+import app.parlance.feature.help.HelpScreen
+import app.parlance.feature.help.HelpTarget
 import app.parlance.feature.insights.InsightsRoute
 import app.parlance.feature.insights.InsightsScreen
 import app.parlance.feature.keepintouch.KeepInTouchRoute
@@ -98,6 +105,8 @@ fun ParlanceNavHost(
         if (backStack.lastOrNull() != SettingsRoute) backStack.add(SettingsRoute)
     }
 
+    // A chat on its way to Plan finder: in memory only, and gone when the app closes.
+    var chatForPlan by remember { mutableStateOf<String?>(null) }
     val open: (NavKey) -> Unit = { route -> if (backStack.lastOrNull() != route) backStack.add(route) }
     val openRecording: (RecordingRoute) -> Unit = { route ->
         if (backStack.lastOrNull() !is RecordingRoute) backStack.add(route)
@@ -151,7 +160,10 @@ fun ParlanceNavHost(
                                     listOf(
                                         HomeLink(stringResource(R.string.home_dashboard)) { open(DashboardRoute) },
                                         HomeLink(stringResource(R.string.home_dates)) { open(DatesRoute) },
-                                        HomeLink(stringResource(R.string.home_plan_finder)) { open(PlanFinderRoute) },
+                                        HomeLink(stringResource(R.string.home_plan_finder)) {
+                                            chatForPlan = null
+                                            open(PlanFinderRoute)
+                                        },
                                         HomeLink(stringResource(R.string.home_safe_date)) { open(SafeDateRoute) },
                                     ),
                                 ),
@@ -172,6 +184,7 @@ fun ParlanceNavHost(
                                         HomeLink(stringResource(R.string.home_setup)) { open(SetupRoute) },
                                         HomeLink(stringResource(R.string.home_keyboard_rules)) { open(KeyboardRulesRoute) },
                                         HomeLink(stringResource(R.string.home_backup)) { open(BackupRoute) },
+                                        HomeLink(stringResource(R.string.home_help)) { open(HelpRoute) },
                                     ),
                                 ),
                             ),
@@ -189,6 +202,10 @@ fun ParlanceNavHost(
                         onOpenSettings = openSettings,
                         onReadScreenshotInstead = onReadScreenshotInstead,
                         onAddRecording = { openRecording(RecordingRoute()) },
+                        onFindPlan = { chat ->
+                            chatForPlan = chat
+                            open(PlanFinderRoute)
+                        },
                     )
                 }
 
@@ -251,7 +268,15 @@ fun ParlanceNavHost(
                 }
                 // From a message to the calendar (issue #168).
                 PlanFinderRoute -> NavEntry(key) {
-                    PlanFinderScreen(onBack = goBack)
+                    val context = LocalContext.current
+                    PlanFinderScreen(
+                        onBack = {
+                            chatForPlan = null
+                            goBack()
+                        },
+                        initialText = chatForPlan,
+                        onAddReminder = { title, startMillis -> context.quickReminder().add(title, startMillis) },
+                    )
                 }
                 // The better of two photos, and the whole profile (issues #164 and #158).
                 FaceOffRoute -> NavEntry(key) {
@@ -263,6 +288,16 @@ fun ParlanceNavHost(
                 // Where the keyboard may insert a reply (issue #167).
                 KeyboardRulesRoute -> NavEntry(key) {
                     KeyboardRulesScreen(onBack = goBack)
+                }
+                // How everything works (issue #191).
+                HelpRoute -> NavEntry(key) {
+                    HelpScreen(
+                        onBack = goBack,
+                        onOpen = { target ->
+                            chatForPlan = null
+                            open(target.route())
+                        },
+                    )
                 }
                 // Check-ins during a date (issue #160).
                 SafeDateRoute -> NavEntry(key) {
@@ -305,4 +340,29 @@ fun ParlanceNavHost(
             }
         },
     )
+}
+
+/** The screen a help page is about. The bubble and the keyboard are set up in Settings. */
+private fun HelpTarget.route(): NavKey = when (this) {
+    HelpTarget.REPLY -> ReplyRoute
+    HelpTarget.PEOPLE -> PeopleRoute
+    HelpTarget.ASSIST, HelpTarget.KEYBOARD, HelpTarget.SETTINGS -> SettingsRoute
+    HelpTarget.KEYBOARD_RULES -> KeyboardRulesRoute
+    HelpTarget.CHAT_CHECK -> ChatCheckRoute
+    HelpTarget.VOICE -> VoiceRoute
+    HelpTarget.TOPICS -> TopicsRoute
+    HelpTarget.KEEP_IN_TOUCH -> KeepInTouchRoute
+    HelpTarget.DASHBOARD -> DashboardRoute
+    HelpTarget.DATES -> DatesRoute
+    HelpTarget.PLAN_FINDER -> PlanFinderRoute
+    HelpTarget.SAFE_DATE -> SafeDateRoute
+    HelpTarget.RECORDING -> RecordingRoute()
+    HelpTarget.PHOTOS -> PhotosRoute
+    HelpTarget.STUDIO -> StudioRoute
+    HelpTarget.POSE -> PoseRoute
+    HelpTarget.FACE_OFF -> FaceOffRoute
+    HelpTarget.MAKEOVER -> MakeoverRoute
+    HelpTarget.INSIGHTS -> InsightsRoute
+    HelpTarget.SETUP -> SetupRoute
+    HelpTarget.BACKUP -> BackupRoute
 }

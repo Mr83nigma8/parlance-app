@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="help_title">Help</string>
+    <string name="help_subtitle">Plain-language guide and quick fixes</string>
+    <string name="help_back">Back</string>
+
+    <!-- Search & filters -->
+    <string name="help_search_label">Search help</string>
+    <string name="help_search_hint">Try bubble, keyboard, Gemini key, or photos</string>
+    <string name="help_search_clear">Clear</string>
+    <string name="help_tab_features">Features</string>
+    <string name="help_tab_troubleshooting">Something isn\'t working</string>
+    <string name="help_no_results">No guide pages or fixes match your search.</string>
+
+    <!-- Groups -->
+    <string name="help_group_chats">Chats</string>
+    <string name="help_group_dates">Dates and reminders</string>
+    <string name="help_group_profile">Photos and profile</string>
+    <string name="help_group_app">Parlance and setup</string>
+
+    <!-- Detail pane -->
+    <string name="help_select_prompt">Pick a feature or problem to read its guide.</string>
+    <string name="help_what_for_heading">What it\'s for</string>
+    <string name="help_steps_heading">How to use it</string>
+    <string name="help_leaves_phone_heading">What leaves the phone</string>
+    <string name="help_never_leaves_heading">What never leaves the phone</string>
+    <string name="help_cause_heading">Why this happens</string>
+    <string name="help_fix_steps_heading">What to try</string>
+    <string name="help_open_feature">Open %1$s</string>
+    <string name="help_offline_note">This guide is stored inside Parlance with no screenshots and uses no internet connection.</string>
+</resources>

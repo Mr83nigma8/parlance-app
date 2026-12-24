@@ -63,6 +63,19 @@ class ReminderCenterTest {
     }
 
     @Test
+    fun aPlanFromAnotherScreenGetsAReminderBeforeItAndNeverAfter() {
+        val quick = QuickReminder(world.center)
+        fun add(at: String) = runBlocking { quick.add("TEST coffee", world.instant(at).toEpochMilli()) }
+        assertTrue(add("2026-12-24T19:00"))
+        assertTrue("Less than two hours away", add("2026-12-23T13:00"))
+        assertFalse("Already past", add("2026-12-23T11:00"))
+
+        val saved = runBlocking { world.center.refresh() }.state!!.reminders
+        assertEquals(listOf("2026-12-24T17:00", "2026-12-23T12:30"), saved.map { it.at })
+        assertTrue(saved.all { it.text.startsWith("TEST coffee, ") })
+    }
+
+    @Test
     fun onlyConfirmedBirthdaysCount() {
         world.person("Bram Tidewell", suggestedBirthday = "December 23")
         wake()

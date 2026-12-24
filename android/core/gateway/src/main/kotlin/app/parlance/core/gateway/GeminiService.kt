@@ -43,7 +43,7 @@ class GeminiService internal constructor(
     clientFactory: () -> OkHttpClient,
     private val nonce: () -> String = ReplyPrompt::newNonce,
     pause: suspend (Long) -> Unit = { delay(it) },
-) : ReplyRepository, GeminiKeyTester, ChatReader, ProfileReader, PhotoRater {
+) : ReplyRepository, GeminiKeyTester, ChatReader, ProfileReader, PhotoRater, ProfileWriter {
 
     private val http = GeminiHttp(config, clientFactory, pause)
 
@@ -168,6 +168,34 @@ class GeminiService internal constructor(
         }
     }
 
+    override suspend fun suggestProfileWording(request: ProfileWritingRequest): ProfileWritingOutcome {
+        return try {
+            val key = when (val stored = keys.storedKey()) {
+                is StoredKey.Present -> stored.key
+                StoredKey.Missing -> return ProfileWritingOutcome.Failed(GeminiProblem.NoKey)
+                StoredKey.Unreadable -> return ProfileWritingOutcome.Failed(GeminiProblem.KeyUnreadable)
+            }
+            if (!cap.tryUse()) return ProfileWritingOutcome.Failed(GeminiProblem.DailyLimitReached(cap.status().limit))
+            val masker = Masker(request.namesToHide)
+            val prompt = ProfileWritingPrompt.build(
+                kind = request.kind,
+                maskedDraft = masker.mask(request.draft),
+                maskedPromptQuestion = request.promptQuestion?.let(masker::mask),
+                appName = request.appName,
+                characterLimit = request.characterLimit,
+                nonce = nonce(),
+            )
+            when (val result = http.generateContent(key, profileWritingRequestBody(prompt))) {
+                is CallResult.Answered -> readProfileWriting(result.body, masker)
+                is CallResult.Failed -> ProfileWritingOutcome.Failed(result.failure.toProblem())
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (unexpected: Exception) {
+            ProfileWritingOutcome.Failed(GeminiProblem.Unavailable)
+        }
+    }
+
     override suspend fun testKey(): KeyTestResult {
         return try {
             val key = when (val stored = keys.storedKey()) {
@@ -249,6 +277,23 @@ class GeminiService internal constructor(
                 thinkingConfig = ThinkingConfigDto(config.thinkingLevel),
                 responseFormat = ResponseFormatDto(
                     TextFormatDto(JSON_MIME_TYPE, SortPrompt.schema(prompt.allowsNonMessages)),
+                ),
+            ),
+            store = false,
+        ),
+    )
+
+    /** Text only: masked bio or prompt draft quoted as JSON data. */
+    private fun profileWritingRequestBody(prompt: ProfileWritingBuiltPrompt): String = GeminiJson.encodeToString(
+        GenerateContentRequestDto.serializer(),
+        GenerateContentRequestDto(
+            systemInstruction = ContentDto(listOf(textPart(prompt.systemInstruction))),
+            contents = listOf(ContentDto(listOf(textPart(prompt.userPayload)), role = "user")),
+            generationConfig = GenerationConfigDto(
+                maxOutputTokens = config.maxOutputTokens,
+                thinkingConfig = ThinkingConfigDto(config.thinkingLevel),
+                responseFormat = ResponseFormatDto(
+                    TextFormatDto(JSON_MIME_TYPE, ProfileWritingPrompt.schema),
                 ),
             ),
             store = false,
@@ -419,6 +464,17 @@ private fun readRatings(body: String, photos: List<PhotoToRate>): PhotoRatingOut
     val ratings = PhotoRatingPrompt.read(answer.text, photos)
         ?: return PhotoRatingOutcome.Failed(if (answer.safetyStop) GeminiProblem.Blocked else GeminiProblem.Unavailable)
     return PhotoRatingOutcome.Rated(ratings)
+}
+
+/** Profile wording options and/or clarifying questions, parsed strictly and unmasked. */
+private fun readProfileWriting(body: String, masker: Masker): ProfileWritingOutcome {
+    val answer = when (val read = modelAnswer(body)) {
+        is ModelAnswer.Written -> read
+        ModelAnswer.Blocked -> return ProfileWritingOutcome.Failed(GeminiProblem.Blocked)
+        ModelAnswer.Unreadable -> return ProfileWritingOutcome.Failed(GeminiProblem.Unavailable)
+    }
+    return ProfileWritingPrompt.read(answer.text, masker)
+        ?: ProfileWritingOutcome.Failed(if (answer.safetyStop) GeminiProblem.Blocked else GeminiProblem.Unavailable)
 }
 
 /**

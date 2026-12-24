@@ -402,6 +402,21 @@ class PhotosViewModelTest {
     }
 
     @Test
+    fun anotherScreenSeesTheLineupWithoutPictures() {
+        assertNull(runBlocking { LineupReader(world.store()).current() })
+        val model = withPhotos(3)
+        val main = model.idsIn(EVERYDAY)[1]
+        model.onPin(0, main)
+
+        val lineup = runBlocking { LineupReader(world.store()).current() }!!
+        assertEquals(model.lineup().slots.map { it.photoId }, lineup.photos.map { it.id })
+        assertEquals("Only the main photo is known to be him alone", listOf(main), lineup.photos.filter { it.clearAndAlone }.map { it.id })
+        assertEquals(setOf("EVERYDAY"), lineup.photos.first().categories)
+        assertTrue(lineup.needsFullBody)
+        assertEquals("Reading deletes nothing", 6, world.photoFiles().size)
+    }
+
+    @Test
     fun theLineupGoesToTheGalleryOnlyOnTapAndInOrder() {
         val model = withPhotos(2)
         model.lineup()

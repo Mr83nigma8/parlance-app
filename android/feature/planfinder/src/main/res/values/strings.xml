@@ -8,6 +8,8 @@
     <string name="plan_finder_notice_opened">Opened your calendar app with the event filled in.</string>
     <string name="plan_finder_notice_no_calendar">No calendar app on this phone could open the event. Install or enable a calendar app and try again.</string>
     <string name="plan_finder_notice_clipboard_empty">Nothing to paste from the clipboard right now.</string>
+    <string name="plan_finder_notice_reminder_sent">Added to your Dashboard for up to two hours before. You\'ll be notified if notifications are on there.</string>
+    <string name="plan_finder_notice_reminder_failed">The reminder wasn\'t added. Check that the time isn\'t past, or add it in the Dashboard.</string>
     <string name="plan_finder_notice_dismiss">Dismiss</string>
 
     <!-- Message paste pane -->
@@ -39,12 +41,19 @@
     <string name="plan_finder_choice_next_week">%1$s (next week)</string>
 
     <string name="plan_finder_field_title">Title</string>
-    <string name="plan_finder_field_date">Date (YYYY-MM-DD)</string>
+    <string name="plan_finder_field_date">Date</string>
     <string name="plan_finder_field_all_day">All-day event</string>
-    <string name="plan_finder_field_start">Start time (e.g. 19:00 or 7:00 PM)</string>
-    <string name="plan_finder_field_end">End time (e.g. 20:00 or 8:00 PM)</string>
+    <string name="plan_finder_field_start">Start time</string>
+    <string name="plan_finder_field_end">End time</string>
     <string name="plan_finder_field_place">Place (optional)</string>
     <string name="plan_finder_add_to_calendar">Add to calendar</string>
+    <string name="plan_finder_remind_me_too">Remind me too</string>
+
+    <!-- Material 3 date and time pickers -->
+    <string name="plan_finder_pick_start_title">Choose start time</string>
+    <string name="plan_finder_pick_end_title">Choose end time</string>
+    <string name="plan_finder_picker_ok">Done</string>
+    <string name="plan_finder_picker_cancel">Cancel</string>
 
     <!-- DST & past-time notices -->
     <string name="plan_finder_past_warning">This time has already passed.</string>
@@ -54,9 +63,9 @@
 
     <!-- Validation errors -->
     <string name="plan_finder_err_title">Enter a title for the event.</string>
-    <string name="plan_finder_err_date">Use YYYY-MM-DD for the date (for example 2026-12-25).</string>
-    <string name="plan_finder_err_start">Enter a valid start time (for example 19:00 or 7:00 PM).</string>
-    <string name="plan_finder_err_end">Enter a valid end time (for example 20:00 or 8:00 PM).</string>
+    <string name="plan_finder_err_date">Choose a valid date.</string>
+    <string name="plan_finder_err_start">Choose a valid start time.</string>
+    <string name="plan_finder_err_end">Choose a valid end time.</string>
     <string name="plan_finder_err_end_before">End time must be after start time.</string>
 
     <!-- Privacy note -->
