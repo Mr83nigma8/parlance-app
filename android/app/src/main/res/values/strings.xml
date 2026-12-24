@@ -9,4 +9,13 @@
     <string name="home_voice">Your style</string>
     <string name="home_chat_check">Chat check</string>
     <string name="home_insights">What works</string>
+    <string name="home_backup">Backup</string>
+    <string name="home_safe_date">Safe date</string>
+    <string name="home_studio">Photo editor</string>
+    <string name="home_camera">Camera</string>
+    <string name="home_setup">Setup</string>
+    <string name="home_section_chats">Chats</string>
+    <string name="home_section_dates">Dates</string>
+    <string name="home_section_photos">Your profile</string>
+    <string name="home_section_app">Parlance</string>
 </resources>

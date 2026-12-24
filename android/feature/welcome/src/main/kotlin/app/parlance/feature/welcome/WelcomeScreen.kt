@@ -33,6 +33,8 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -52,6 +54,9 @@ object WelcomeScreenTags {
 /** A feature's button on the welcome screen, under Get reply ideas. */
 class HomeLink(val label: String, val onOpen: () -> Unit)
 
+/** Features that belong together, under a heading. */
+class HomeSection(val title: String, val links: List<HomeLink>)
+
 /**
  * Welcome screen. Both decorations are excluded from accessibility and carry no actions.
  *
@@ -59,7 +64,7 @@ class HomeLink(val label: String, val onOpen: () -> Unit)
  * @param versionName the app's version, shown under the buttons.
  * @param onGetReplyIdeas opens the reply screen.
  * @param onOpenPeople opens People, X Vault's list of people.
- * @param more the other features, in two columns after People.
+ * @param sections the other features, in two columns under their headings, after People.
  */
 @Composable
 fun WelcomeScreen(
@@ -68,7 +73,7 @@ fun WelcomeScreen(
     onGetReplyIdeas: () -> Unit,
     onOpenPeople: () -> Unit,
     modifier: Modifier = Modifier,
-    more: List<HomeLink> = emptyList(),
+    sections: List<HomeSection> = emptyList(),
 ) {
     val scheme = MaterialTheme.colorScheme
     Box(modifier.fillMaxSize().background(scheme.surface)) {
@@ -91,7 +96,7 @@ fun WelcomeScreen(
                     .testTag(WelcomeScreenTags.SCREEN),
                 contentAlignment = Alignment.Center,
             ) {
-                WelcomeContent(appName, versionName, onGetReplyIdeas, listOf(HomeLink(stringResource(R.string.welcome_people), onOpenPeople)) + more, compact, showCrest)
+                WelcomeContent(appName, versionName, onGetReplyIdeas, onOpenPeople, sections, compact, showCrest)
             }
         }
     }
@@ -102,7 +107,8 @@ private fun WelcomeContent(
     appName: String,
     versionName: String,
     onGetReplyIdeas: () -> Unit,
-    links: List<HomeLink>,
+    onOpenPeople: () -> Unit,
+    sections: List<HomeSection>,
     compact: Boolean,
     showCrest: Boolean,
 ) {
@@ -152,11 +158,22 @@ private fun WelcomeContent(
         ) {
             Text(stringResource(R.string.welcome_get_reply_ideas))
         }
-        links.chunked(2).forEach { pair ->
-            Row(modifier = Modifier.widthIn(max = 316.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                pair.forEach { link ->
-                    OutlinedButton(onClick = link.onOpen, modifier = Modifier.weight(1f).heightIn(min = 54.dp), shape = shape) {
-                        Text(link.label, textAlign = TextAlign.Center)
+        OutlinedButton(onClick = onOpenPeople, modifier = button, shape = shape) {
+            Text(stringResource(R.string.welcome_people))
+        }
+        sections.forEach { section ->
+            Text(
+                text = section.title,
+                modifier = Modifier.widthIn(max = 316.dp).fillMaxWidth().padding(top = 8.dp).semantics { heading() },
+                style = MaterialTheme.typography.titleSmall,
+                color = scheme.onSurfaceVariant,
+            )
+            section.links.chunked(2).forEach { pair ->
+                Row(modifier = Modifier.widthIn(max = 316.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    pair.forEach { link ->
+                        OutlinedButton(onClick = link.onOpen, modifier = Modifier.weight(1f).heightIn(min = 54.dp), shape = shape) {
+                            Text(link.label, textAlign = TextAlign.Center)
+                        }
                     }
                 }
             }
