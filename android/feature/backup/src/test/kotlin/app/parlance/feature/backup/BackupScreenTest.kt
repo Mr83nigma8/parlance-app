@@ -1,5 +1,6 @@
 package app.parlance.feature.backup
 
+import android.os.Looper
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
@@ -11,6 +12,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import app.parlance.core.designsystem.theme.ParlanceTheme
+import java.util.concurrent.TimeUnit
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -20,6 +22,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 /** Saving and restoring on the Fold8's three layouts. TEST DATA: invented people and a stand-in for the file. */
@@ -44,7 +47,13 @@ class BackupScreenTest {
 
     private fun tap(tag: String) {
         compose.onNodeWithTag(tag).performScrollTo().performClick()
-        compose.waitUntil(30_000) { model.work == null }
+        // The work runs on a real background thread, and its answer waits for the main looper.
+        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(60)
+        while (model.work != null) {
+            check(System.nanoTime() < deadline) { "Still ${model.work} after a minute." }
+            Thread.sleep(10)
+            shadowOf(Looper.getMainLooper()).idle()
+        }
         compose.waitForIdle()
     }
 
