@@ -13,10 +13,13 @@ class InsightsPrivacyTest {
 
     @Test
     fun insightsRouteIsStatelessAndSerializesWithoutPersonalData() {
-        assertSame(InsightsRoute, InsightsRoute::class.objectInstance)
+        val instanceFields = InsightsRoute::class.java.declaredFields.filterNot {
+            it.isSynthetic || java.lang.reflect.Modifier.isStatic(it.modifiers)
+        }
+        assertTrue("InsightsRoute must hold no instance fields", instanceFields.isEmpty())
         val encoded = Json.encodeToString(InsightsRoute.serializer(), InsightsRoute)
         val decoded = Json.decodeFromString(InsightsRoute.serializer(), encoded)
-        assertEquals(InsightsRoute, decoded)
+        assertSame(InsightsRoute, decoded)
         assertEquals("{}", encoded)
     }
 
