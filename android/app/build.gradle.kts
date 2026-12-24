@@ -88,6 +88,11 @@ dependencies {
     // Date ideas (issue #141) and how he writes (issue #142).
     implementation(project(":feature:dates"))
     implementation(project(":feature:voice"))
+    // Photo editor, check-ins, timer camera and setup (issues #157, #160, #161 and #162).
+    implementation(project(":feature:pose"))
+    implementation(project(":feature:safedate"))
+    implementation(project(":feature:setup"))
+    implementation(project(":feature:studio"))
     // Backup of the people in X Vault (issue #159).
     implementation(project(":feature:backup"))
     // Chat check (issue #151) and results (issue #152).

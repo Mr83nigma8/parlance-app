@@ -5,8 +5,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
@@ -16,30 +18,44 @@ import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import app.parlance.R
-import app.parlance.feature.connections.PeopleRoute
-import app.parlance.feature.connections.PeopleScreen
-import app.parlance.feature.dashboard.DashboardRoute
-import app.parlance.feature.dashboard.DashboardScreen
+import app.parlance.di.openNotificationSettings
+import app.parlance.di.setupStatus
+import app.parlance.feature.assist.openAppearOnTopSettings
+import app.parlance.feature.assist.openScreenReadingSettings
 import app.parlance.feature.backup.BackupRoute
 import app.parlance.feature.backup.BackupScreen
 import app.parlance.feature.chatcheck.ChatCheckRoute
 import app.parlance.feature.chatcheck.ChatCheckScreen
+import app.parlance.feature.connections.PeopleRoute
+import app.parlance.feature.connections.PeopleScreen
+import app.parlance.feature.dashboard.DashboardRoute
+import app.parlance.feature.dashboard.DashboardScreen
 import app.parlance.feature.dates.DatesRoute
 import app.parlance.feature.dates.DatesScreen
 import app.parlance.feature.insights.InsightsRoute
 import app.parlance.feature.insights.InsightsScreen
+import app.parlance.feature.keyboard.openKeyboardList
 import app.parlance.feature.photos.PhotosRoute
 import app.parlance.feature.photos.PhotosScreen
+import app.parlance.feature.pose.PoseRoute
+import app.parlance.feature.pose.PoseScreen
 import app.parlance.feature.recording.RecordingRoute
 import app.parlance.feature.recording.RecordingScreen
 import app.parlance.feature.reply.ReplyRoute
 import app.parlance.feature.reply.ReplyScreen
+import app.parlance.feature.safedate.SafeDateRoute
+import app.parlance.feature.safedate.SafeDateScreen
 import app.parlance.feature.settings.OpenSettingsButton
 import app.parlance.feature.settings.SettingsRoute
 import app.parlance.feature.settings.SettingsScreen
+import app.parlance.feature.setup.SetupRoute
+import app.parlance.feature.setup.SetupScreen
+import app.parlance.feature.studio.StudioRoute
+import app.parlance.feature.studio.StudioScreen
 import app.parlance.feature.voice.VoiceRoute
 import app.parlance.feature.voice.VoiceScreen
 import app.parlance.feature.welcome.HomeLink
+import app.parlance.feature.welcome.HomeSection
 import app.parlance.feature.welcome.WelcomeRoute
 import app.parlance.feature.welcome.WelcomeScreen
 
@@ -106,14 +122,38 @@ fun ParlanceNavHost(
                                 if (backStack.lastOrNull() != ReplyRoute) backStack.add(ReplyRoute)
                             },
                             onOpenPeople = { open(PeopleRoute) },
-                            more = listOf(
-                                HomeLink(stringResource(R.string.home_dashboard)) { open(DashboardRoute) },
-                                HomeLink(stringResource(R.string.home_photos)) { open(PhotosRoute) },
-                                HomeLink(stringResource(R.string.home_dates)) { open(DatesRoute) },
-                                HomeLink(stringResource(R.string.home_voice)) { open(VoiceRoute) },
-                                HomeLink(stringResource(R.string.home_chat_check)) { open(ChatCheckRoute) },
-                                HomeLink(stringResource(R.string.home_insights)) { open(InsightsRoute) },
-                                HomeLink(stringResource(R.string.home_backup)) { open(BackupRoute) },
+                            sections = listOf(
+                                HomeSection(
+                                    stringResource(R.string.home_section_chats),
+                                    listOf(
+                                        HomeLink(stringResource(R.string.home_chat_check)) { open(ChatCheckRoute) },
+                                        HomeLink(stringResource(R.string.home_voice)) { open(VoiceRoute) },
+                                    ),
+                                ),
+                                HomeSection(
+                                    stringResource(R.string.home_section_dates),
+                                    listOf(
+                                        HomeLink(stringResource(R.string.home_dashboard)) { open(DashboardRoute) },
+                                        HomeLink(stringResource(R.string.home_dates)) { open(DatesRoute) },
+                                        HomeLink(stringResource(R.string.home_safe_date)) { open(SafeDateRoute) },
+                                    ),
+                                ),
+                                HomeSection(
+                                    stringResource(R.string.home_section_photos),
+                                    listOf(
+                                        HomeLink(stringResource(R.string.home_photos)) { open(PhotosRoute) },
+                                        HomeLink(stringResource(R.string.home_studio)) { open(StudioRoute) },
+                                        HomeLink(stringResource(R.string.home_camera)) { open(PoseRoute) },
+                                        HomeLink(stringResource(R.string.home_insights)) { open(InsightsRoute) },
+                                    ),
+                                ),
+                                HomeSection(
+                                    stringResource(R.string.home_section_app),
+                                    listOf(
+                                        HomeLink(stringResource(R.string.home_setup)) { open(SetupRoute) },
+                                        HomeLink(stringResource(R.string.home_backup)) { open(BackupRoute) },
+                                    ),
+                                ),
                             ),
                         )
                         OpenSettingsButton(
@@ -167,6 +207,33 @@ fun ParlanceNavHost(
                 // Backup and restore (issue #159).
                 BackupRoute -> NavEntry(key) {
                     BackupScreen(onBack = goBack)
+                }
+                // Check-ins during a date (issue #160).
+                SafeDateRoute -> NavEntry(key) {
+                    SafeDateScreen(onBack = goBack)
+                }
+                // Photo editor (issue #157).
+                StudioRoute -> NavEntry(key) {
+                    StudioScreen(onBack = goBack)
+                }
+                // Timer camera (issue #161).
+                PoseRoute -> NavEntry(key) {
+                    PoseScreen(onBack = goBack)
+                }
+                // What's ready and what's left (issue #162).
+                SetupRoute -> NavEntry(key) {
+                    val context = LocalContext.current
+                    SetupScreen(
+                        onBack = goBack,
+                        status = remember(context) { context.setupStatus() },
+                        onKeySettings = openSettings,
+                        onOverlay = { openAppearOnTopSettings(context) },
+                        onAccessibility = { openScreenReadingSettings(context) },
+                        onKeyboardList = { openKeyboardList(context) },
+                        onMainKeyboard = openSettings,
+                        onPeople = { open(PeopleRoute) },
+                        onNotifications = { openNotificationSettings(context) },
+                    )
                 }
                 // Screen recordings (issue #118). Leaving it forgets the frames.
                 is RecordingRoute -> NavEntry(key) {

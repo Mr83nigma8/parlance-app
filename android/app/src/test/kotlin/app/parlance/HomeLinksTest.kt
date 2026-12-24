@@ -50,4 +50,16 @@ class HomeLinksTest {
 
     @Test
     fun backupOpens() = opensAndReturns("Backup")
+
+    @Test
+    fun safeDateOpens() = opensAndReturns("Safe date")
+
+    @Test
+    fun thePhotoEditorOpens() = opensAndReturns("Photo editor")
+
+    @Test
+    fun theCameraOpens() = opensAndReturns("Camera")
+
+    @Test
+    fun setupOpens() = opensAndReturns("Setup")
 }

@@ -4,6 +4,7 @@ Newest first. "Owner" means the product owner decided. "Technical" means Claude 
 
 | Date | Area | Decision | Decided by |
 | --- | --- | --- | --- |
+| 2026-12-24 | Home screen sections | With 11 features, the buttons sit under four headings: Chats, Dates, Your profile and Parlance. Get reply ideas and People stay on top. | Owner-delegated |
 | 2026-12-24 | Backup of saved people (#159) | One file the owner saves wherever he likes, encrypted with a password only he knows, because Keystore keys can't leave the phone. Restoring adds people and never changes or combines anyone already here. Someone is skipped only when a person here has the same name and all the same details. Photos, reminders, style, results and settings aren't in it yet. | Owner-delegated |
 | 2026-12-24 | Backup encryption (#159) | AES-256-GCM with a PBKDF2-HMAC-SHA256 key (600,000 rounds, OWASP's figure), a random salt and nonce, and an authenticated header. The file is read back after saving. | Technical |
 | 2026-12-24 | X Pose camera and review (#161) | Use CameraX 1.7.0 with in-memory still capture, optional burst and a visible 3, 5 or 10 second countdown. Auto takes three separately timed shots only after a tap. Stop on pause. Only Keep writes JPEG pixels to Pictures/Parlance. WindowManager 1.5.1 selects a tabletop split. | Technical |
