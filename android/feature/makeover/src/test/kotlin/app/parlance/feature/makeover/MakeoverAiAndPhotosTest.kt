@@ -3,8 +3,10 @@ package app.parlance.feature.makeover
 import android.content.ComponentName
 import android.content.pm.ActivityInfo
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -218,7 +220,7 @@ class MakeoverAiAndPhotosTest {
         composeRule.waitForIdle()
 
         composeRule.onNodeWithTag(MakeoverWordingTags.resultCard("bio")).performScrollTo()
-            .assertTextContains("Clear, specific bio rewrite", substring = true)
+            .assert(hasAnyDescendant(hasText("Clear, specific bio rewrite", substring = true)))
     }
 
     private fun hostHandlesFoldAndUnfoldLikeMainActivity() {
