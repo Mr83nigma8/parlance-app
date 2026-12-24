@@ -20,6 +20,8 @@ import app.parlance.feature.connections.PeopleRoute
 import app.parlance.feature.connections.PeopleScreen
 import app.parlance.feature.dashboard.DashboardRoute
 import app.parlance.feature.dashboard.DashboardScreen
+import app.parlance.feature.dates.DatesRoute
+import app.parlance.feature.dates.DatesScreen
 import app.parlance.feature.photos.PhotosRoute
 import app.parlance.feature.photos.PhotosScreen
 import app.parlance.feature.recording.RecordingRoute
@@ -29,6 +31,8 @@ import app.parlance.feature.reply.ReplyScreen
 import app.parlance.feature.settings.OpenSettingsButton
 import app.parlance.feature.settings.SettingsRoute
 import app.parlance.feature.settings.SettingsScreen
+import app.parlance.feature.voice.VoiceRoute
+import app.parlance.feature.voice.VoiceScreen
 import app.parlance.feature.welcome.HomeLink
 import app.parlance.feature.welcome.WelcomeRoute
 import app.parlance.feature.welcome.WelcomeScreen
@@ -99,6 +103,8 @@ fun ParlanceNavHost(
                             more = listOf(
                                 HomeLink(stringResource(R.string.home_dashboard)) { open(DashboardRoute) },
                                 HomeLink(stringResource(R.string.home_photos)) { open(PhotosRoute) },
+                                HomeLink(stringResource(R.string.home_dates)) { open(DatesRoute) },
+                                HomeLink(stringResource(R.string.home_voice)) { open(VoiceRoute) },
                             ),
                         )
                         OpenSettingsButton(
@@ -132,6 +138,14 @@ fun ParlanceNavHost(
                 // His own photos (issue #140).
                 PhotosRoute -> NavEntry(key) {
                     PhotosScreen(onBack = goBack, onOpenSettings = openSettings)
+                }
+                // Date ideas (issue #141).
+                DatesRoute -> NavEntry(key) {
+                    DatesScreen(onBack = goBack)
+                }
+                // How he writes (issue #142).
+                VoiceRoute -> NavEntry(key) {
+                    VoiceScreen(onBack = goBack)
                 }
                 // Screen recordings (issue #118). Leaving it forgets the frames.
                 is RecordingRoute -> NavEntry(key) {

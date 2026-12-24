@@ -35,4 +35,10 @@ class HomeLinksTest {
 
     @Test
     fun photosOpen() = opensAndReturns("Photos")
+
+    @Test
+    fun dateIdeasOpen() = opensAndReturns("Date ideas")
+
+    @Test
+    fun yourStyleOpens() = opensAndReturns("Your style")
 }
