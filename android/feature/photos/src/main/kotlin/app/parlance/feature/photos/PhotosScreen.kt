@@ -1,7 +1,11 @@
 package app.parlance.feature.photos
 
 import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
 import android.graphics.Bitmap
+import android.net.Uri
+import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -35,6 +39,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -45,6 +50,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
@@ -81,6 +88,8 @@ object PhotosTags {
     const val NEW_CATEGORY = "photos_new_category"
     const val NEW_CATEGORY_NAME = "photos_new_category_name"
     const val NEW_CATEGORY_SAVE = "photos_new_category_save"
+    const val SCAN = "photos_scan"
+    const val PHOTO_ACCESS = "photos_photo_access"
     const val CHOOSE_TO_CHECK = "photos_choose_to_check"
     const val ADD_CHOSEN = "photos_add_chosen"
     const val FORGET_CHECKED = "photos_forget_checked"
@@ -149,6 +158,16 @@ fun PhotosScreen(
             viewModel.onPickerMissing()
         }
     }
+    // Android asks for every photo here and nowhere else. If he says no, onScan says what that means.
+    val photoAccess = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { viewModel.onScan() }
+    val scan = { if (viewModel.canScanAll()) viewModel.onScan() else photoAccess.launch(PHOTO_PERMISSIONS) }
+    // A scan pauses when the phone sleeps, so the screen stays on for it.
+    val view = LocalView.current
+    val scanning = viewModel.work?.kind == WorkKind.SCANNING
+    DisposableEffect(view, scanning) {
+        view.keepScreenOn = scanning
+        onDispose { view.keepScreenOn = false }
+    }
     BackHandler(enabled = viewModel.tab != PhotosTab.LIBRARY || viewModel.selected != null) { viewModel.onBack() }
     // Each part keeps its place while he looks at another, and through folding.
     val scroll = PhotosTab.entries.associateWith { rememberLazyGridState() }
@@ -168,7 +187,7 @@ fun PhotosScreen(
                 val grid = scroll.getValue(viewModel.tab)
                 when (viewModel.tab) {
                     PhotosTab.LIBRARY -> LibraryPart(viewModel, grid, addTo)
-                    PhotosTab.CHECK -> CheckPart(viewModel, grid, chooseToCheck)
+                    PhotosTab.CHECK -> CheckPart(viewModel, grid, scan, chooseToCheck)
                     PhotosTab.RATINGS -> RatingsPart(viewModel, grid)
                     PhotosTab.LINEUP -> LineupPart(viewModel, grid)
                 }
@@ -235,6 +254,7 @@ private fun Status(viewModel: PhotosViewModel, onOpenSettings: () -> Unit) {
                             when (work.kind) {
                                 WorkKind.ADDING -> R.string.photos_adding
                                 WorkKind.CHECKING -> R.string.photos_checking
+                                WorkKind.SCANNING -> if (work.all == 0) R.string.photos_scan_starting else R.string.photos_scanning
                                 WorkKind.RATING -> R.string.photos_rating
                                 WorkKind.SAVING_TO_GALLERY -> R.string.photos_saving
                             },
@@ -269,6 +289,12 @@ private fun Status(viewModel: PhotosViewModel, onOpenSettings: () -> Unit) {
                 }
             }
         }
+        if (notice == PhotosNotice.NeedsAccess || (notice is PhotosNotice.Scanned && notice.onlySome)) {
+            val context = LocalContext.current
+            TextButton(onClick = { openAppSettings(context) }, modifier = Modifier.testTag(PhotosTags.PHOTO_ACCESS)) {
+                Text(stringResource(R.string.photos_open_access))
+            }
+        }
         if (undo != null) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
@@ -281,6 +307,15 @@ private fun Status(viewModel: PhotosViewModel, onOpenSettings: () -> Unit) {
                 }
             }
         }
+    }
+}
+
+/** Parlance's page in Android's settings, where he can change which photos it may read. */
+private fun openAppSettings(context: Context) {
+    try {
+        context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)))
+    } catch (missing: ActivityNotFoundException) {
+        // The notice above already says where to go.
     }
 }
 
@@ -364,6 +399,7 @@ internal fun Category.title(): String = when (type) {
 private fun PhotosNotice.isGood(): Boolean = when (this) {
     is PhotosNotice.Added -> leftOut == 0 && unreadable == 0
     is PhotosNotice.Rated -> missed == 0
+    is PhotosNotice.Scanned -> suggested > 0 && unreadable == 0 && !onlySome
     is PhotosNotice.SavedToGallery -> saved == asked
     else -> false
 }
@@ -379,6 +415,14 @@ private fun noticeText(notice: PhotosNotice): String = when (notice) {
         pluralStringResource(R.plurals.photos_added, notice.added, notice.added),
         if (notice.leftOut > 0) pluralStringResource(R.plurals.photos_no_room, notice.leftOut, notice.leftOut) else null,
         if (notice.unreadable > 0) pluralStringResource(R.plurals.photos_unreadable, notice.unreadable, notice.unreadable) else null,
+    ).joinToString(" ")
+    PhotosNotice.NeedsAccess -> stringResource(R.string.photos_needs_access)
+    PhotosNotice.NotListed -> stringResource(R.string.photos_not_listed)
+    is PhotosNotice.Scanned -> listOfNotNull(
+        pluralStringResource(R.plurals.photos_scanned, notice.photos, notice.photos),
+        if (notice.suggested == 0) stringResource(R.string.photos_scan_nothing) else null,
+        if (notice.unreadable > 0) pluralStringResource(R.plurals.photos_unreadable, notice.unreadable, notice.unreadable) else null,
+        if (notice.onlySome) stringResource(R.string.photos_only_some) else null,
     ).joinToString(" ")
     is PhotosNotice.Checked -> listOfNotNull(
         if (notice.leftOut > 0) stringResource(R.string.photos_check_limit, PhotosViewModel.MOST_TO_CHECK) else null,

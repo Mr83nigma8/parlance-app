@@ -26,6 +26,9 @@ import java.time.Instant
 import java.util.Locale
 import javax.inject.Inject
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -34,7 +37,7 @@ internal enum class PhotosTab { LIBRARY, CHECK, RATINGS, LINEUP }
 /** [LOCKED]: photos are saved but can't be opened, so nothing may be added or changed. */
 internal enum class PhotosAccess { OPENING, OPEN, LOCKED }
 
-internal enum class WorkKind { ADDING, CHECKING, RATING, SAVING_TO_GALLERY }
+internal enum class WorkKind { ADDING, CHECKING, SCANNING, RATING, SAVING_TO_GALLERY }
 
 /** The one long job that runs at a time. */
 internal data class Work(val kind: WorkKind, val done: Int, val all: Int)
@@ -44,8 +47,14 @@ internal enum class UndoOffer { REMOVED, MOVED }
 /** The photo whose page is open, and the category it was opened from. */
 internal data class SelectedPhoto(val id: String, val category: Category)
 
-/** A picked photo that was checked but isn't in the library. It's in memory only. */
-internal class Candidate(val photo: Uri, val check: PhotoCheck, val thumbnail: Bitmap, val nearCopy: Boolean)
+/** A photo that was checked but isn't in the library. It's in memory only. [face]: a scan saw one in it. */
+internal class Candidate(
+    val photo: Uri,
+    val check: PhotoCheck,
+    val thumbnail: Bitmap,
+    val nearCopy: Boolean,
+    val face: Boolean = false,
+)
 
 /** What happened, in words the screen picks. */
 internal sealed interface PhotosNotice {
@@ -55,6 +64,9 @@ internal sealed interface PhotosNotice {
     data object AlreadyThere : PhotosNotice
     data object CategoryExists : PhotosNotice
     data class Added(val added: Int, val leftOut: Int, val unreadable: Int) : PhotosNotice
+    data object NeedsAccess : PhotosNotice
+    data object NotListed : PhotosNotice
+    data class Scanned(val photos: Int, val suggested: Int, val unreadable: Int, val onlySome: Boolean) : PhotosNotice
     data class Checked(val leftOut: Int, val unreadable: Int) : PhotosNotice
     data class Rated(val rated: Int, val missed: Int) : PhotosNotice
     data class SavedToGallery(val saved: Int, val asked: Int) : PhotosNotice
@@ -72,6 +84,7 @@ class PhotosViewModel @Inject constructor(
     private val rater: PhotoRater,
     private val cap: DailyRequestCap,
     private val gallery: PhotoGallery,
+    private val phone: PhonePhotos,
 ) : ViewModel() {
 
     internal var access by mutableStateOf(PhotosAccess.OPENING)
@@ -316,6 +329,57 @@ class PhotosViewModel @Inject constructor(
         }
     }
 
+    /** Whether Android already lets Parlance read every photo, so there's nothing to ask first. */
+    internal fun canScanAll(): Boolean = phone.access() == PhoneAccess.ALL
+
+    /**
+     * Checks every photo on the phone, a few at a time, and suggests the best. Only numbers about each
+     * photo are kept, and they're saved along the way, so stopping loses nothing. Nothing is sent.
+     */
+    internal fun onScan() {
+        if (access != PhotosAccess.OPEN) return
+        start(WorkKind.SCANNING, 0) {
+            val allowed = phone.access()
+            if (allowed == PhoneAccess.NONE) {
+                notice = PhotosNotice.NeedsAccess
+                return@start
+            }
+            val photos = phone.list()
+            if (photos == null) {
+                notice = PhotosNotice.NotListed
+                return@start
+            }
+            val scanned = HashMap(store.loadScan())
+            // With access to only some, the others may still be there.
+            if (allowed == PhoneAccess.ALL) scanned.keys.retainAll(photos.map { it.key }.toSet())
+            val left = photos.filter { it.key !in scanned }
+            var unreadable = 0
+            try {
+                left.chunked(SCAN_AT_ONCE).forEachIndexed { index, few ->
+                    work = Work(WorkKind.SCANNING, photos.size - left.size + index * SCAN_AT_ONCE, photos.size)
+                    val results = coroutineScope { few.map { async { store.scan(it.photo) } }.awaitAll() }
+                    few.zip(results).forEach { (photo, result) -> if (result == null) unreadable++ else scanned[photo.key] = result }
+                    if (index % SAVE_SCAN_EVERY == SAVE_SCAN_EVERY - 1) store.saveScan(scanned)
+                }
+            } finally {
+                store.saveScan(scanned)
+            }
+            suggest(bestOfScan(photos, scanned, data.checks.values.map { it.hash }, MOST_SUGGESTED), scanned)
+            notice = PhotosNotice.Scanned(photos.size, candidates.size, unreadable, onlySome = allowed == PhoneAccess.SOME)
+        }
+    }
+
+    /** Opens a scan's best photos to show them, and ticks the first ones, with a face if any have one. */
+    private suspend fun suggest(best: List<PhonePhoto>, scanned: Map<String, ScannedPhoto>) {
+        candidates = best.mapIndexedNotNull { index, photo ->
+            work = Work(WorkKind.CHECKING, index, best.size)
+            val face = (scanned[photo.key]?.faces ?: 0) > 0
+            store.check(photo.photo)?.let { Candidate(photo.photo, it.check, it.thumbnail, nearCopy = false, face = face) }
+        }
+        val faces = candidates.filter { it.face }
+        chosen = faces.ifEmpty { candidates }.take(SHORTLIST).map { it.photo }.toSet()
+    }
+
     internal fun onChoose(photo: Uri) {
         chosen = if (photo in chosen) chosen - photo else chosen + photo
     }
@@ -467,6 +531,9 @@ class PhotosViewModel @Inject constructor(
         const val MOST_TO_CHECK = 100
         const val MOST_IN_CATEGORY = 10
         const val SHORTLIST = 10
+        const val MOST_SUGGESTED = 60
+        private const val SCAN_AT_ONCE = 4
+        private const val SAVE_SCAN_EVERY = 50
         const val UNDO_MILLIS = 30_000L
         private const val MOST_RATINGS = 10
         private const val MAX_CATEGORY_NAME = 40

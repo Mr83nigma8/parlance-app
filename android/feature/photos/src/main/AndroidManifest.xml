@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Scanning every photo on the phone (docs/DECISIONS.md, 2026-12-23). Asked for only when the owner
+     taps Scan all my photos; everything else in Photos uses Android's picker, which needs none.
+     Photo locations stay hidden: ACCESS_MEDIA_LOCATION isn't here. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+    <!-- Android 14 and later: he may allow only some photos. -->
+    <uses-permission android:name="android.permission.READ_MEDIA_VISUAL_USER_SELECTED" />
+    <!-- Android 12 and earlier. -->
+    <uses-permission
+        android:name="android.permission.READ_EXTERNAL_STORAGE"
+        android:maxSdkVersion="32" />
+
+</manifest>

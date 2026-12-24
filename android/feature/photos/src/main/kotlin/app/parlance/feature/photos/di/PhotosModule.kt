@@ -3,7 +3,9 @@ package app.parlance.feature.photos.di
 import android.content.Context
 import app.parlance.core.gateway.GeminiService
 import app.parlance.core.gateway.PhotoRater
+import app.parlance.feature.photos.MediaStorePhonePhotos
 import app.parlance.feature.photos.MediaStorePhotoGallery
+import app.parlance.feature.photos.PhonePhotos
 import app.parlance.feature.photos.PhotoGallery
 import app.parlance.feature.photos.PhotoStore
 import app.parlance.feature.photos.phonePhotoStore
@@ -24,6 +26,9 @@ object PhotosModule {
     @Provides
     @Singleton
     fun providePhotoStore(@ApplicationContext context: Context): PhotoStore = phonePhotoStore(context)
+
+    @Provides
+    fun providePhonePhotos(@ApplicationContext context: Context): PhonePhotos = MediaStorePhonePhotos(context)
 
     @Provides
     fun providePhotoGallery(@ApplicationContext context: Context): PhotoGallery = MediaStorePhotoGallery(context)

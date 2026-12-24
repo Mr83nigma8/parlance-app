@@ -13,6 +13,8 @@
 
     <!-- Working. -->
     <string name="photos_adding">Adding photo %1$d of %2$d</string>
+    <string name="photos_scan_starting">Finding your photos…</string>
+    <string name="photos_scanning">Scanning photo %1$d of %2$d. Keep Parlance open. If it stops, it picks up where it left off.</string>
     <string name="photos_checking">Checking photo %1$d of %2$d</string>
     <string name="photos_rating">Gemini is rating: request %1$d of %2$d</string>
     <string name="photos_saving">Saving photo %1$d of %2$d</string>
@@ -58,10 +60,21 @@
     <string name="photos_undo">Undo</string>
 
     <!-- Checking on the phone. -->
-    <string name="photos_check_intro">Pick up to %1$d photos. Parlance finds blurry and dark ones and near copies, and suggests a shortlist to add.</string>
+    <string name="photos_check_intro">Scan every photo on this phone, or pick up to %1$d. Parlance leaves out blurry and dark ones and near copies, and suggests the best to add. A first scan can take a while.</string>
+    <string name="photos_scan">Scan all my photos</string>
+    <string name="photos_face">A face is easy to see.</string>
+    <string name="photos_needs_access">Parlance needs access to all your photos to scan them. In its settings, tap Permissions, then Photos and videos, then Always allow all.</string>
+    <string name="photos_open_access">Change photo access</string>
+    <string name="photos_only_some">Android let Parlance see only some of your photos.</string>
+    <string name="photos_not_listed">Your photos couldn\'t be read. Try again in a moment.</string>
+    <string name="photos_scan_nothing">None stood out that aren\'t in your library already.</string>
+    <plurals name="photos_scanned">
+        <item quantity="one">Scanned %1$d photo.</item>
+        <item quantity="other">Scanned %1$d photos.</item>
+    </plurals>
     <string name="photos_choose_to_check">Choose photos to check</string>
-    <string name="photos_check_privacy">This happens on your phone. Nothing is sent, and photos you don\'t add aren\'t kept.</string>
-    <string name="photos_shortlist">Best quality first. Untick any you don\'t want.</string>
+    <string name="photos_check_privacy">This happens on your phone. Nothing is sent, and photos you don\'t add aren\'t copied. Screenshots, Secure Folder and photos that are only in the cloud aren\'t scanned.</string>
+    <string name="photos_shortlist">Best first. Untick any you don\'t want.</string>
     <plurals name="photos_add_chosen">
         <item quantity="one">Add %1$d photo to…</item>
         <item quantity="other">Add %1$d photos to…</item>

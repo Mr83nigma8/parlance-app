@@ -83,12 +83,27 @@ internal class PhotosTestWorld(private val io: CoroutineDispatcher = Dispatchers
     var answer: suspend (PhotoRatingRequest) -> PhotoRatingOutcome = { request ->
         PhotoRatingOutcome.Rated(request.photos.indices.map { rating(it) })
     }
+    /** What the stand-in face finder says about every photo. */
+    var faces: Int? = 0
+    var facesLookedFor = 0
+    var onFaceLookup: () -> Unit = {}
+
+    /** TEST FAKE of the phone's own photos. */
+    var phoneAccess = PhoneAccess.ALL
+    var onPhone: List<PhonePhoto>? = emptyList()
     val gallery = mutableListOf<Pair<String, ByteArray>>()
 
     fun store() = PhotoStore(
         folder = { folder },
         keyWrapper = AesGcmKeyWrapper(PHOTO_KEY_PURPOSE, { keystoreStandIn }, { keystoreStandIn }),
         decoder = decoder,
+        faceFinder = object : FaceFinder {
+            override fun faces(photo: Bitmap): Int? {
+                facesLookedFor++
+                onFaceLookup()
+                return faces
+            }
+        },
         io = io,
     )
 
@@ -107,7 +122,15 @@ internal class PhotosTestWorld(private val io: CoroutineDispatcher = Dispatchers
                 return true
             }
         },
+        phone = object : PhonePhotos {
+            override fun access(): PhoneAccess = phoneAccess
+
+            override suspend fun list(): List<PhonePhoto>? = onPhone
+        },
     )
+
+    /** A generated photo on the phone, taken at [seed]. */
+    fun phonePhoto(seed: Int, file: ByteArray = generatedPhoto(seed)) = PhonePhoto(photo(seed, file), "$seed:1", seed.toLong())
 
     /** A generated photo in the picker. */
     fun photo(seed: Int, file: ByteArray = generatedPhoto(seed)): Uri =
