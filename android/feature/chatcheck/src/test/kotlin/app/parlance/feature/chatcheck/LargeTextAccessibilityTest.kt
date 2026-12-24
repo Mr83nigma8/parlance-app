@@ -64,51 +64,49 @@ class LargeTextAccessibilityTest {
 
     private fun exercise(wide: Boolean) {
         val model = ChatCheckViewModel()
-        var mode by mutableStateOf(1f to false)
+        var fontScale by mutableStateOf(1f)
         composeRule.setContent {
-            val (scale, dark) = mode
+            val scale = fontScale
             val density = LocalDensity.current.density
             CompositionLocalProvider(LocalDensity provides Density(density, scale)) {
-                ParlanceTheme(darkTheme = dark) {
+                ParlanceTheme {
                     val scheme = MaterialTheme.colorScheme
                     SideEffect {
                         colors = scheme
                         pixelsPerDp = density
                     }
-                    key(scale, dark) {
+                    key(scale) {
                         ChatCheckContent(onBack = {}, model = model)
                     }
                 }
             }
         }
         for (scale in listOf(1f, 1.5f, 2f)) {
-            for (dark in listOf(false, true)) {
-                variant = "scale=$scale dark=$dark"
-                composeRule.runOnIdle { mode = scale to dark }
-                composeRule.waitForIdle()
-                contrast()
-                audit()
-                composeRule.onNodeWithTag("check_editor").performScrollTo().performTextInput("TEST DATA")
-                composeRule.waitForIdle()
-                model.awaitCheck()
-                composeRule.waitForIdle()
-                val pane = if (wide) "check_input_pane" else "check_single"
-                val choice = "check_sender_0_THEM"
-                composeRule.onNodeWithTag(pane).performScrollToNode(hasTestTag(choice))
-                composeRule.onNodeWithTag(choice).performScrollTo().performClick()
-                model.awaitCheck()
-                composeRule.waitForIdle()
-                val sender = composeRule.onNodeWithTag(choice).assertIsSelected()
-                inspect(sender)
-                if (!wide) {
-                    val jump = composeRule.onNodeWithTag("check_jump").assertIsDisplayed()
-                    inspect(jump)
-                    jump.performClick()
-                    composeRule.waitForIdle()
-                }
-                composeRule.onNodeWithText("Clear").performClick()
+            variant = "scale=$scale"
+            composeRule.runOnIdle { fontScale = scale }
+            composeRule.waitForIdle()
+            contrast()
+            audit()
+            composeRule.onNodeWithTag("check_editor").performScrollTo().performTextInput("TEST DATA")
+            composeRule.waitForIdle()
+            model.awaitCheck()
+            composeRule.waitForIdle()
+            val pane = if (wide) "check_input_pane" else "check_single"
+            val choice = "check_sender_0_THEM"
+            composeRule.onNodeWithTag(pane).performScrollToNode(hasTestTag(choice))
+            composeRule.onNodeWithTag(choice).performScrollTo().performClick()
+            model.awaitCheck()
+            composeRule.waitForIdle()
+            val sender = composeRule.onNodeWithTag(choice).assertIsSelected()
+            inspect(sender)
+            if (!wide) {
+                val jump = composeRule.onNodeWithTag("check_jump").assertIsDisplayed()
+                inspect(jump)
+                jump.performClick()
                 composeRule.waitForIdle()
             }
+            composeRule.onNodeWithText("Clear").performClick()
+            composeRule.waitForIdle()
         }
     }
 

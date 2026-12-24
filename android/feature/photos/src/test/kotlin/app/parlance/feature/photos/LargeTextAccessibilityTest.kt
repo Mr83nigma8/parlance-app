@@ -71,66 +71,64 @@ class LargeTextAccessibilityTest {
     private fun exercise() {
         world = PhotosTestWorld()
         val model = world.viewModel()
-        var mode by mutableStateOf(1f to false)
+        var fontScale by mutableStateOf(1f)
         composeRule.setContent {
-            val (scale, dark) = mode
+            val scale = fontScale
             val density = LocalDensity.current.density
             CompositionLocalProvider(LocalDensity provides Density(density, scale)) {
-                ParlanceTheme(darkTheme = dark) {
+                ParlanceTheme {
                     val scheme = MaterialTheme.colorScheme
                     SideEffect {
                         colors = scheme
                         pixelsPerDp = density
                     }
-                    key(scale, dark) {
+                    key(scale) {
                         PhotosScreen(onBack = {}, onOpenSettings = {}, viewModel = model)
                     }
                 }
             }
         }
         for (scale in listOf(1f, 1.5f, 2f)) {
-            for (dark in listOf(false, true)) {
-                variant = "scale=$scale dark=$dark"
-                composeRule.runOnIdle { mode = scale to dark }
+            variant = "scale=$scale"
+            composeRule.runOnIdle { fontScale = scale }
+            composeRule.waitForIdle()
+            if (model.data.library.ids.isEmpty()) {
+                composeRule.runOnIdle { model.add(EVERYDAY, listOf(world.photo(1))) }
                 composeRule.waitForIdle()
-                if (model.data.library.ids.isEmpty()) {
-                    composeRule.runOnIdle { model.add(EVERYDAY, listOf(world.photo(1))) }
-                    composeRule.waitForIdle()
-                    assertEquals(1, model.data.library.ids.size)
-                }
-                contrast()
-                audit()
-                val grid = composeRule.onNodeWithTag(PhotosTags.GRID)
-                fun reach(tag: String): SemanticsNodeInteraction {
-                    grid.performScrollToNode(hasTestTag(tag))
-                    val target = composeRule.onNodeWithTag(tag).performScrollTo().assertIsDisplayed()
-                    inspect(target)
-                    return target
-                }
-                val library = model.data.library
-                for ((index, category) in library.categories.withIndex()) {
-                    if (library.roomIn(category) > 0) reach(PhotosTags.addTo(index))
-                    if (category == EVERYDAY) {
-                        reach(PhotosTags.photo(index, 0)).performClick()
-                        audit()
-                        composeRule.onNodeWithTag(PhotosTags.DETAIL_CLOSE).performScrollTo().performClick()
-                    }
-                }
-                reach(PhotosTags.NEW_CATEGORY)
-                for (tab in listOf(PhotosTab.CHECK, PhotosTab.RATINGS, PhotosTab.LINEUP, PhotosTab.LIBRARY)) {
-                    composeRule.onNodeWithTag(PhotosTags.tab(tab)).performScrollTo().performClick()
-                    composeRule.waitForIdle()
+                assertEquals(1, model.data.library.ids.size)
+            }
+            contrast()
+            audit()
+            val grid = composeRule.onNodeWithTag(PhotosTags.GRID)
+            fun reach(tag: String): SemanticsNodeInteraction {
+                grid.performScrollToNode(hasTestTag(tag))
+                val target = composeRule.onNodeWithTag(tag).performScrollTo().assertIsDisplayed()
+                inspect(target)
+                return target
+            }
+            val library = model.data.library
+            for ((index, category) in library.categories.withIndex()) {
+                if (library.roomIn(category) > 0) reach(PhotosTags.addTo(index))
+                if (category == EVERYDAY) {
+                    reach(PhotosTags.photo(index, 0)).performClick()
                     audit()
-                    when (tab) {
-                        PhotosTab.CHECK -> reach(PhotosTags.CHOOSE_TO_CHECK)
-                        PhotosTab.RATINGS -> {
-                            reach(PhotosTags.rate(0)).performClick().assertIsOn()
-                            reach(PhotosTags.RATE).assertIsEnabled()
-                            reach(PhotosTags.rate(0)).performClick().assertIsOff()
-                        }
-                        PhotosTab.LINEUP -> reach(PhotosTags.SAVE_LINEUP)
-                        PhotosTab.LIBRARY -> reach(PhotosTags.NEW_CATEGORY)
+                    composeRule.onNodeWithTag(PhotosTags.DETAIL_CLOSE).performScrollTo().performClick()
+                }
+            }
+            reach(PhotosTags.NEW_CATEGORY)
+            for (tab in listOf(PhotosTab.CHECK, PhotosTab.RATINGS, PhotosTab.LINEUP, PhotosTab.LIBRARY)) {
+                composeRule.onNodeWithTag(PhotosTags.tab(tab)).performScrollTo().performClick()
+                composeRule.waitForIdle()
+                audit()
+                when (tab) {
+                    PhotosTab.CHECK -> reach(PhotosTags.CHOOSE_TO_CHECK)
+                    PhotosTab.RATINGS -> {
+                        reach(PhotosTags.rate(0)).performClick().assertIsOn()
+                        reach(PhotosTags.RATE).assertIsEnabled()
+                        reach(PhotosTags.rate(0)).performClick().assertIsOff()
                     }
+                    PhotosTab.LINEUP -> reach(PhotosTags.SAVE_LINEUP)
+                    PhotosTab.LIBRARY -> reach(PhotosTags.NEW_CATEGORY)
                 }
             }
         }

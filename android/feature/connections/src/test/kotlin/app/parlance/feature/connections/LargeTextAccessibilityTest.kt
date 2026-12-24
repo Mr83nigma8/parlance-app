@@ -60,18 +60,18 @@ class LargeTextAccessibilityTest : PeopleTestBase() {
 
     private fun exercise() {
         people.person("Nia Testwell")
-        var mode by mutableStateOf(1f to false)
+        var fontScale by mutableStateOf(1f)
         composeRule.setContent {
-            val (scale, dark) = mode
+            val scale = fontScale
             val density = LocalDensity.current.density
             CompositionLocalProvider(LocalDensity provides Density(density, scale)) {
-                ParlanceTheme(darkTheme = dark) {
+                ParlanceTheme {
                     val scheme = MaterialTheme.colorScheme
                     SideEffect {
                         colors = scheme
                         pixelsPerDp = density
                     }
-                    key(scale, dark) {
+                    key(scale) {
                         val created = viewModel { PeopleViewModel(people.vault, createSavedStateHandle()) }
                         model = created
                         PeopleScreen(onBack = {}, viewModel = created)
@@ -80,24 +80,22 @@ class LargeTextAccessibilityTest : PeopleTestBase() {
             }
         }
         for (scale in listOf(1f, 1.5f, 2f)) {
-            for (dark in listOf(false, true)) {
-                variant = "scale=$scale dark=$dark"
-                composeRule.runOnIdle { mode = scale to dark }
-                composeRule.waitForIdle()
-                waitFor { model.list !is ListState.Loading }
-                contrast()
-                audit()
-                node(PeopleTags.SEARCH).performTextReplacement("Nia")
-                node(PeopleTags.SEARCH).assertTextContains("Nia")
-                node(PeopleTags.SEARCH).performTextClearance()
-                tap(PeopleTags.ADD_PERSON)
-                waitForTag(PeopleTags.ADD_SCREEN)
-                audit()
-                node(PeopleTags.ADD_NAME).performScrollTo().performTextInput("Zia Testwell")
-                node(PeopleTags.ADD_CONFIRM).performScrollTo().assertIsEnabled()
-                tap(PeopleTags.BACK)
-                waitForTag(PeopleTags.SEARCH)
-            }
+            variant = "scale=$scale"
+            composeRule.runOnIdle { fontScale = scale }
+            composeRule.waitForIdle()
+            waitFor { model.list !is ListState.Loading }
+            contrast()
+            audit()
+            node(PeopleTags.SEARCH).performTextReplacement("Nia")
+            node(PeopleTags.SEARCH).assertTextContains("Nia")
+            node(PeopleTags.SEARCH).performTextClearance()
+            tap(PeopleTags.ADD_PERSON)
+            waitForTag(PeopleTags.ADD_SCREEN)
+            audit()
+            node(PeopleTags.ADD_NAME).performScrollTo().performTextInput("Zia Testwell")
+            node(PeopleTags.ADD_CONFIRM).performScrollTo().assertIsEnabled()
+            tap(PeopleTags.BACK)
+            waitForTag(PeopleTags.SEARCH)
         }
     }
 

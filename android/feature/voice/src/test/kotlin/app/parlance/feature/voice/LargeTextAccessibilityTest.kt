@@ -104,38 +104,36 @@ class LargeTextAccessibilityTest {
     fun inner() = exercise()
 
     private fun exercise() {
-        var mode by mutableStateOf(1f to false)
+        var fontScale by mutableStateOf(1f)
         composeRule.setContent {
-            val (scale, dark) = mode
+            val scale = fontScale
             val density = LocalDensity.current.density
             CompositionLocalProvider(LocalDensity provides Density(density, scale)) {
-                ParlanceTheme(darkTheme = dark) {
+                ParlanceTheme {
                     val scheme = MaterialTheme.colorScheme
                     SideEffect {
                         colors = scheme
                         pixelsPerDp = density
                     }
-                    key(scale, dark) {
+                    key(scale) {
                         VoiceContent(onBack = {}, viewModel = viewModel)
                     }
                 }
             }
         }
         for (scale in listOf(1f, 1.5f, 2f)) {
-            for (dark in listOf(false, true)) {
-                variant = "scale=$scale dark=$dark"
-                composeRule.runOnIdle { mode = scale to dark }
-                composeRule.waitForIdle()
-                contrast()
-                audit()
-                val field = composeRule.onNodeWithTag(VoiceTags.PASTE_INPUT)
-                field.performScrollTo().performTextReplacement("TEST DATA")
-                field.assertTextContains("TEST DATA")
-                composeRule.onNodeWithTag(VoiceTags.LEARN_PASTED).performScrollTo().assertIsEnabled()
-                field.performScrollTo().performTextClearance()
-                val pause = composeRule.onNodeWithTag(VoiceTags.PAUSE_SWITCH).performScrollTo()
-                pause.assert(hasContentDescription(composeRule.activity.getString(R.string.voice_pause_label)))
-            }
+            variant = "scale=$scale"
+            composeRule.runOnIdle { fontScale = scale }
+            composeRule.waitForIdle()
+            contrast()
+            audit()
+            val field = composeRule.onNodeWithTag(VoiceTags.PASTE_INPUT)
+            field.performScrollTo().performTextReplacement("TEST DATA")
+            field.assertTextContains("TEST DATA")
+            composeRule.onNodeWithTag(VoiceTags.LEARN_PASTED).performScrollTo().assertIsEnabled()
+            field.performScrollTo().performTextClearance()
+            val pause = composeRule.onNodeWithTag(VoiceTags.PAUSE_SWITCH).performScrollTo()
+            pause.assert(hasContentDescription(composeRule.activity.getString(R.string.voice_pause_label)))
         }
     }
 

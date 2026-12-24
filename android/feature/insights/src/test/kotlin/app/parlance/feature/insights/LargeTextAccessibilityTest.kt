@@ -103,51 +103,49 @@ class LargeTextAccessibilityTest {
     fun inner() = exercise()
 
     private fun exercise() {
-        var mode by mutableStateOf(1f to false)
+        var fontScale by mutableStateOf(1f)
         composeRule.setContent {
-            val (scale, dark) = mode
+            val scale = fontScale
             val density = LocalDensity.current.density
             CompositionLocalProvider(LocalDensity provides Density(density, scale)) {
-                ParlanceTheme(darkTheme = dark) {
+                ParlanceTheme {
                     val scheme = MaterialTheme.colorScheme
                     SideEffect {
                         colors = scheme
                         pixelsPerDp = density
                     }
-                    key(scale, dark) {
+                    key(scale) {
                         InsightsContent(onBack = {}, viewModel = viewModel)
                     }
                 }
             }
         }
         for (scale in listOf(1f, 1.5f, 2f)) {
-            for (dark in listOf(false, true)) {
-                variant = "scale=$scale dark=$dark"
-                composeRule.runOnIdle { mode = scale to dark }
-                composeRule.waitForIdle()
-                contrast()
-                audit()
-                fun control(tag: String) = composeRule.onNodeWithTag(tag).performScrollTo().assertIsDisplayed()
-                val first = viewModel.versions.isEmpty()
-                control(if (first) InsightsTags.EMPTY_ADD_BUTTON else InsightsTags.ADD_VERSION_BUTTON).performClick()
-                audit()
-                val name = control(InsightsTags.VERSION_NAME_INPUT)
-                name.performTextReplacement("TEST DATA")
-                name.assertTextContains("TEST DATA")
-                if (first) {
-                    control(InsightsTags.periodStartInput(0)).assertIsEnabled()
-                    control(InsightsTags.periodEndInput(0)).assertIsEnabled()
-                    control(InsightsTags.periodSourceChip(0, StoredProvenance.ACTUAL)).performClick()
-                    control(InsightsTags.VERSION_SAVE).performClick()
-                } else {
-                    control(InsightsTags.VERSION_CANCEL).performClick()
-                }
-                composeRule.waitForIdle()
-                control(InsightsTags.versionAddResultsButton(viewModel.versions.single().id)).performClick()
-                audit()
-                control(InsightsTags.resultMetricInput(StoredMetric.MESSAGES_SENT)).performTextReplacement("12")
-                control(InsightsTags.RESULT_CANCEL).performClick()
+            variant = "scale=$scale"
+            composeRule.runOnIdle { fontScale = scale }
+            composeRule.waitForIdle()
+            contrast()
+            audit()
+            fun control(tag: String) = composeRule.onNodeWithTag(tag).performScrollTo().assertIsDisplayed()
+            val first = viewModel.versions.isEmpty()
+            control(if (first) InsightsTags.EMPTY_ADD_BUTTON else InsightsTags.ADD_VERSION_BUTTON).performClick()
+            audit()
+            val name = control(InsightsTags.VERSION_NAME_INPUT)
+            name.performTextReplacement("TEST DATA")
+            name.assertTextContains("TEST DATA")
+            if (first) {
+                control(InsightsTags.periodStartInput(0)).assertIsEnabled()
+                control(InsightsTags.periodEndInput(0)).assertIsEnabled()
+                control(InsightsTags.periodSourceChip(0, StoredProvenance.ACTUAL)).performClick()
+                control(InsightsTags.VERSION_SAVE).performClick()
+            } else {
+                control(InsightsTags.VERSION_CANCEL).performClick()
             }
+            composeRule.waitForIdle()
+            control(InsightsTags.versionAddResultsButton(viewModel.versions.single().id)).performClick()
+            audit()
+            control(InsightsTags.resultMetricInput(StoredMetric.MESSAGES_SENT)).performTextReplacement("12")
+            control(InsightsTags.RESULT_CANCEL).performClick()
         }
     }
 

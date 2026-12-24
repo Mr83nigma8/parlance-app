@@ -28,7 +28,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -114,7 +113,6 @@ private fun WelcomeContent(
     showCrest: Boolean,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val dark = scheme.surface.luminance() < 0.5f
     val shape = RoundedCornerShape(16.dp)
     val button = Modifier.widthIn(max = 316.dp).fillMaxWidth().heightIn(min = 54.dp)
     Column(
@@ -128,7 +126,7 @@ private fun WelcomeContent(
     ) {
         if (showCrest) {
             Image(
-                painter = painterResource(if (dark) R.drawable.parlance_sun_dark else R.drawable.parlance_sun_light),
+                painter = painterResource(R.drawable.parlance_sun_dark),
                 contentDescription = null,
                 modifier = Modifier.widthIn(max = if (compact) 144.dp else 342.dp).fillMaxWidth().aspectRatio(360f / 174f),
             )
@@ -136,7 +134,7 @@ private fun WelcomeContent(
         Text(
             text = appName,
             modifier = Modifier.semantics { heading() },
-            color = if (dark) scheme.onPrimaryContainer else scheme.onSurface,
+            color = scheme.tertiary,
             fontSize = if (compact) 36.sp else 48.sp,
             lineHeight = if (compact) 42.sp else 58.sp,
             textAlign = TextAlign.Center,
@@ -147,11 +145,7 @@ private fun WelcomeContent(
             style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.primary,
         )
-        val gold = if (dark) {
-            listOf(Color(0xFFD4AF37), Color(0xFFF5E4A5), Color(0xFFE6BD52))
-        } else {
-            listOf(scheme.primary, Color(0xFF846117), scheme.primary)
-        }
+        val gold = listOf(Color(0xFFD4AF37), Color(0xFFF5E4A5), Color(0xFFE6BD52))
         Button(
             onClick = onGetReplyIdeas,
             modifier = Modifier.padding(top = if (compact) 2.dp else 20.dp).then(button).background(Brush.horizontalGradient(gold), shape),
@@ -168,8 +162,8 @@ private fun WelcomeContent(
             Text(
                 text = section.title,
                 modifier = Modifier.widthIn(max = 316.dp).fillMaxWidth().padding(top = 8.dp).semantics { heading() },
-                style = MaterialTheme.typography.titleSmall,
-                color = scheme.onSurfaceVariant,
+                style = MaterialTheme.typography.titleLarge,
+                color = scheme.primary,
             )
             section.links.chunked(columns).forEach { pair ->
                 Row(modifier = Modifier.widthIn(max = 316.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

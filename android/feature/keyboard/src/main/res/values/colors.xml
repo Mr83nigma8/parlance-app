@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="keyboard_background">#FBF7EF</color>
-    <color name="keyboard_text">#191711</color>
-    <color name="keyboard_secondary_text">#5D574D</color>
-    <color name="keyboard_warning">#A52A20</color>
-    <color name="keyboard_reply_background">#EEE7DA</color>
-    <color name="keyboard_accent">#705207</color>
-    <color name="keyboard_on_accent">#FFFFFF</color>
-    <color name="keyboard_outline">#927848</color>
+    <color name="keyboard_background">#0A0A0A</color>
+    <color name="keyboard_text">#FFFFFF</color>
+    <color name="keyboard_secondary_text">#CCCCCC</color>
+    <color name="keyboard_warning">#FF9E94</color>
+    <color name="keyboard_reply_background">#242424</color>
+    <color name="keyboard_accent">#D4AF37</color>
+    <color name="keyboard_on_accent">#0A0A0A</color>
+    <color name="keyboard_outline">#B08D2A</color>
 </resources>

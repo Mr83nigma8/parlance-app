@@ -65,35 +65,33 @@ class LargeTextAccessibilityTest {
     private fun exercise() {
         world = DatesTestWorld()
         val model = world.start()
-        var mode by mutableStateOf(1f to false)
+        var fontScale by mutableStateOf(1f)
         composeRule.setContent {
-            val (scale, dark) = mode
+            val scale = fontScale
             val density = LocalDensity.current.density
             CompositionLocalProvider(LocalDensity provides Density(density, scale)) {
-                ParlanceTheme(darkTheme = dark) {
+                ParlanceTheme {
                     val scheme = MaterialTheme.colorScheme
                     SideEffect {
                         colors = scheme
                         pixelsPerDp = density
                     }
-                    key(scale, dark) {
+                    key(scale) {
                         DatesContent(onBack = {}, model = model)
                     }
                 }
             }
         }
         for (scale in listOf(1f, 1.5f, 2f)) {
-            for (dark in listOf(false, true)) {
-                variant = "scale=$scale dark=$dark"
-                composeRule.runOnIdle { mode = scale to dark }
-                composeRule.waitForIdle()
-                contrast()
-                audit()
-                val choice = composeRule.onNode(hasText("Indoors") and hasClickAction())
-                choice.performScrollTo().performClick()
-                choice.assertIsSelected()
-                composeRule.onNode(hasText("Outdoors") and hasClickAction()).performScrollTo().performClick()
-            }
+            variant = "scale=$scale"
+            composeRule.runOnIdle { fontScale = scale }
+            composeRule.waitForIdle()
+            contrast()
+            audit()
+            val choice = composeRule.onNode(hasText("Indoors") and hasClickAction())
+            choice.performScrollTo().performClick()
+            choice.assertIsSelected()
+            composeRule.onNode(hasText("Outdoors") and hasClickAction()).performScrollTo().performClick()
         }
     }
 

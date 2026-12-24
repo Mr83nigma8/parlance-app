@@ -66,48 +66,46 @@ class LargeTextAccessibilityTest {
             FakeGeminiKeyStore(), DailyRequestCap(InMemoryCapStorage()), FakeKeyTester(),
             FakeKeyboardSetup(), FakeAssistSetup(), FakeMyUsernames(),
         )
-        var mode by mutableStateOf(1f to false)
+        var fontScale by mutableStateOf(1f)
         composeRule.setContent {
-            val (scale, dark) = mode
+            val scale = fontScale
             val density = LocalDensity.current.density
             CompositionLocalProvider(LocalDensity provides Density(density, scale)) {
-                ParlanceTheme(darkTheme = dark) {
+                ParlanceTheme {
                     val scheme = MaterialTheme.colorScheme
                     SideEffect {
                         colors = scheme
                         pixelsPerDp = density
                     }
-                    key(scale, dark) {
+                    key(scale) {
                         SettingsScreen(onBack = {}, viewModel = model)
                     }
                 }
             }
         }
         for (scale in listOf(1f, 1.5f, 2f)) {
-            for (dark in listOf(false, true)) {
-                variant = "scale=$scale dark=$dark"
-                composeRule.runOnIdle { mode = scale to dark }
-                composeRule.waitForIdle()
-                // The first static label in the failing default-size Settings layout
-                // is the title. Identify it by resource, since node IDs change per run.
-                val title = composeRule.activity.getString(R.string.settings_title)
-                val heading = composeRule.onNodeWithText(title, useUnmergedTree = true)
-                    .assertIsDisplayed().fetchSemanticsNode()
-                composeRule.runOnIdle {
-                    val layouts = mutableListOf<TextLayoutResult>()
-                    assertTrue(heading.config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts) == true)
-                    val layout = layouts.single()
-                    val end = layout.getLineEnd(layout.lineCount - 1)
-                    assertEquals("Settings heading at $variant", title.length, end)
-                    assertFalse("Settings heading at $variant", clipped(layout))
-                }
-                contrast()
-                audit()
-                val limit = composeRule.onNodeWithTag(SettingsScreenTags.LIMIT_INPUT)
-                limit.performScrollTo().performTextReplacement("20")
-                limit.assertTextContains("20")
-                composeRule.onNodeWithTag(SettingsScreenTags.SAVE_LIMIT).performScrollTo().performClick()
+            variant = "scale=$scale"
+            composeRule.runOnIdle { fontScale = scale }
+            composeRule.waitForIdle()
+            // The first static label in the failing default-size Settings layout
+            // is the title. Identify it by resource, since node IDs change per run.
+            val title = composeRule.activity.getString(R.string.settings_title)
+            val heading = composeRule.onNodeWithText(title, useUnmergedTree = true)
+                .assertIsDisplayed().fetchSemanticsNode()
+            composeRule.runOnIdle {
+                val layouts = mutableListOf<TextLayoutResult>()
+                assertTrue(heading.config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts) == true)
+                val layout = layouts.single()
+                val end = layout.getLineEnd(layout.lineCount - 1)
+                assertEquals("Settings heading at $variant", title.length, end)
+                assertFalse("Settings heading at $variant", clipped(layout))
             }
+            contrast()
+            audit()
+            val limit = composeRule.onNodeWithTag(SettingsScreenTags.LIMIT_INPUT)
+            limit.performScrollTo().performTextReplacement("20")
+            limit.assertTextContains("20")
+            composeRule.onNodeWithTag(SettingsScreenTags.SAVE_LIMIT).performScrollTo().performClick()
         }
     }
 

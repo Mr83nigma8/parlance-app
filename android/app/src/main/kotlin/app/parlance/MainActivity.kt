@@ -2,9 +2,11 @@ package app.parlance
 
 import android.content.Context
 import android.content.Intent
+import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.fillMaxSize
@@ -42,7 +44,9 @@ class MainActivity : ComponentActivity() {
     lateinit var sharedRecordings: RecordingInbox
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        enableEdgeToEdge()
+        // Black and gold whatever the phone is set to, so the clock and icons on top are always light.
+        val onBlack = SystemBarStyle.dark(Color.TRANSPARENT)
+        enableEdgeToEdge(statusBarStyle = onBlack, navigationBarStyle = onBlack)
         super.onCreate(savedInstanceState)
         keepOutOfRecentsPictures()
         // Text or pictures shared from another app open the reply screen directly, and Back returns to
