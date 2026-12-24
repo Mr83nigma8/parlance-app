@@ -238,6 +238,44 @@ private fun Tabs(viewModel: PhotosViewModel) {
     }
 }
 
+@Composable
+private fun scanMessage(work: Work): String {
+    val left = pluralStringResource(R.plurals.photos_scan_left, work.remaining, work.remaining)
+    val seconds = work.secondsLeft ?: return left
+    val estimate = when {
+        seconds < 60 -> stringResource(R.string.photos_scan_seconds, seconds)
+        seconds < 3600 -> stringResource(R.string.photos_scan_minutes, (seconds + 59) / 60)
+        else -> stringResource(R.string.photos_scan_hours, (seconds + 3599) / 3600)
+    }
+    return stringResource(R.string.photos_scan_estimate, left, estimate)
+}
+
+@Composable
+internal fun WorkProgress(work: Work, onCancel: () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = if (work.kind == WorkKind.SCANNING && work.all > 0) scanMessage(work) else stringResource(
+                    when (work.kind) {
+                        WorkKind.ADDING -> R.string.photos_adding
+                        WorkKind.CHECKING -> R.string.photos_checking
+                        WorkKind.SCANNING -> R.string.photos_scan_starting
+                        WorkKind.RATING -> R.string.photos_rating
+                        WorkKind.SAVING_TO_GALLERY -> R.string.photos_saving
+                    },
+                    work.done + 1,
+                    work.all,
+                ),
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            LinearProgressIndicator(progress = { work.done.toFloat() / maxOf(1, work.all) }, modifier = Modifier.fillMaxWidth())
+        }
+        OutlinedButton(onClick = onCancel, modifier = Modifier.testTag(PhotosTags.CANCEL)) {
+            Text(stringResource(R.string.photos_cancel))
+        }
+    }
+}
+
 /** What's running, what just happened, and Undo: always in view above the photos. */
 @Composable
 private fun Status(viewModel: PhotosViewModel, onOpenSettings: () -> Unit) {
@@ -247,28 +285,7 @@ private fun Status(viewModel: PhotosViewModel, onOpenSettings: () -> Unit) {
     if (work == null && notice == null && undo == null) return
     Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
         if (work != null) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = stringResource(
-                            when (work.kind) {
-                                WorkKind.ADDING -> R.string.photos_adding
-                                WorkKind.CHECKING -> R.string.photos_checking
-                                WorkKind.SCANNING -> if (work.all == 0) R.string.photos_scan_starting else R.string.photos_scanning
-                                WorkKind.RATING -> R.string.photos_rating
-                                WorkKind.SAVING_TO_GALLERY -> R.string.photos_saving
-                            },
-                            work.done + 1,
-                            work.all,
-                        ),
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                    LinearProgressIndicator(progress = { work.done.toFloat() / maxOf(1, work.all) }, modifier = Modifier.fillMaxWidth())
-                }
-                OutlinedButton(onClick = viewModel::onCancel, modifier = Modifier.testTag(PhotosTags.CANCEL)) {
-                    Text(stringResource(R.string.photos_cancel))
-                }
-            }
+            WorkProgress(work, viewModel::onCancel)
         }
         if (notice != null) {
             Row(verticalAlignment = Alignment.CenterVertically) {

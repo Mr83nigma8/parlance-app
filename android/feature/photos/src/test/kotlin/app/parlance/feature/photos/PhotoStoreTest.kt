@@ -142,6 +142,36 @@ class PhotoStoreTest {
     }
 
     @Test
+    fun directScanOpensAnAddressAtReducedSizeAndRespectsOrientation() {
+        val file = File.createTempFile("test-photo-", ".jpg", world.folder.apply { mkdirs() })
+        try {
+            val uri = Uri.fromFile(file)
+            file.writeBytes(sideways(generatedPhoto(12, width = 1600, height = 1200)))
+            val rotated = phone.decodeForScan(uri)
+            assertEquals(384 to 512, rotated.width to rotated.height)
+            rotated.recycle()
+            file.writeBytes(generatedPhoto(13, width = 480, height = 400))
+            val small = phone.decodeForScan(uri)
+            assertEquals(240 to 200, small.width to small.height)
+            small.recycle()
+        } finally {
+            file.delete()
+        }
+    }
+
+    @Test
+    fun scoringAndPreviewUseTheSamePixelsWithoutReadingTheWholeFile() = runBlocking {
+        val store = world.store()
+        val uri = world.photo(15)
+        val scan = checkNotNull(store.scan(uri))
+        val preview = checkNotNull(store.scanPreview(uri))
+        assertEquals(scan.hash, preview.check.hash)
+        assertEquals(scan.score, preview.check.score)
+        assertFalse(preview.thumbnail.isRecycled)
+        assertEquals(0, world.decoder.fileReads)
+    }
+
+    @Test
     fun aPickedPhotoIsReadFromItsAddress() {
         val photo = Uri.parse("content://test.photos/picked")
         val file = generatedPhoto(11)

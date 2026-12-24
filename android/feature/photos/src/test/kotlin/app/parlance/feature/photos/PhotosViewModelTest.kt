@@ -242,6 +242,46 @@ class PhotosViewModelTest {
     // Scanning the whole phone
 
     @Test
+    fun unreadableOversizedAndDeletedItemsDoNotKeepTheNextPhotoFromFinishing() {
+        val photos = List(6) { world.phonePhoto(it) }
+        world.onPhone = photos
+        world.decoder.files[photos[0].photo] = "TEST DATA broken".toByteArray()
+        world.decoder.files.remove(photos[1].photo)
+        world.decoder.beforeScan = { uri ->
+            when (uri) {
+                photos[2].photo -> throw OutOfMemoryError("TEST DATA decoder refused size")
+                photos[3].photo -> throw UnsatisfiedLinkError("TEST DATA codec unavailable")
+                photos[4].photo -> throw SecurityException("TEST DATA access revoked")
+                else -> Unit
+            }
+        }
+        val model = opened()
+        model.onScan()
+        assertEquals(PhotosNotice.Scanned(6, suggested = 1, unreadable = 5, onlySome = false), model.notice)
+        assertEquals(photos.last().photo, model.candidates.single().photo)
+        assertEquals(setOf(photos.last().key), runBlocking { world.store().loadScan().keys })
+        assertEquals(0, world.decoder.fileReads)
+        assertTrue(world.sent.isEmpty())
+        assertNull(model.work)
+    }
+
+    @Test
+    fun deletionWhileBuildingTheShortlistDoesNotPoisonTheCache() {
+        val first = world.phonePhoto(7)
+        val second = world.phonePhoto(8)
+        world.onPhone = listOf(first, second)
+        var opens = 0
+        world.decoder.beforeScan = { uri ->
+            if (uri == first.photo && ++opens == 2) throw java.io.FileNotFoundException()
+        }
+        val model = opened()
+        model.onScan()
+        assertEquals(PhotosNotice.Scanned(2, suggested = 1, unreadable = 1, onlySome = false), model.notice)
+        assertEquals(second.photo, model.candidates.single().photo)
+        assertEquals(setOf(second.key), runBlocking { world.store().loadScan().keys })
+    }
+
+    @Test
     fun aScanSuggestsTheBestAndSendsAndCopiesNothing() {
         world.onPhone = listOf(
             world.phonePhoto(3),

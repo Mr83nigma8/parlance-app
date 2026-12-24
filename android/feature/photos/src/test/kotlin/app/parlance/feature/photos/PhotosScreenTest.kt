@@ -187,6 +187,25 @@ class PhotosScreenTest {
         composeRule.runOnIdle { assertEquals(1, left) }
     }
 
+    @Test @Config(qualifiers = COVER) fun scanProgressCover() = checkProgress()
+    @Test @Config(qualifiers = COVER_SIDEWAYS) fun scanProgressSideways() = checkProgress()
+    @Test @Config(qualifiers = INNER) fun scanProgressInner() = checkProgress()
+
+    private fun checkProgress() {
+        var cancelled = false
+        val work = androidx.compose.runtime.mutableStateOf(Work(WorkKind.SCANNING, 3, 1000))
+        composeRule.setContent {
+            ParlanceTheme { WorkProgress(work.value) { cancelled = true } }
+        }
+        composeRule.onNodeWithText("Scanning · 997 photos left").assertIsDisplayed()
+        composeRule.runOnIdle { work.value = Work(WorkKind.SCANNING, 900, 1000, 85L) }
+        composeRule.onNodeWithText("Scanning · 100 photos left · about 2 min").assertIsDisplayed()
+        composeRule.runOnIdle { work.value = Work(WorkKind.SCANNING, 999, 1000, 1L) }
+        composeRule.onNodeWithText("Scanning · 1 photo left · about 1 sec").assertIsDisplayed()
+        composeRule.onNodeWithTag(PhotosTags.CANCEL).assertIsDisplayed().performClick()
+        composeRule.runOnIdle { assertTrue(cancelled) }
+    }
+
     @Test
     @Config(qualifiers = COVER)
     fun scanningThePhoneShowsWhatItFound() {

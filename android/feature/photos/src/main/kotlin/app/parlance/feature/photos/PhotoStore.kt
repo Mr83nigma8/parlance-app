@@ -59,6 +59,7 @@ internal fun phonePhotoStore(context: Context): PhotoStore {
         keyWrapper = AesGcmKeyWrapper(PHOTO_KEY_PURPOSE, keystoreKey::existingOrNew, keystoreKey::existing),
         decoder = PhonePhotoDecoder(appContext),
         faceFinder = PhoneFaceFinder(),
+        scanBudget = { ScanBudget(appContext) },
     )
 }
 
@@ -76,6 +77,7 @@ class PhotoStore internal constructor(
     private val decoder: PhotoDecoder,
     private val faceFinder: FaceFinder,
     private val io: CoroutineDispatcher = Dispatchers.IO,
+    internal val scanBudget: () -> ScanBudget = { ScanBudget() },
 ) {
     private val folder: File by lazy(folder)
     private val index: File get() = File(folder, INDEX_FILE)
@@ -128,10 +130,38 @@ class PhotoStore internal constructor(
 
     /** Measures one of the phone's photos for a scan. Faces are looked for only when it's good enough to suggest. */
     internal suspend fun scan(photo: Uri): ScannedPhoto? = attempt {
-        val picture = decoder.read(photo)?.let { decoder.decode(it, CHECK_SIDE) } ?: return@attempt null
-        val result = measure(picture)
-        ScannedPhoto(result.score, result.dHash, if (result.score >= LOWEST_USABLE_SCORE) faceFinder.faces(picture) else null)
+        val picture = decoder.decodeForScan(photo) ?: return@attempt null
+        try {
+            val result = measure(picture)
+            val faces = if (result.score >= LOWEST_USABLE_SCORE) faceFinder.faces(picture) else null
+            ScannedPhoto(result.score, result.dHash, faces)
+        } finally {
+            picture.recycle()
+        }
     }
+
+    /** Shortlisted photos can disappear after ranking. Reopen only the same bounded scan size. */
+    internal suspend fun scanPreview(photo: Uri): CheckedPhoto? = attempt {
+        val picture = decoder.decodeForScan(photo) ?: return@attempt null
+        var retained = false
+        try {
+            val result = measure(picture)
+            val check = PhotoCheck(result.score, result.reasons, result.dHash, result.metrics.sharpness)
+            val thumb = picture.scaledTo(THUMBNAIL_SIDE)
+            retained = thumb === picture
+            CheckedPhoto(check, thumb)
+        } finally {
+            if (!retained) picture.recycle()
+        }
+    }
+
+    /** Sorting and duplicate filtering for a large library must not block the main thread. */
+    internal suspend fun rankScan(
+        photos: List<PhonePhoto>,
+        scanned: Map<String, ScannedPhoto>,
+        library: List<Long>,
+        most: Int,
+    ): List<PhonePhoto> = withContext(io) { bestOfScan(photos, scanned, library, most) }
 
     /** What earlier scans found. Empty if there's nothing, or it can't be opened: then photos are scanned again. */
     internal suspend fun loadScan(): Map<String, ScannedPhoto> = attempt {
@@ -238,6 +268,8 @@ class PhotoStore internal constructor(
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failed: Exception) {
+            null
+        } catch (unavailable: LinkageError) {
             null
         } catch (tooBig: OutOfMemoryError) {
             null
