@@ -93,9 +93,13 @@ class StudioScreenTest {
         model.showPhoto(photo())
         model.edit { change { update { it.rotatedClockwise() } } }
         model.open(Uri.EMPTY)
-        compose.waitUntil(timeoutMillis = 10_000) {
-            org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
-            !model.busy
+        // The pending render coalesces edits on Android’s main looper, outside the Compose clock.
+        val main = org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper())
+        val deadline = System.nanoTime() + 10_000_000_000L
+        while (model.busy) {
+            check(System.nanoTime() < deadline) { "Import did not finish" }
+            main.idleFor(java.time.Duration.ofMillis(100))
+            Thread.sleep(5)
         }
         assertEquals(R.string.studio_open_failed, model.notice)
         assertTrue(model.editor!!.dirty)
