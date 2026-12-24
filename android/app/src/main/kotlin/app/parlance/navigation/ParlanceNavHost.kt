@@ -18,6 +18,10 @@ import androidx.navigation3.ui.NavDisplay
 import app.parlance.R
 import app.parlance.feature.connections.PeopleRoute
 import app.parlance.feature.connections.PeopleScreen
+import app.parlance.feature.dashboard.DashboardRoute
+import app.parlance.feature.dashboard.DashboardScreen
+import app.parlance.feature.photos.PhotosRoute
+import app.parlance.feature.photos.PhotosScreen
 import app.parlance.feature.recording.RecordingRoute
 import app.parlance.feature.recording.RecordingScreen
 import app.parlance.feature.reply.ReplyRoute
@@ -25,6 +29,7 @@ import app.parlance.feature.reply.ReplyScreen
 import app.parlance.feature.settings.OpenSettingsButton
 import app.parlance.feature.settings.SettingsRoute
 import app.parlance.feature.settings.SettingsScreen
+import app.parlance.feature.welcome.HomeLink
 import app.parlance.feature.welcome.WelcomeRoute
 import app.parlance.feature.welcome.WelcomeScreen
 
@@ -53,6 +58,7 @@ fun ParlanceNavHost(
         if (backStack.lastOrNull() != SettingsRoute) backStack.add(SettingsRoute)
     }
 
+    val open: (NavKey) -> Unit = { route -> if (backStack.lastOrNull() != route) backStack.add(route) }
     val openRecording: (RecordingRoute) -> Unit = { route ->
         if (backStack.lastOrNull() !is RecordingRoute) backStack.add(route)
     }
@@ -89,9 +95,11 @@ fun ParlanceNavHost(
                             onGetReplyIdeas = {
                                 if (backStack.lastOrNull() != ReplyRoute) backStack.add(ReplyRoute)
                             },
-                            onOpenPeople = {
-                                if (backStack.lastOrNull() != PeopleRoute) backStack.add(PeopleRoute)
-                            },
+                            onOpenPeople = { open(PeopleRoute) },
+                            more = listOf(
+                                HomeLink(stringResource(R.string.home_dashboard)) { open(DashboardRoute) },
+                                HomeLink(stringResource(R.string.home_photos)) { open(PhotosRoute) },
+                            ),
                         )
                         OpenSettingsButton(
                             onClick = openSettings,
@@ -116,6 +124,14 @@ fun ParlanceNavHost(
                 // is cleared when People leaves the back stack.
                 PeopleRoute -> NavEntry(key) {
                     PeopleScreen(onBack = goBack, onAddRecording = { openRecording(RecordingRoute(it.value)) })
+                }
+                // Reminders and upcoming dates (issue #139).
+                DashboardRoute -> NavEntry(key) {
+                    DashboardScreen(onBack = goBack)
+                }
+                // His own photos (issue #140).
+                PhotosRoute -> NavEntry(key) {
+                    PhotosScreen(onBack = goBack, onOpenSettings = openSettings)
                 }
                 // Screen recordings (issue #118). Leaving it forgets the frames.
                 is RecordingRoute -> NavEntry(key) {

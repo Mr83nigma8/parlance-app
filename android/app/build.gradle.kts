@@ -82,6 +82,9 @@ dependencies {
     implementation(project(":feature:keyboard"))
     // Screen recordings: frames for a chat, a profile or the gallery (issue #118).
     implementation(project(":feature:recording"))
+    // Reminders (issue #139) and his own photos (issue #140).
+    implementation(project(":feature:dashboard"))
+    implementation(project(":feature:photos"))
     implementation(project(":feature:reply"))
     implementation(project(":feature:settings"))
     implementation(project(":feature:welcome"))

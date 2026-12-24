@@ -44,17 +44,27 @@ jobs:
         uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
         with:
           gradle-version: "9.9.2"
-          # The open-source cache: free for private repositories, no extra terms.
-          cache-provider: basic
+          # The two caches below replace its own, which starts from nothing whenever a
+          # build file changes, so every library was downloaded again.
+          cache-disabled: true
+
+      # Libraries and Robolectric's Android files. A changed version starts from the last set.
+      - name: Restore libraries
+        id: libraries
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.m2/repository/org/robolectric
+          key: android-libraries-${{ hashFiles('android/gradle/libs.versions.toml') }}
+          restore-keys: android-libraries-
 
       # What Gradle already built, tested and linted, so only modules that changed (and those that
       # use them) run again. GitHub's free plan has 2,000 build minutes a month.
       - name: Restore earlier build results
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: |
-            ~/.gradle/caches/build-cache-1
-            ~/.m2/repository/org/robolectric
+          path: ~/.gradle/caches/build-cache-1
           key: android-results-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: android-results-
 
@@ -70,6 +80,24 @@ jobs:
           :app:assembleRelease
           testDebugUnitTest
           lintDebug
+
+      # Even after a failure: what passed needn't run again.
+      - name: Save build results
+        if: ${{ !cancelled() }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.gradle/caches/build-cache-1
+          key: android-results-${{ github.run_id }}-${{ github.run_attempt }}
+
+      # Only a complete set, after a build that passed.
+      - name: Save libraries
+        if: ${{ success() && steps.libraries.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.m2/repository/org/robolectric
+          key: android-libraries-${{ hashFiles('android/gradle/libs.versions.toml') }}
 
       - name: Check the release APK
         # The APK the owner installs: package app.parlance, named Parlance, not

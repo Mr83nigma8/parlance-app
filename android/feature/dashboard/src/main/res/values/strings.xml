@@ -1,0 +1,119 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="dashboard_title">Dashboard</string>
+    <string name="dashboard_back">Back</string>
+    <string name="dashboard_cancel">Cancel</string>
+    <string name="dashboard_ok">OK</string>
+    <string name="dashboard_settings">Settings</string>
+    <!-- Two short facts on one line, such as "In 5 days" and a date. -->
+    <string name="dashboard_two_parts">%1$s · %2$s</string>
+
+    <!-- What's wrong. -->
+    <string name="dashboard_unreadable">Parlance can\'t read your saved reminders right now. They haven\'t been changed. Close Parlance and try again.</string>
+    <string name="dashboard_people_unreadable">Parlance can\'t open People right now, so birthdays, events and names are missing.</string>
+    <string name="dashboard_not_saved">That couldn\'t be saved. Try again.</string>
+    <string name="dashboard_past_time">That time has passed. Choose a later one.</string>
+    <string name="dashboard_too_many">You have 200 reminders, which is the most Parlance keeps. Delete one first.</string>
+    <string name="dashboard_permission_denied">Android didn\'t allow notifications. Allow them in Android\'s settings, then turn reminders on here.</string>
+
+    <!-- Turning notifications on. -->
+    <string name="dashboard_off">Reminder notifications are off. Everything here still works, but your phone won\'t notify you.</string>
+    <string name="dashboard_blocked">Reminders are on, but Android is blocking Parlance\'s notifications.</string>
+    <string name="dashboard_turn_on">Turn on notifications</string>
+    <string name="dashboard_open_android_settings">Open Android\'s settings</string>
+
+    <!-- Coming up. -->
+    <string name="dashboard_coming_up">Coming up</string>
+    <string name="dashboard_coming_up_empty">Nothing in the next %1$d days. Add a birthday or an event with its date, such as March 3, on someone\'s page in People. Holidays are in Settings, above.</string>
+    <string name="dashboard_birthday">Birthday</string>
+    <string name="dashboard_birthday_of">%1$s\'s birthday</string>
+    <string name="dashboard_today">Today</string>
+    <string name="dashboard_tomorrow">Tomorrow</string>
+    <plurals name="dashboard_in_days">
+        <item quantity="one">In %1$d day</item>
+        <item quantity="other">In %1$d days</item>
+    </plurals>
+    <plurals name="dashboard_days_ago">
+        <item quantity="one">%1$d day ago</item>
+        <item quantity="other">%1$d days ago</item>
+    </plurals>
+
+    <!-- Reminders. -->
+    <string name="dashboard_reminders">Reminders</string>
+    <string name="dashboard_reminders_empty">No reminders yet. Add one for a person, or for nobody in particular.</string>
+    <string name="dashboard_add">Add a reminder</string>
+    <string name="dashboard_edit">Edit</string>
+    <string name="dashboard_snooze">Snooze</string>
+    <string name="dashboard_snooze_hour">1 hour</string>
+    <string name="dashboard_snooze_day">1 day</string>
+    <string name="dashboard_snooze_week">1 week</string>
+    <string name="dashboard_delete">Delete</string>
+    <string name="dashboard_delete_title">Delete this reminder?</string>
+    <string name="dashboard_delete_text">You can\'t undo this. To keep it for later, turn it off instead.</string>
+    <string name="dashboard_reminder_off">Off</string>
+    <string name="dashboard_reminder_past">Past</string>
+    <string name="dashboard_snoozed_until">Snoozed until %1$s</string>
+    <string name="dashboard_waiting">On hold until quiet hours end, or until tomorrow if today\'s limit is used up</string>
+    <string name="dashboard_person_missing">For someone who\'s no longer in People</string>
+
+    <!-- People. -->
+    <string name="dashboard_people">People</string>
+    <string name="dashboard_people_empty">Nobody yet. Add someone in People, and what\'s next for them shows here.</string>
+    <string name="dashboard_nothing_next">Nothing set</string>
+    <string name="dashboard_next">Next: %1$s, %2$s</string>
+    <string name="dashboard_birthday_unclear">Parlance can\'t tell the date of their birthday. In People, write it like March 3.</string>
+    <string name="dashboard_notify_person">Notify me</string>
+
+    <!-- Writing a reminder. -->
+    <string name="dashboard_new_reminder">New reminder</string>
+    <string name="dashboard_edit_reminder">Edit reminder</string>
+    <string name="dashboard_text_label">Remind me to</string>
+    <string name="dashboard_when">When</string>
+    <string name="dashboard_who">Who it\'s about</string>
+    <string name="dashboard_nobody">Nobody in particular</string>
+    <string name="dashboard_choose_time">Choose a time</string>
+    <string name="dashboard_in_quiet_hours">That\'s in your quiet hours, so it comes at %1$s.</string>
+    <string name="dashboard_off_while_writing">Notifications are off, so this only shows here until you turn them on.</string>
+    <string name="dashboard_save">Save</string>
+
+    <!-- Settings. -->
+    <string name="dashboard_settings_title">Reminder settings</string>
+    <string name="dashboard_notifications">Notifications</string>
+    <string name="dashboard_notifications_note">They usually come within an hour of their time, and later when your phone is saving battery.</string>
+    <string name="dashboard_show_details">Show details</string>
+    <string name="dashboard_show_details_note">Off: “You have a reminder in Parlance”. On: names and what it\'s about, never on a locked screen.</string>
+    <string name="dashboard_quiet_hours">Quiet hours</string>
+    <string name="dashboard_quiet_hours_note">Reminders wait until they end.</string>
+    <string name="dashboard_quiet_from">From %1$s</string>
+    <string name="dashboard_quiet_to">To %1$s</string>
+    <string name="dashboard_daily_limit">Most in one day</string>
+    <string name="dashboard_daily_limit_note">Any more wait until the next day.</string>
+    <string name="dashboard_birthdays">Birthdays</string>
+    <string name="dashboard_birthdays_note">At 10 AM on the day, and early if you like. They come from birthdays in People.</string>
+    <string name="dashboard_not_early">Only on the day</string>
+    <plurals name="dashboard_days_before">
+        <item quantity="one">%1$d day before</item>
+        <item quantity="other">%1$d days before</item>
+    </plurals>
+    <string name="dashboard_holidays">Holidays</string>
+    <string name="dashboard_holidays_note">Turn on the ones you want. Each reminds you once, at 10 AM, in time to plan.</string>
+    <string name="dashboard_new_years_day">New Year\'s Day</string>
+    <string name="dashboard_mlk_day">Martin Luther King Jr. Day</string>
+    <string name="dashboard_valentines_day">Valentine\'s Day</string>
+    <string name="dashboard_easter">Easter</string>
+    <string name="dashboard_mothers_day">Mother\'s Day</string>
+    <string name="dashboard_memorial_day">Memorial Day</string>
+    <string name="dashboard_fathers_day">Father\'s Day</string>
+    <string name="dashboard_independence_day">Independence Day</string>
+    <string name="dashboard_labor_day">Labor Day</string>
+    <string name="dashboard_halloween">Halloween</string>
+    <string name="dashboard_thanksgiving">Thanksgiving</string>
+    <string name="dashboard_christmas_eve">Christmas Eve</string>
+    <string name="dashboard_christmas_day">Christmas Day</string>
+    <string name="dashboard_new_years_eve">New Year\'s Eve</string>
+
+    <!-- Notifications. The discreet text is all a locked phone ever shows. -->
+    <string name="dashboard_channel">Reminders</string>
+    <string name="dashboard_notification_discreet">You have a reminder in Parlance</string>
+    <string name="dashboard_notification_snooze">Snooze 1 hour</string>
+</resources>

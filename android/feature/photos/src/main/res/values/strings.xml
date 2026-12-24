@@ -1,0 +1,163 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="photos_title">Photos</string>
+    <string name="photos_back">Back</string>
+    <string name="photos_cancel">Cancel</string>
+    <string name="photos_close">Close photo</string>
+    <string name="photos_locked">Parlance can\'t open your saved photos. Close Parlance and open it again. If this stays, tell Claude. Nothing has been deleted.</string>
+
+    <string name="photos_tab_library">Library</string>
+    <string name="photos_tab_check">Check</string>
+    <string name="photos_tab_ratings">Ratings</string>
+    <string name="photos_tab_lineup">Lineup</string>
+
+    <!-- Working. -->
+    <string name="photos_adding">Adding photo %1$d of %2$d</string>
+    <string name="photos_checking">Checking photo %1$d of %2$d</string>
+    <string name="photos_rating">Gemini is rating: request %1$d of %2$d</string>
+    <string name="photos_saving">Saving photo %1$d of %2$d</string>
+
+    <!-- The library. -->
+    <string name="photos_privacy">Add photos of yourself. Parlance keeps its own encrypted copies on this phone. Your originals stay where they are.</string>
+    <string name="photos_count">%1$d of %2$d</string>
+    <string name="photos_add">Add photos</string>
+    <string name="photos_make_room">Allow %1$d</string>
+    <string name="photos_new_category">New category</string>
+    <string name="photos_new_category_name">Name</string>
+    <string name="photos_new_category_save">Add</string>
+    <string name="photos_photo_in">Photo %1$d in %2$s</string>
+    <string name="photos_mark_main">Main photo</string>
+    <string name="photos_mark_favorite">Favorite</string>
+    <string name="photos_category_main">Main</string>
+    <string name="photos_category_everyday">Everyday</string>
+    <string name="photos_category_full_body">Full body</string>
+    <string name="photos_category_hobbies">Hobbies</string>
+    <string name="photos_category_travel">Travel</string>
+    <string name="photos_category_sports">Sports and fitness</string>
+    <string name="photos_category_pets">Pets</string>
+    <string name="photos_category_outdoors">Outdoors</string>
+    <string name="photos_category_formal">Professional and formal</string>
+    <string name="photos_category_social">Social</string>
+    <string name="photos_category_vibe">Vibe</string>
+
+    <!-- One photo. -->
+    <string name="photos_open_photo">The photo you opened</string>
+    <string name="photos_in_categories">In %1$s</string>
+    <string name="photos_make_main">Make main photo</string>
+    <string name="photos_not_main">Stop using as main</string>
+    <string name="photos_favorite">Favorite</string>
+    <string name="photos_not_favorite">Remove from favorites</string>
+    <string name="photos_earlier">Move earlier</string>
+    <string name="photos_later">Move later</string>
+    <string name="photos_move">Move to…</string>
+    <string name="photos_also_show_in">Also show in…</string>
+    <string name="photos_remove">Remove</string>
+    <string name="photos_remove_note">Removing deletes Parlance\'s copy. You can undo it for 30 seconds, until you change something else or leave Photos.</string>
+    <string name="photos_removed">Photo removed</string>
+    <string name="photos_moved">Photo moved</string>
+    <string name="photos_undo">Undo</string>
+
+    <!-- Checking on the phone. -->
+    <string name="photos_check_intro">Pick up to %1$d photos. Parlance finds blurry and dark ones and near copies, and suggests a shortlist to add.</string>
+    <string name="photos_choose_to_check">Choose photos to check</string>
+    <string name="photos_check_privacy">This happens on your phone. Nothing is sent, and photos you don\'t add aren\'t kept.</string>
+    <string name="photos_shortlist">Best quality first. Untick any you don\'t want.</string>
+    <plurals name="photos_add_chosen">
+        <item quantity="one">Add %1$d photo to…</item>
+        <item quantity="other">Add %1$d photos to…</item>
+    </plurals>
+    <string name="photos_forget_checked">Clear these</string>
+    <string name="photos_library_good">The photos in your library look fine.</string>
+    <string name="photos_library_could_be_better">Photos in your library that could be better</string>
+    <string name="photos_quality">Photo quality: %1$d out of 100</string>
+    <string name="photos_quality_good">Clear and well lit.</string>
+    <string name="photos_quality_reasons">Could be better: %1$s.</string>
+    <string name="photos_near_copy">Nearly the same as a sharper photo here.</string>
+
+    <!-- Ratings. -->
+    <string name="photos_ratings_intro">Gemini rates how well each photo is made: how clear your face is, the light, the framing, how natural it is and how well it fits its category. It never rates your looks.</string>
+    <string name="photos_ratings_privacy">The photos you tick are sent to Gemini when you tap Rate. Anyone else in them is sent too, so pick photos of yourself.</string>
+    <string name="photos_tick_to_rate">Tick the photos to rate.</string>
+    <plurals name="photos_requests">
+        <item quantity="one">This uses %1$d Gemini request. You have %2$d left today.</item>
+        <item quantity="other">This uses %1$d Gemini requests. You have %2$d left today.</item>
+    </plurals>
+    <plurals name="photos_rate">
+        <item quantity="one">Rate %1$d photo</item>
+        <item quantity="other">Rate %1$d photos</item>
+    </plurals>
+    <string name="photos_tick_unrated">Tick all unrated</string>
+    <string name="photos_unrated">Not rated yet</string>
+    <string name="photos_overall">Photo rating: %1$.1f out of 10</string>
+    <string name="photos_criterion">%1$s: %2$.1f</string>
+    <string name="photos_criterion_face">Clear face</string>
+    <string name="photos_criterion_lighting">Lighting</string>
+    <string name="photos_criterion_composition">Framing</string>
+    <string name="photos_criterion_authenticity">Natural</string>
+    <string name="photos_criterion_category">Fits its category</string>
+    <string name="photos_empty">Add photos in Library first.</string>
+
+    <!-- The lineup. -->
+    <string name="photos_lineup_intro">A suggested order for your profile, from photo quality, ratings and variety. Pin a photo to keep it in its place.</string>
+    <string name="photos_slots">%1$d photos</string>
+    <string name="photos_save_lineup">Save to gallery</string>
+    <string name="photos_save_lineup_note">Saved photos go to Pictures/Parlance in order. Google Photos may back them up.</string>
+    <string name="photos_missing">What\'s missing</string>
+    <string name="photos_slot_main">1. Main photo</string>
+    <string name="photos_slot">Photo %1$d</string>
+    <string name="photos_your_main">Your main photo.</string>
+    <string name="photos_pin">Pin</string>
+    <string name="photos_unpin">Unpin</string>
+    <string name="photos_change">Change</string>
+    <string name="photos_choose_for_slot">Choose photo %1$d</string>
+    <string name="photos_choice">Photo %1$d in your library</string>
+    <string name="photos_gap_main">Add a clear, well-lit photo of just you for the main photo.</string>
+    <string name="photos_gap_rate_main">Rate your main photo to check that your face is easy to see.</string>
+    <string name="photos_gap_full_body">Add a full-body photo.</string>
+    <string name="photos_gap_lifestyle">Add a photo from a hobby, a trip or the outdoors.</string>
+    <string name="photos_gap_everyday">Add an everyday photo.</string>
+    <string name="photos_gap_social">Consider one photo with other people.</string>
+
+    <!-- What happened. -->
+    <string name="photos_no_picker">This phone has no photo picker, so photos can\'t be added.</string>
+    <string name="photos_not_saved">That couldn\'t be saved. Check that your phone has free space, then try again.</string>
+    <string name="photos_category_full">That category is full.</string>
+    <string name="photos_already_there">It\'s already in that category.</string>
+    <string name="photos_category_exists">You already have a category with that name.</string>
+    <plurals name="photos_added">
+        <item quantity="one">Added %1$d photo.</item>
+        <item quantity="other">Added %1$d photos.</item>
+    </plurals>
+    <plurals name="photos_no_room">
+        <item quantity="one">%1$d more didn\'t fit in that category.</item>
+        <item quantity="other">%1$d more didn\'t fit in that category.</item>
+    </plurals>
+    <plurals name="photos_unreadable">
+        <item quantity="one">%1$d couldn\'t be opened.</item>
+        <item quantity="other">%1$d couldn\'t be opened.</item>
+    </plurals>
+    <string name="photos_check_limit">Only the first %1$d were checked.</string>
+    <plurals name="photos_rated">
+        <item quantity="one">Rated %1$d photo.</item>
+        <item quantity="other">Rated %1$d photos.</item>
+    </plurals>
+    <plurals name="photos_not_rated">
+        <item quantity="one">%1$d wasn\'t rated. Try it again.</item>
+        <item quantity="other">%1$d weren\'t rated. Try them again.</item>
+    </plurals>
+    <plurals name="photos_saved_to_gallery">
+        <item quantity="one">Saved %1$d photo to your gallery, in Parlance.</item>
+        <item quantity="other">Saved %1$d photos to your gallery, in Parlance.</item>
+    </plurals>
+    <string name="photos_saved_some">Saved %1$d of %2$d photos. The rest couldn\'t be saved.</string>
+    <string name="photos_open_settings">Open Settings</string>
+    <string name="photos_problem_no_key">Add your Gemini API key in Settings first.</string>
+    <string name="photos_problem_key_unreadable">Parlance can\'t read your saved Gemini key. Open Settings and paste your key again.</string>
+    <string name="photos_problem_key_rejected">Gemini didn\'t accept your API key. Open Settings to test it, or paste it again.</string>
+    <string name="photos_problem_daily_limit">You\'ve used today\'s limit of %1$d requests. Photos already rated are saved. You can raise the limit in Settings.</string>
+    <string name="photos_problem_quota">Gemini says your key is out of quota or credit, or billing isn\'t set up for it. Check aistudio.google.com/billing, or try again later.</string>
+    <string name="photos_problem_no_connection">Couldn\'t reach Gemini. Check your internet connection and try again.</string>
+    <string name="photos_problem_needs_update">Gemini refused Parlance\'s request, so Parlance needs an update. Tell Claude what happened.</string>
+    <string name="photos_problem_blocked">Gemini\'s safety filters wouldn\'t rate these photos. Untick any that might be the reason and try again.</string>
+    <string name="photos_problem_unavailable">Gemini couldn\'t rate them right now. Try again in a moment.</string>
+</resources>

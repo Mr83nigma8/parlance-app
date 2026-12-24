@@ -2,4 +2,7 @@
 <resources>
     <!-- The app's name on the home screen and in Settings. Test builds use it too. -->
     <string name="app_name">Parlance</string>
+    <!-- Features on the welcome screen. -->
+    <string name="home_dashboard">Dashboard</string>
+    <string name="home_photos">Photos</string>
 </resources>

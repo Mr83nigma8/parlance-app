@@ -43,6 +43,7 @@ class WelcomeScreenLayoutTest {
                     versionName = "0.1.0",
                     onGetReplyIdeas = {},
                     onOpenPeople = {},
+                    more = listOf("Dashboard", "Photos", "Date ideas", "Your style").map { HomeLink(it) {} },
                 )
             }
         }
