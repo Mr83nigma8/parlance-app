@@ -479,11 +479,6 @@ private fun ReplyContent(
                     )
                     ChoiceGroup(R.string.reply_goal_title, ReplyGoal.entries, state.goal, { it.labelRes() }, onGoalChange)
                     ChoiceGroup(R.string.reply_tone_title, ReplyTone.entries, state.tone, { it.labelRes() }, onToneChange)
-                    Text(
-                        text = stringResource(R.string.reply_choices_are_placeholders),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
                     val topic = state.topic
                     if (topic != null) {
                         Row(verticalAlignment = Alignment.CenterVertically) {

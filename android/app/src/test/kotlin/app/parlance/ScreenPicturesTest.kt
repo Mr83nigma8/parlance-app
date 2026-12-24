@@ -23,6 +23,7 @@ import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -386,7 +387,8 @@ class ScreenPicturesTest {
     }
 
     private fun tap(matcher: SemanticsMatcher) {
-        await(matcher)
+        // A button is off while something is still being saved, and a tap on it then does nothing.
+        await(matcher and isEnabled())
         scrollToIfNeeded(matcher)
         ui.onNode(matcher).performClick()
         ui.waitForIdle()
