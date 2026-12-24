@@ -1,8 +1,7 @@
 package app.parlance.feature.keepintouch
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -15,6 +14,8 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import app.parlance.core.designsystem.adaptive.AdaptivePanes
+import app.parlance.core.designsystem.adaptive.PaneLayout
+import app.parlance.core.designsystem.adaptive.currentPaneLayout
 import app.parlance.core.followups.*
 import app.parlance.core.model.ConnectionId
 import java.time.Instant
@@ -34,9 +35,12 @@ internal fun KeepInTouchContent(
     model: KeepInTouchViewModel, onBack: () -> Unit, onOpenReply: (ConnectionId) -> Unit, modifier: Modifier = Modifier,
 ) {
     val data = model.data
+    val chosen = model.chosen?.let { data?.byId?.get(it.value) }
+    val wide = currentPaneLayout() == PaneLayout.TWO_PANE
+    BackHandler(enabled = chosen != null) { model.choose(null) }
     Column(modifier.fillMaxSize().safeDrawingPadding()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onBack) { Text(stringResource(R.string.keepintouch_back)) }
+            TextButton(onClick = { if (chosen != null) model.choose(null) else onBack() }) { Text(stringResource(R.string.keepintouch_back)) }
             Text(stringResource(R.string.keepintouch_title), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
         }
         if (data == null) {
@@ -44,44 +48,53 @@ internal fun KeepInTouchContent(
             if (!model.busy) Button(onClick = model::refresh) { Text(stringResource(R.string.keepintouch_retry)) }
             return@Column
         }
-        model.chosen?.let { data.byId[it.value] }?.let { person -> RecordDialog(model, person) }
-        AdaptivePanes(
-            modifier = Modifier.weight(1f),
-            onePaneModifier = Modifier.testTag("single"),
-            secondPaneModifier = Modifier.testTag("detail"),
-            contentPadding = PaddingValues(16.dp), spacing = 12.dp,
-            first = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(stringResource(R.string.keepintouch_explain))
-                    if (data.tracker.turns.isEmpty()) Text(stringResource(R.string.keepintouch_empty))
-                    for (group in FollowUpGroup.entries) {
-                        val entries = data.plan.entriesFor(group)
-                        if (entries.isNotEmpty()) Heading(group.title())
-                        for (entry in entries) {
-                            PersonCard(data, model, entry.personId, stringResource(entry.reason.label()), false, onOpenReply)
+        androidx.compose.runtime.key(chosen?.id) {
+            AdaptivePanes(
+                modifier = Modifier.weight(1f),
+                onePaneModifier = Modifier.testTag("single"),
+                secondPaneModifier = Modifier.testTag("detail"),
+                contentPadding = PaddingValues(16.dp), spacing = 12.dp,
+                first = {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) list@{
+                        if (chosen != null && !wide) {
+                            RecordForm(model, chosen)
+                            return@list
+                        }
+                        Text(stringResource(R.string.keepintouch_explain))
+                        if (data.tracker.turns.isEmpty()) Text(stringResource(R.string.keepintouch_empty))
+                        for (group in FollowUpGroup.entries) {
+                            val entries = data.plan.entriesFor(group)
+                            if (entries.isNotEmpty()) Heading(group.title())
+                            for (entry in entries) {
+                                PersonCard(data, model, entry.personId, stringResource(entry.reason.label()), false, onOpenReply)
+                            }
+                        }
+                        if (data.paused.isNotEmpty()) Heading(R.string.keepintouch_paused)
+                        for ((id, turn) in data.paused) {
+                            val reason = if (turn.done) stringResource(R.string.keepintouch_paused_done)
+                            else stringResource(R.string.keepintouch_paused_until, data.time(checkNotNull(turn.snoozeUntil)))
+                            PersonCard(data, model, id, reason, true, onOpenReply)
                         }
                     }
-                    if (data.paused.isNotEmpty()) Heading(R.string.keepintouch_paused)
-                    for ((id, turn) in data.paused) {
-                        val reason = if (turn.done) stringResource(R.string.keepintouch_paused_done)
-                        else stringResource(R.string.keepintouch_paused_until, data.time(checkNotNull(turn.snoozeUntil)))
-                        PersonCard(data, model, id, reason, true, onOpenReply)
-                    }
-                }
-            },
-            second = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Heading(R.string.keepintouch_people)
-                    if (data.people.isEmpty()) Text(stringResource(R.string.keepintouch_none))
-                    data.people.forEach { person ->
-                        OutlinedButton(onClick = { model.choose(person.id) }, enabled = !model.busy, modifier = Modifier.fillMaxWidth()) {
-                            Text(person.label())
+                },
+                second = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) picker@{
+                        if (chosen != null) {
+                            if (wide) RecordForm(model, chosen)
+                            return@picker
                         }
+                        Heading(R.string.keepintouch_people)
+                        if (data.people.isEmpty()) Text(stringResource(R.string.keepintouch_none))
+                        data.people.forEach { person ->
+                            OutlinedButton(onClick = { model.choose(person.id) }, enabled = !model.busy, modifier = Modifier.fillMaxWidth()) {
+                                Text(person.label())
+                            }
+                        }
+                        TextButton(onClick = model::refresh, enabled = !model.busy) { Text(stringResource(R.string.keepintouch_refresh)) }
                     }
-                    TextButton(onClick = model::refresh, enabled = !model.busy) { Text(stringResource(R.string.keepintouch_refresh)) }
-                }
-            },
-        )
+                },
+            )
+        }
     }
 }
 
@@ -134,30 +147,25 @@ private fun PersonCard(
 }
 
 @Composable
-private fun RecordDialog(model: KeepInTouchViewModel, person: Person) {
-    AlertDialog(
-        onDismissRequest = { model.choose(null) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(stringResource(R.string.keepintouch_recording, person.label()), style = MaterialTheme.typography.titleMedium)
-                Button(enabled = !model.busy, onClick = { model.record(person.id, Choice.ME) }) { Text(stringResource(R.string.keepintouch_me)) }
-                Button(enabled = !model.busy, onClick = { model.record(person.id, Choice.THEM) }) { Text(stringResource(R.string.keepintouch_them)) }
-                OutlinedTextField(
-                    model.whenWritten, { model.whenWritten = it },
-                    label = { Text(stringResource(R.string.keepintouch_older)) },
-                )
-                model.error?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.error) }
-                val enabled = !model.busy && model.whenWritten.isNotBlank()
-                OutlinedButton(enabled = enabled, onClick = { model.record(person.id, Choice.ME, true) }) {
-                    Text(stringResource(R.string.keepintouch_past_me))
-                }
-                OutlinedButton(enabled = enabled, onClick = { model.record(person.id, Choice.THEM, true) }) {
-                    Text(stringResource(R.string.keepintouch_past_them))
-                }
-            }
-        },
-        confirmButton = { TextButton(onClick = { model.choose(null) }) { Text(stringResource(R.string.keepintouch_cancel)) } },
-    )
+private fun RecordForm(model: KeepInTouchViewModel, person: Person) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(stringResource(R.string.keepintouch_recording, person.label()), style = MaterialTheme.typography.titleMedium)
+        Button(enabled = !model.busy, onClick = { model.record(person.id, Choice.ME) }) { Text(stringResource(R.string.keepintouch_me)) }
+        Button(enabled = !model.busy, onClick = { model.record(person.id, Choice.THEM) }) { Text(stringResource(R.string.keepintouch_them)) }
+        OutlinedTextField(
+            model.whenWritten, { model.whenWritten = it },
+            label = { Text(stringResource(R.string.keepintouch_older)) },
+        )
+        model.error?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.error) }
+        val enabled = !model.busy && model.whenWritten.isNotBlank()
+        OutlinedButton(enabled = enabled, onClick = { model.record(person.id, Choice.ME, true) }) {
+            Text(stringResource(R.string.keepintouch_past_me))
+        }
+        OutlinedButton(enabled = enabled, onClick = { model.record(person.id, Choice.THEM, true) }) {
+            Text(stringResource(R.string.keepintouch_past_them))
+        }
+        TextButton(onClick = { model.choose(null) }) { Text(stringResource(R.string.keepintouch_cancel)) }
+    }
 }
 
 private fun FollowUpGroup.title() = when (this) {

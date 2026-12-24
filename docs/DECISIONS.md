@@ -4,6 +4,7 @@ Newest first. "Owner" means the product owner decided. "Technical" means Claude 
 
 | Date | Area | Decision | Decided by |
 | --- | --- | --- | --- |
+| 2026-12-24 | Keep in touch input (#163) | Open the turn form in the existing scrollable pane to avoid a separate dialog window on the cover. On wide screens the list remains alongside it. Back returns to the list before leaving the feature. | Technical |
 | 2026-12-24 | Keep in touch identity and storage (#163) | Use the Vault list for IDs and withConnection for each name, confirmed handle and reply handoff. Refresh on return and remove deleted IDs. Store only IDs, last timestamp and sender streak capped at three, pause flags and daily budget in the encrypted no-backup store. No names, usernames or message text are persisted. | Technical |
 | 2026-12-24 | Keep in touch suggestions (#163) | Pass sender-only turns to the follow-up planner. Never infer conversation content. Exclude two unanswered messages even after a long pause. Reserve five distinct slots per local date. Removing someone does not restore a spent slot. Snooze lasts to the same local time tomorrow. | Technical |
 | 2026-12-24 | Helpers work through their queues | The owner wants Codex and Gemini to keep working without waiting. Each takes its issues in order, one pull request per issue, and goes straight on to the next. | Owner |
