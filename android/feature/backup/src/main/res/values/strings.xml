@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="backup_title">Backup</string>
+    <string name="backup_back">Back</string>
+    <string name="backup_intro">Keep a copy of everyone in People, with their details and usernames. Photos, reminders, your style, results and settings aren\'t in it.</string>
+    <string name="backup_save_heading">Save a backup</string>
+    <string name="backup_password_note">Pick a password only you know. Without it, nobody can open the backup, and nobody can recover it for you.</string>
+    <string name="backup_password">Password (%1$d characters or more)</string>
+    <string name="backup_repeat">Password again</string>
+    <string name="backup_mismatch">These don\'t match yet.</string>
+    <string name="backup_save">Save backup</string>
+    <string name="backup_restore_heading">Restore</string>
+    <string name="backup_restore_note">Adds the people from a backup. Nobody who\'s already here is changed or combined with someone else.</string>
+    <string name="backup_pick">Choose a backup</string>
+    <string name="backup_restore_password">The backup\'s password</string>
+    <string name="backup_open">Open backup</string>
+    <string name="backup_put_away">Cancel</string>
+    <string name="backup_already_here">Already here: %1$d.</string>
+    <plurals name="backup_found">
+        <item quantity="one">This backup has %1$d person.</item>
+        <item quantity="other">This backup has %1$d people.</item>
+    </plurals>
+    <plurals name="backup_restore">
+        <item quantity="one">Add %1$d person</item>
+        <item quantity="other">Add %1$d people</item>
+    </plurals>
+    <string name="backup_saving">Saving your backup…</string>
+    <string name="backup_opening">Opening the backup…</string>
+    <string name="backup_restoring">Adding people: %1$d of %2$d. Keep this open.</string>
+    <plurals name="backup_saved">
+        <item quantity="one">Backup saved with %1$d person. Keep it somewhere off this phone, such as Google Drive.</item>
+        <item quantity="other">Backup saved with %1$d people. Keep it somewhere off this phone, such as Google Drive.</item>
+    </plurals>
+    <plurals name="backup_restored">
+        <item quantity="one">Added %1$d person.</item>
+        <item quantity="other">Added %1$d people.</item>
+    </plurals>
+    <plurals name="backup_usernames_skipped">
+        <item quantity="one">%1$d username was left out, because it belongs to someone here or was never confirmed.</item>
+        <item quantity="other">%1$d usernames were left out, because they belong to someone here or were never confirmed.</item>
+    </plurals>
+    <plurals name="backup_failed">
+        <item quantity="one">%1$d person couldn\'t be added. Try again.</item>
+        <item quantity="other">%1$d people couldn\'t be added. Try again.</item>
+    </plurals>
+    <string name="backup_nobody">There\'s nobody in People yet, so there\'s nothing to back up.</string>
+    <string name="backup_save_failed">The backup wasn\'t saved. Try another place, and delete the unfinished file.</string>
+    <string name="backup_people_unreadable">People can\'t be opened right now, so nothing was done.</string>
+    <string name="backup_too_big">There\'s more here than one backup can hold.</string>
+    <string name="backup_not_a_backup">This isn\'t a Parlance backup that this version can open.</string>
+    <string name="backup_file_unreadable">That file couldn\'t be read. Try again.</string>
+    <string name="backup_wrong_password">That\'s not the password, or the file is damaged.</string>
+</resources>
