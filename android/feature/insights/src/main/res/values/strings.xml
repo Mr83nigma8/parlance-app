@@ -1,0 +1,165 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="insights_title">X Insights</string>
+    <string name="insights_subtitle">See which photos and lines work for you</string>
+    <string name="insights_back">Back</string>
+
+    <!-- Two-sentence empty state explaining what to add first -->
+    <string name="insights_empty_heading">Nothing tracked yet</string>
+    <string name="insights_empty_body">Add a profile version first, like a photo set or bio, with the app and dates it was live. Then type in your likes, matches, replies, or dates to see rates and compare versions.</string>
+    <string name="insights_add_first_version">Add a version</string>
+
+    <!-- Unreadable encrypted store recovery -->
+    <string name="insights_unreadable_title">Saved insights could not be read</string>
+    <string name="insights_unreadable_body">Your saved file is locked or unreadable on this device, so Parlance did not overwrite it. Delete saved data to start fresh.</string>
+    <string name="insights_unreadable_reset">Delete saved data</string>
+
+    <!-- Transient notices -->
+    <string name="insights_notice_version_saved">Version saved on this phone.</string>
+    <string name="insights_notice_version_deleted">Version deleted.</string>
+    <string name="insights_notice_period_deleted">Live period removed.</string>
+    <string name="insights_notice_result_saved">Results saved on this phone.</string>
+    <string name="insights_notice_result_deleted">Result entry deleted.</string>
+    <string name="insights_notice_deleted_all">All insights data and its encryption key were deleted.</string>
+    <string name="insights_notice_save_failed">Could not save encrypted insights data on this device.</string>
+    <string name="insights_notice_delete_failed">Could not remove the insights file.</string>
+    <string name="insights_notice_dismiss">Dismiss</string>
+
+    <!-- Versions pane -->
+    <string name="insights_versions_heading">Versions</string>
+    <string name="insights_add_version">Add version</string>
+    <string name="insights_edit">Edit</string>
+    <string name="insights_delete">Delete</string>
+    <string name="insights_add_results">Add results</string>
+    <string name="insights_version_meta">%1$s · %2$s · %3$s</string>
+    <string name="insights_live_days_value">%1$s days live</string>
+    <string name="insights_period_ongoing">%1$s to today</string>
+    <string name="insights_period_range">%1$s to %2$s</string>
+
+    <!-- Asset kinds -->
+    <string name="insights_kind_photo_set">Photo set</string>
+    <string name="insights_kind_bio">Bio</string>
+    <string name="insights_kind_prompt_answers">Prompt answers</string>
+    <string name="insights_kind_opener_style">Opener style</string>
+
+    <!-- Provenance labels -->
+    <string name="insights_source_actual">Actual</string>
+    <string name="insights_source_user_reported">Reported by you</string>
+    <string name="insights_source_estimated">Estimated</string>
+    <string name="insights_sources_prefix">Source: %1$s</string>
+    <string name="insights_sources_mixed_prefix">Mixed sources: %1$s</string>
+    <string name="insights_sources_none">Source: none yet</string>
+
+    <!-- Version editor form -->
+    <string name="insights_version_form_new">New version</string>
+    <string name="insights_version_form_edit">Edit version</string>
+    <string name="insights_version_kind_label">What changed</string>
+    <string name="insights_version_name_label">Version name</string>
+    <string name="insights_version_name_hint">e.g. Outdoor lead photo</string>
+    <string name="insights_version_app_label">App</string>
+    <string name="insights_version_app_hint">Hinge, Tinder, Bumble…</string>
+    <string name="insights_version_periods_label">When it was live</string>
+    <string name="insights_period_start_label">Start date (YYYY-MM-DD)</string>
+    <string name="insights_period_end_label">End date (blank = still live)</string>
+    <string name="insights_period_source_label">Date source</string>
+    <string name="insights_add_period">Add live period</string>
+    <string name="insights_remove_period">Remove period</string>
+    <string name="insights_save">Save</string>
+    <string name="insights_cancel">Cancel</string>
+
+    <!-- Version validation errors -->
+    <string name="insights_error_missing_name">Enter a name for this version.</string>
+    <string name="insights_error_missing_app">Enter which app this version ran on.</string>
+    <string name="insights_error_missing_period">Add at least one live period.</string>
+    <string name="insights_error_invalid_date">Use YYYY-MM-DD for dates (for example 2026-12-01).</string>
+    <string name="insights_error_end_before_start">End date cannot be earlier than start date.</string>
+
+    <!-- Result editor form -->
+    <string name="insights_result_form_new">Add results</string>
+    <string name="insights_result_form_edit">Edit results</string>
+    <string name="insights_result_period_hint">Leave a field blank if you did not count it. Type 0 when you measured zero.</string>
+    <string name="insights_result_from_label">From date (YYYY-MM-DD)</string>
+    <string name="insights_result_until_label">To date (YYYY-MM-DD)</string>
+    <string name="insights_result_source_label">Where these numbers came from</string>
+    <string name="insights_metric_likes">Likes</string>
+    <string name="insights_metric_matches">Matches</string>
+    <string name="insights_metric_conversations">Conversations started</string>
+    <string name="insights_metric_dates">Dates</string>
+    <string name="insights_metric_replies">Replies</string>
+    <string name="insights_metric_messages_sent">Messages sent</string>
+
+    <!-- Result validation errors -->
+    <string name="insights_error_outside_live">Result dates must overlap when this version was live.</string>
+    <string name="insights_error_invalid_number">Counts must be whole numbers of 0 or more.</string>
+    <string name="insights_error_no_counts">Type at least one count before saving.</string>
+
+    <!-- Report card -->
+    <string name="insights_report_heading">Report</string>
+    <string name="insights_report_select_prompt">Pick a version to see its report.</string>
+    <string name="insights_report_no_results">No results recorded for this version yet.</string>
+    <string name="insights_report_exposure_line">%1$s days live · %2$s</string>
+    <string name="insights_report_reply_rate_title">Reply rate</string>
+    <string name="insights_report_reply_rate_value">%1$s (%2$d of %3$d sent) · 95%% range %4$s–%5$s</string>
+    <string name="insights_report_replies_exceed_sent">Replies are higher than messages sent. Check those counts to see a reply rate.</string>
+    <string name="insights_report_metric_rate">%1$d total · %2$s/day (estimated from %3$s)</string>
+    <string name="insights_report_metric_count_only">%1$d total · %2$s</string>
+    <string name="insights_entries_heading">Recorded results</string>
+    <string name="insights_entry_outside_live">Outside live dates (not counted)</string>
+    <string name="insights_entry_summary_item">%1$s: %2$d</string>
+
+    <!-- Compare card -->
+    <string name="insights_compare_heading">Compare two versions</string>
+    <string name="insights_compare_need_two">Add at least two versions to compare them.</string>
+    <string name="insights_compare_baseline_label">Baseline (A)</string>
+    <string name="insights_compare_candidate_label">Candidate (B)</string>
+    <string name="insights_compare_metric_label">Compare</string>
+    <string name="insights_target_reply_rate">Reply rate</string>
+    <string name="insights_target_matches">Matches / day</string>
+    <string name="insights_target_likes">Likes / day</string>
+    <string name="insights_target_conversations">Conversations / day</string>
+    <string name="insights_target_dates">Dates / day</string>
+    <string name="insights_target_replies">Replies / day</string>
+    <string name="insights_target_messages">Messages / day</string>
+    <string name="insights_compare_rates_line">Baseline %1$s vs. Candidate %2$s</string>
+    <string name="insights_compare_caveat">A difference may have another cause, like timing or app changes. Parlance never promises more matches.</string>
+
+    <!-- Comparison verdicts -->
+    <string name="insights_verdict_better">Better</string>
+    <string name="insights_verdict_worse">Worse</string>
+    <string name="insights_verdict_no_clear">No clear difference</string>
+    <string name="insights_verdict_not_enough">Not enough data</string>
+
+    <!-- Comparison reasons -->
+    <string name="insights_reason_missing">Missing measurements for one or both versions.</string>
+    <string name="insights_reason_different_contexts">Compare two versions of the same type on the same app.</string>
+    <string name="insights_reason_overlapping">Their live dates overlap, so results cannot be separated cleanly.</string>
+    <string name="insights_reason_short_exposure">Too few live days yet (need at least 7 days each).</string>
+    <string name="insights_reason_short_exposure_days">Too few live days yet — need about %1$d more days.</string>
+    <string name="insights_reason_small_sample">Sample is still too small for a reliable comparison.</string>
+    <string name="insights_reason_small_sample_trials">Need at least %1$d more sent messages for a reliable reply-rate check.</string>
+    <string name="insights_reason_small_effect">The difference is smaller than the minimum threshold.</string>
+    <string name="insights_reason_uncertain">The ranges still overlap, so the gap could be chance.</string>
+    <string name="insights_reason_higher_rate">Candidate rate is clearly higher than baseline.</string>
+    <string name="insights_reason_lower_rate">Candidate rate is clearly lower than baseline.</string>
+
+    <!-- Comparison advice -->
+    <string name="insights_advice_keep_candidate">Advice: Keep the candidate version.</string>
+    <string name="insights_advice_keep_baseline">Advice: Keep the baseline version.</string>
+    <string name="insights_advice_keep_measuring">Advice: Keep measuring before deciding.</string>
+    <string name="insights_advice_check_inputs">Advice: Check that both versions share the same app, type, non-overlapping dates, and counts.</string>
+
+    <!-- Data management & privacy note -->
+    <string name="insights_privacy_note">Stored encrypted on this phone only. Nothing is sent to Gemini or any server.</string>
+    <string name="insights_delete_all">Delete all insights data</string>
+
+    <!-- Delete confirmation dialogs -->
+    <string name="insights_confirm_delete_version_title">Delete this version?</string>
+    <string name="insights_confirm_delete_version_body">This removes \"%1$s\" and its recorded results from this phone.</string>
+    <string name="insights_confirm_delete_period_title">Remove this live period?</string>
+    <string name="insights_confirm_delete_period_body">Results outside the remaining live dates will no longer be counted.</string>
+    <string name="insights_confirm_delete_result_title">Delete this result entry?</string>
+    <string name="insights_confirm_delete_result_body">This removes the recorded counts for %1$s to %2$s.</string>
+    <string name="insights_confirm_delete_all_title">Delete all insights data?</string>
+    <string name="insights_confirm_delete_all_body">This permanently removes every version, result, the encrypted file, and its encryption key.</string>
+    <string name="insights_confirm_delete_button">Delete</string>
+</resources>
