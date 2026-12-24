@@ -230,7 +230,7 @@ internal class ChatAreaView(context: Context, private val actions: Actions) : Fr
         minHeight = dp(BUTTON_HEIGHT_DP)
         minWidth = dp(BUTTON_MIN_WIDTH_DP)
         setPadding(dp(16), 0, dp(16), 0)
-        setTextColor(if (filled) Color.WHITE else accent)
+        setTextColor(if (filled) context.getColor(R.color.assist_bubble) else accent)
         background = GradientDrawable().apply {
             cornerRadius = dp(BUTTON_HEIGHT_DP / 2).toFloat()
             if (filled) {
