@@ -29,6 +29,7 @@ import androidx.window.layout.FoldingFeature
 import androidx.window.layout.WindowInfoTracker
 import app.parlance.core.designsystem.adaptive.PaneLayout
 import app.parlance.core.designsystem.adaptive.currentPaneLayout
+import app.parlance.core.designsystem.header.ScreenHeader
 import app.parlance.core.pose.PoseInstructionType
 import java.util.Locale
 
@@ -119,11 +120,6 @@ internal fun PoseContent(
     }
     val controls: @Composable (Modifier) -> Unit = { area ->
         Column(area.verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            app.parlance.core.designsystem.header.ScreenHeader(
-                title = stringResource(R.string.pose_title),
-                onBack = ::back,
-                backDescription = stringResource(R.string.pose_back),
-            )
             model.notice?.let { Text(stringResource(it)) }
             when {
                 review != null -> {
@@ -137,17 +133,33 @@ internal fun PoseContent(
             }
         }
     }
+    val header: @Composable () -> Unit = {
+        ScreenHeader(stringResource(R.string.pose_title), onBack = ::back, backDescription = stringResource(R.string.pose_back))
+    }
     val area = modifier.fillMaxSize().safeDrawingPadding()
-    if (!tabletop && currentPaneLayout() == PaneLayout.TWO_PANE) {
-        Row(area.testTag("wide")) {
-            preview(Modifier.weight(1f).fillMaxHeight())
-            controls(Modifier.weight(1f).fillMaxHeight())
+    if (tabletop) {
+        // Two equal halves, so the fold falls between the picture and the buttons.
+        Column(area.testTag("tabletop")) {
+            Column(Modifier.weight(1f)) {
+                header()
+                preview(Modifier.weight(1f).fillMaxWidth())
+            }
+            Spacer(Modifier.height(24.dp))
+            controls(Modifier.weight(1f).fillMaxWidth())
         }
     } else {
-        Column(area.testTag(if (tabletop) "tabletop" else "single")) {
-            preview(Modifier.weight(1f).fillMaxWidth())
-            if (tabletop) Spacer(Modifier.height(24.dp))
-            controls(Modifier.weight(1f).fillMaxWidth())
+        val wide = currentPaneLayout() == PaneLayout.TWO_PANE
+        Column(area.testTag(if (wide) "wide" else "single")) {
+            header()
+            if (wide) {
+                Row(Modifier.weight(1f)) {
+                    preview(Modifier.weight(1f).fillMaxHeight())
+                    controls(Modifier.weight(1f).fillMaxHeight())
+                }
+            } else {
+                preview(Modifier.weight(1f).fillMaxWidth())
+                controls(Modifier.weight(1f).fillMaxWidth())
+            }
         }
     }
 }

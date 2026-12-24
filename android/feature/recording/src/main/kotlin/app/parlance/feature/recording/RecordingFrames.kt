@@ -4,12 +4,6 @@ import android.content.ComponentCallbacks2
 import android.content.Context
 import android.content.res.Configuration
 import android.graphics.Bitmap
-import android.graphics.ImageFormat
-import android.media.Image
-import android.media.MediaCodec
-import android.media.MediaCodecInfo
-import android.media.MediaExtractor
-import android.media.MediaFormat
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.SystemClock
@@ -22,11 +16,9 @@ import app.parlance.core.gateway.ChatReadLimits
 import app.parlance.core.photoquality.ArgbImage
 import java.io.ByteArrayOutputStream
 import java.io.Closeable
-import java.nio.ByteBuffer
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
@@ -59,8 +51,8 @@ sealed interface FramesResult {
  *
  * Estimated retained memory for a full 1080×2400 recording (in memory only, nothing written to disk):
  * - [USUAL] (30 frames): ~9.7 MB `RGB_565` thumbnails (270×600) + ~6–10 MB JPEGs ≈ 16–20 MB.
- * - [WHOLE_CONVERSATION] (80 frames): ~11.5 MB `RGB_565` thumbnails (180×400) + ~9–15 MB JPEGs ≈ 20–27 MB
- *   (down from ~52 MB `ARGB_8888` thumbnails + ~16–28 MB JPEGs ≈ 68–80 MB previously, plus recycled full frames).
+ * - [WHOLE_CONVERSATION] (80 frames): ~11.5 MB `RGB_565` thumbnails (180×400), plus JPEGs at the usual size, so small
+ *   text on the inner screen stays readable (down from ~52 MB of `ARGB_8888` thumbnails, plus the JPEGs).
  */
 enum class FrameLimits(
     val maxDurationMs: Long,
@@ -87,9 +79,9 @@ enum class FrameLimits(
         maxDurationMs = 10 * 60_000L,
         maxFrames = 80,
         maxLooks = 1_200,
-        maxShortSide = 900,
-        maxLongSide = 2000,
-        jpegQuality = 78,
+        maxShortSide = 1080,
+        maxLongSide = 2400,
+        jpegQuality = 80,
         thumbnailWidth = 180,
     ),
 }
@@ -229,9 +221,6 @@ internal class PhoneRecordingFrames(
         elapsedMs: () -> Long,
     ): FramesResult? {
         var source: VideoSource? = null
-        val completionHandle = currentCoroutineContext()[Job]?.invokeOnCompletion { cause ->
-            if (cause != null) source?.cancel()
-        }
         return try {
             source = opener(video)
             source.use { FrameChooser.choose(it, limits, onProgress, pressure, onSecondsLeft, elapsedMs) }
@@ -245,270 +234,8 @@ internal class PhoneRecordingFrames(
             FramesResult.Unreadable
         } catch (_: LinkageError) {
             FramesResult.Unreadable
-        } finally {
-            completionHandle?.dispose()
         }
     }
-}
-
-/**
- * Forward sequential video decoder using `MediaExtractor` + `MediaCodec` (video track only).
- * Avoids a full keyframe seek on every look timestamp when reading a long recording in order.
- *
- * Awaiting physical-device verification of codec speed and memory across Galaxy Z Fold8 recordings.
- */
-private class SequentialCodecSource(context: Context, video: Uri) : VideoSource {
-    private val extractor = MediaExtractor()
-    private val codec: MediaCodec
-    private val rotation: Int
-    override val durationMs: Long
-    override val width: Int
-    override val height: Int
-
-    @Volatile
-    private var cancelled = false
-    private var inputDone = false
-    private var outputDone = false
-    private var lastPtsUs = Long.MIN_VALUE
-    private var lastBitmap: Bitmap? = null
-    private var lastWidth = 0
-    private var lastHeight = 0
-
-    init {
-        var startedCodec: MediaCodec? = null
-        try {
-            extractor.setDataSource(context, video, null)
-            var trackIndex = -1
-            var trackFormat: MediaFormat? = null
-            for (i in 0 until extractor.trackCount) {
-                val format = extractor.getTrackFormat(i)
-                val mime = format.getString(MediaFormat.KEY_MIME) ?: continue
-                if (mime.startsWith("video/")) {
-                    trackIndex = i
-                    trackFormat = format
-                    break
-                }
-            }
-            require(trackIndex >= 0 && trackFormat != null) { "No video track" }
-            extractor.selectTrack(trackIndex)
-            val mime = checkNotNull(trackFormat.getString(MediaFormat.KEY_MIME))
-            durationMs = if (trackFormat.containsKey(MediaFormat.KEY_DURATION)) {
-                trackFormat.getLong(MediaFormat.KEY_DURATION) / 1_000L
-            } else {
-                0L
-            }
-            val rawW = if (trackFormat.containsKey(MediaFormat.KEY_WIDTH)) trackFormat.getInteger(MediaFormat.KEY_WIDTH) else 0
-            val rawH = if (trackFormat.containsKey(MediaFormat.KEY_HEIGHT)) trackFormat.getInteger(MediaFormat.KEY_HEIGHT) else 0
-            rotation = if (trackFormat.containsKey(MediaFormat.KEY_ROTATION)) {
-                ((trackFormat.getInteger(MediaFormat.KEY_ROTATION) % 360) + 360) % 360
-            } else {
-                0
-            }
-            val sideways = rotation == 90 || rotation == 270
-            width = if (sideways) rawH else rawW
-            height = if (sideways) rawW else rawH
-
-            trackFormat.setInteger(
-                MediaFormat.KEY_COLOR_FORMAT,
-                MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Flexible,
-            )
-            startedCodec = MediaCodec.createDecoderByType(mime).apply {
-                configure(trackFormat, null, null, 0)
-                start()
-            }
-            codec = startedCodec
-        } catch (failure: Throwable) {
-            try {
-                startedCodec?.release()
-            } catch (_: Exception) {
-            }
-            try {
-                extractor.release()
-            } catch (_: Exception) {
-            }
-            throw failure
-        }
-    }
-
-    override fun cancel() {
-        cancelled = true
-    }
-
-    override fun frameAt(timeMs: Long, width: Int, height: Int): Bitmap? {
-        if (cancelled) return null
-        val targetUs = timeMs * 1_000L
-        // Reuse the cached frame if already positioned past it during a tiny step.
-        val cached = lastBitmap
-        if (cached != null && !cached.isRecycled && lastPtsUs >= targetUs && lastWidth == width && lastHeight == height &&
-            (lastPtsUs - targetUs) <= REUSE_WINDOW_US
-        ) {
-            return cached.copy(Bitmap.Config.ARGB_8888, false)
-        }
-        // Only seek when moving backward (e.g. phase 2 high-res extraction) or jumping far ahead.
-        if (lastPtsUs == Long.MIN_VALUE || targetUs < lastPtsUs || (targetUs - lastPtsUs) > FORWARD_SEEK_GAP_US) {
-            extractor.seekTo(targetUs, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
-            codec.flush()
-            inputDone = false
-            outputDone = false
-            lastPtsUs = Long.MIN_VALUE
-            recycleCache()
-        }
-
-        val info = MediaCodec.BufferInfo()
-        var bestFrame: Bitmap? = null
-        var tries = 0
-        while (!outputDone && !cancelled && tries < MAX_DECODE_ITERATIONS) {
-            tries++
-            if (!inputDone) {
-                val inputIndex = codec.dequeueInputBuffer(DEQUEUE_TIMEOUT_US)
-                if (inputIndex >= 0) {
-                    val inputBuffer: ByteBuffer? = codec.getInputBuffer(inputIndex)
-                    val sampleSize = if (inputBuffer != null) extractor.readSampleData(inputBuffer, 0) else -1
-                    if (sampleSize < 0) {
-                        codec.queueInputBuffer(inputIndex, 0, 0, 0L, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
-                        inputDone = true
-                    } else {
-                        val ptsUs = extractor.sampleTime.coerceAtLeast(0L)
-                        codec.queueInputBuffer(inputIndex, 0, sampleSize, ptsUs, 0)
-                        extractor.advance()
-                    }
-                }
-            }
-
-            val outputIndex = codec.dequeueOutputBuffer(info, DEQUEUE_TIMEOUT_US)
-            if (outputIndex >= 0) {
-                val ptsUs = info.presentationTimeUs
-                val reached = ptsUs >= targetUs || (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0
-                try {
-                    if (reached && info.size > 0 && !cancelled) {
-                        val image = codec.getOutputImage(outputIndex)
-                        if (image != null) {
-                            try {
-                                bestFrame = yuvImageToBitmap(image, width, height, rotation)
-                                lastPtsUs = ptsUs
-                            } finally {
-                                image.close()
-                            }
-                        }
-                    }
-                } finally {
-                    codec.releaseOutputBuffer(outputIndex, false)
-                }
-                if ((info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) {
-                    outputDone = true
-                }
-                if (bestFrame != null) {
-                    updateCache(bestFrame, width, height)
-                    return bestFrame.copy(Bitmap.Config.ARGB_8888, false)
-                }
-            } else if (outputIndex == MediaCodec.INFO_TRY_AGAIN_LATER && inputDone) {
-                break
-            }
-        }
-        return null
-    }
-
-    private fun updateCache(bitmap: Bitmap, width: Int, height: Int) {
-        if (lastBitmap !== bitmap) {
-            recycleCache()
-        }
-        lastBitmap = bitmap
-        lastWidth = width
-        lastHeight = height
-    }
-
-    private fun recycleCache() {
-        lastBitmap?.let { if (!it.isRecycled) it.recycle() }
-        lastBitmap = null
-    }
-
-    override fun close() {
-        cancelled = true
-        recycleCache()
-        try {
-            codec.stop()
-        } catch (_: Exception) {
-        }
-        try {
-            codec.release()
-        } catch (_: Exception) {
-        }
-        try {
-            extractor.release()
-        } catch (_: Exception) {
-        }
-    }
-
-    private companion object {
-        const val DEQUEUE_TIMEOUT_US = 10_000L
-        const val REUSE_WINDOW_US = 80_000L
-        const val FORWARD_SEEK_GAP_US = 5_000_000L
-        const val MAX_DECODE_ITERATIONS = 1_500
-    }
-}
-
-/** Converts a `YUV_420_888` [Image] directly into a downscaled, rotated `ARGB_8888` bitmap. */
-private fun yuvImageToBitmap(image: Image, targetW: Int, targetH: Int, rotation: Int): Bitmap? {
-    if (image.format != ImageFormat.YUV_420_888 || image.planes.size < 3) return null
-    val crop = image.cropRect
-    val srcW = crop.width().coerceAtLeast(1)
-    val srcH = crop.height().coerceAtLeast(1)
-    val outW = targetW.coerceAtLeast(1)
-    val outH = targetH.coerceAtLeast(1)
-    val sideways = rotation == 90 || rotation == 270
-    val unrotatedW = if (sideways) outH else outW
-    val unrotatedH = if (sideways) outW else outH
-
-    val yPlane = image.planes[0]
-    val uPlane = image.planes[1]
-    val vPlane = image.planes[2]
-    val yBuf = yPlane.buffer
-    val uBuf = uPlane.buffer
-    val vBuf = vPlane.buffer
-    val yRowStride = yPlane.rowStride
-    val yPixStride = yPlane.pixelStride
-    val uRowStride = uPlane.rowStride
-    val uPixStride = uPlane.pixelStride
-    val vRowStride = vPlane.rowStride
-    val vPixStride = vPlane.pixelStride
-    val yCap = yBuf.limit()
-    val uCap = uBuf.limit()
-    val vCap = vBuf.limit()
-
-    val pixels = IntArray(outW * outH)
-    for (dy in 0 until unrotatedH) {
-        val sy = (crop.top + (dy.toLong() * srcH / unrotatedH).toInt()).coerceIn(0, image.height - 1)
-        val csy = sy / 2
-        val yRow = sy * yRowStride
-        val uRow = csy * uRowStride
-        val vRow = csy * vRowStride
-        for (dx in 0 until unrotatedW) {
-            val sx = (crop.left + (dx.toLong() * srcW / unrotatedW).toInt()).coerceIn(0, image.width - 1)
-            val csx = sx / 2
-            val yIdx = (yRow + sx * yPixStride).coerceIn(0, yCap - 1)
-            val uIdx = (uRow + csx * uPixStride).coerceIn(0, uCap - 1)
-            val vIdx = (vRow + csx * vPixStride).coerceIn(0, vCap - 1)
-
-            val yVal = (yBuf.get(yIdx).toInt() and 0xFF) - 16
-            val uVal = (uBuf.get(uIdx).toInt() and 0xFF) - 128
-            val vVal = (vBuf.get(vIdx).toInt() and 0xFF) - 128
-
-            val c = (yVal.coerceAtLeast(0)) * 298
-            val r = ((c + 409 * vVal + 128) shr 8).coerceIn(0, 255)
-            val g = ((c - 100 * uVal - 208 * vVal + 128) shr 8).coerceIn(0, 255)
-            val b = ((c + 516 * uVal + 128) shr 8).coerceIn(0, 255)
-            val argb = (0xFF shl 24) or (r shl 16) or (g shl 8) or b
-
-            val dstIndex = when (rotation) {
-                90 -> dx * outW + (outW - 1 - dy)
-                180 -> (outH - 1 - dy) * outW + (outW - 1 - dx)
-                270 -> (outH - 1 - dx) * outW + dy
-                else -> dy * outW + dx
-            }
-            pixels[dstIndex] = argb
-        }
-    }
-    return Bitmap.createBitmap(pixels, outW, outH, Bitmap.Config.ARGB_8888)
 }
 
 /** Android's own frame grabber, which turns rotated videos upright. Used as a reliable fallback. */

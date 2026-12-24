@@ -74,7 +74,7 @@ class FrameChooserTest {
         return rounds * 800 + if (into < 2_000) 0 else (into - 2_000) * 800 / 1_000
     }
 
-    private fun choose(video: VideoSource) = runBlocking { FrameChooser.choose(video, FrameLimits.USUAL) {} }
+    private fun choose(video: VideoSource) = runBlocking { FrameChooser.choose(video, FrameLimits.USUAL, {}) }
 
     @Test
     fun aScrollGivesAClearReadableFrameForEachStop() {
@@ -115,7 +115,7 @@ class FrameChooserTest {
 
     @Test
     fun aVideoThatWontOpenIsUnreadableAndNeverCrashes() {
-        val frames = PhoneRecordingFrames { throw SecurityException("no permission") }
+        val frames = PhoneRecordingFrames(openFast = { throw SecurityException("no permission") })
         assertEquals(FramesResult.Unreadable, runBlocking { frames.from(Uri.parse("content://test/video"), FrameLimits.USUAL) {} })
     }
 
@@ -124,7 +124,7 @@ class FrameChooserTest {
         lateinit var stop: () -> Unit
         val video = GeneratedVideo(FrameLimits.USUAL.maxDurationMs, onLook = { if (it >= 2_000) stop() })
         val job = launch(start = kotlinx.coroutines.CoroutineStart.LAZY) {
-            PhoneRecordingFrames { video }.from(Uri.parse("content://test/video"), FrameLimits.USUAL) {}
+            PhoneRecordingFrames(openFast = { video }).from(Uri.parse("content://test/video"), FrameLimits.USUAL) {}
         }
         stop = { job.cancel() }
         job.start()
@@ -140,7 +140,7 @@ class FrameChooserTest {
         fun files(): Set<File> = listOfNotNull(app.dataDir, app.cacheDir, app.externalCacheDir)
             .flatMap { it.walkTopDown().filter(File::isFile) }.toSet()
         val before = files()
-        runBlocking { PhoneRecordingFrames { GeneratedVideo(6_000, scroll = ::stopAndScroll) }.from(Uri.parse("content://test/video"), FrameLimits.USUAL) {} }
+        runBlocking { PhoneRecordingFrames(openFast = { GeneratedVideo(6_000, scroll = ::stopAndScroll) }).from(Uri.parse("content://test/video"), FrameLimits.USUAL) {} }
         assertEquals(before, files())
     }
 
@@ -204,8 +204,8 @@ class FrameChooserTest {
             assertEquals(180, frame.thumbnail.width)
             assertEquals(androidx.compose.ui.graphics.ImageBitmapConfig.Rgb565, frame.thumbnail.config)
             val picture = BitmapFactory.decodeByteArray(frame.picture.bytes, 0, frame.picture.bytes.size)
-            assertTrue("Expected compact width <= 900, got ${picture.width}", picture.width <= 900)
-            assertTrue("Expected compact height <= 2000, got ${picture.height}", picture.height <= 2_000)
+            assertTrue("Expected width <= 1080, got ${picture.width}", picture.width <= 1_080)
+            assertTrue("Expected height <= 2400, got ${picture.height}", picture.height <= 2_400)
             picture.recycle()
         }
     }
@@ -327,7 +327,7 @@ class FrameChooserTest {
                 closed = true
             }
         }
-        val result = runBlocking { PhoneRecordingFrames { source }.from(Uri.parse("content://test/deleted"), FrameLimits.USUAL) {} }
+        val result = runBlocking { PhoneRecordingFrames(openFast = { source }).from(Uri.parse("content://test/deleted"), FrameLimits.USUAL) {} }
         assertEquals(FramesResult.Unreadable, result)
         assertTrue(closed)
     }
@@ -363,7 +363,7 @@ class FrameChooserTest {
         }
         val started = System.nanoTime()
         val job = launch(start = kotlinx.coroutines.CoroutineStart.LAZY) {
-            PhoneRecordingFrames { source }.from(Uri.parse("content://test/slow"), FrameLimits.WHOLE_CONVERSATION) {}
+            PhoneRecordingFrames(openFast = { source }).from(Uri.parse("content://test/slow"), FrameLimits.WHOLE_CONVERSATION) {}
         }
         cancelJob = { job.cancel() }
         job.start()

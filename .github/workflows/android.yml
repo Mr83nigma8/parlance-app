@@ -169,7 +169,7 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-      # Claude reads the log but can't open artifact downloads, so pull requests also print one small sheet per screen size (<= 400 KB total).
+      # Claude reads the log but can't open artifact downloads, so pull requests also print one small sheet per screen size (about 1.2 MB at most).
       - name: Print a contact sheet of the screens
         working-directory: android
         if: ${{ !cancelled() && github.event_name == 'pull_request' }}
@@ -180,15 +180,15 @@ jobs:
           all=(app/build/screens/*.png)
           [ "${#all[@]}" -gt 0 ] || exit 0
           command -v montage >/dev/null || { sudo apt-get update -qq; sudo apt-get install -y -qq imagemagick >/dev/null; }
-          # Budget 400 KB total across all three sheets (~96 KB JPEG per sheet -> <= 390 KB base64 total).
-          max_jpeg_bytes=96000
+          # Large enough to read the text.
+          max_jpeg_bytes=300000
           for size in cover sideways inner; do
             pictures=(app/build/screens/"${size}"-*.png)
             [ "${#pictures[@]}" -gt 0 ] || continue
             tile="7x"
             [ "$size" = "sideways" ] && tile="4x"
             out="$RUNNER_TEMP/sheet-${size}.jpg"
-            for spec in "240 68" "200 62" "170 55" "140 48" "120 42"; do
+            for spec in "300 70" "240 68" "200 62" "170 55" "140 48" "120 42"; do
               read -r width quality <<<"$spec"
               montage "${pictures[@]}" -resize "${width}x" -tile "$tile" -geometry +4+4 -background white -quality "$quality" "$out"
               bytes="$(wc -c < "$out")"

@@ -324,6 +324,13 @@ class RecordingViewModel @Inject constructor(
                 .filter { seen.add(it) || it.length <= SHORT_MESSAGE }
         }
 
+    /** A few to check, taken from the whole chat: the sides can be mixed up in only one part of it. */
+    internal val ownExamples: List<String>
+        get() {
+            val mine = ownMessages
+            return mine.chunked(maxOf(1, (mine.size + STYLE_EXAMPLES - 1) / STYLE_EXAMPLES)).map { part -> part.maxBy { it.length } }
+        }
+
     internal fun onSwapSides() {
         sidesSwapped = !sidesSwapped
     }
@@ -478,7 +485,10 @@ class RecordingViewModel @Inject constructor(
                     }
                 }
             }
+            // He may have moved on to someone else, whose details have the same numbers.
+            if (person?.id != chosen.id) return@launch
             update(id) {
+                if (it.text != offer.text) return@update it
                 when (saved.exceptionOrNull()) {
                     null -> it.copy(status = DetailStatus.SAVED)
                     is ChannelLinkedElsewhereException, is ChannelAlreadyLinkedException ->
@@ -486,7 +496,7 @@ class RecordingViewModel @Inject constructor(
                     else -> it.copy(status = DetailStatus.OFFERED, error = DetailError.FAILED)
                 }
             }
-            if (saved.isSuccess && offer.kind == ProfileDetailKind.NAME && person?.id == chosen.id) {
+            if (saved.isSuccess && offer.kind == ProfileDetailKind.NAME) {
                 person = chosen.copy(name = offer.text)
             }
         }
@@ -582,6 +592,7 @@ class RecordingViewModel @Inject constructor(
         const val ADULT = 18
         private const val MAX_QUOTE = 60
         private const val SHORT_MESSAGE = 12
+        private const val STYLE_EXAMPLES = 6
         private const val MAX_PLATFORM_LENGTH = 60
 
         fun ageIn(text: String): Int? = Regex("[0-9]{1,3}").find(text)?.value?.toInt()

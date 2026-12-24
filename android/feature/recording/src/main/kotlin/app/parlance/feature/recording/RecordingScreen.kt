@@ -75,6 +75,7 @@ object RecordingTags {
     const val USE_CHAT = "recording_use_chat"
     const val LEARN_STYLE = "recording_learn_style"
     const val SWAP_SIDES = "recording_swap_sides"
+    const val STYLE_UNSURE = "recording_style_unsure"
     const val DETAILS = "recording_details"
     const val OPEN_SETTINGS = "recording_open_settings"
 
@@ -370,13 +371,21 @@ private fun StyleReadyStep(viewModel: RecordingViewModel, onLearn: () -> Unit) {
         text = pluralStringResource(R.plurals.recording_chat_ready, all, all),
         style = MaterialTheme.typography.titleMedium,
     )
+    val unsure = viewModel.chat?.unsureSenders ?: 0
+    if (unsure > 0) {
+        Text(
+            text = pluralStringResource(R.plurals.recording_style_unsure, unsure, unsure),
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.testTag(RecordingTags.STYLE_UNSURE),
+        )
+    }
     if (mine.isEmpty()) {
         Text(text = stringResource(R.string.recording_style_none), style = MaterialTheme.typography.bodyLarge)
     } else {
         Text(text = stringResource(R.string.recording_style_check), style = MaterialTheme.typography.bodyLarge)
         OutlinedCard(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                mine.sortedByDescending { it.length }.take(STYLE_EXAMPLES).forEach {
+                viewModel.ownExamples.forEach {
                     Text(text = "“$it”", style = MaterialTheme.typography.bodyMedium, maxLines = 3, overflow = TextOverflow.Ellipsis)
                 }
             }
@@ -394,8 +403,6 @@ private fun StyleReadyStep(viewModel: RecordingViewModel, onLearn: () -> Unit) {
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
 }
-
-private const val STYLE_EXAMPLES = 4
 
 @Composable
 private fun ChoosePersonStep(viewModel: RecordingViewModel) {
