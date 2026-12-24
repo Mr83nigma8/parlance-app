@@ -54,5 +54,8 @@ internal class DashboardPeople(private val vault: ConnectionVault) {
     } catch (locked: Exception) {
         // A locked or damaged vault. Its errors never reach a log from here.
         null
+    } catch (unavailable: LinkageError) {
+        // SQLCipher's native library couldn't load. The rest of the dashboard still works.
+        null
     }
 }
