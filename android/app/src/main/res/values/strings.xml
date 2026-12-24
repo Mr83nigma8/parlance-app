@@ -7,4 +7,6 @@
     <string name="home_photos">Photos</string>
     <string name="home_dates">Date ideas</string>
     <string name="home_voice">Your style</string>
+    <string name="home_chat_check">Chat check</string>
+    <string name="home_insights">What works</string>
 </resources>
