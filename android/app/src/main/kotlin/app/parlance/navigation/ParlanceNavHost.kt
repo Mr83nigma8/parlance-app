@@ -131,7 +131,7 @@ fun ParlanceNavHost(
                 }
                 // His own photos (issue #140).
                 PhotosRoute -> NavEntry(key) {
-                    PhotosScreen(onBack = goBack)
+                    PhotosScreen(onBack = goBack, onOpenSettings = openSettings)
                 }
                 // Screen recordings (issue #118). Leaving it forgets the frames.
                 is RecordingRoute -> NavEntry(key) {
