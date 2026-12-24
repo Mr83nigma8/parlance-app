@@ -185,6 +185,23 @@ class TopicsScreenTest {
         composeRule.onNodeWithTag(TopicsTags.PERSON_MATCHED_TEXT).performScrollTo().assertIsDisplayed()
     }
 
+    @Test
+    @Config(qualifiers = COVER)
+    fun copyPromptMarksClipboardClipAsSensitive() {
+        show()
+        val firstPrompt = viewModel.suggestions.first()
+        composeRule.onNodeWithTag(TopicsTags.copyButton(firstPrompt.id)).performScrollTo().performClick()
+        composeRule.waitForIdle()
+
+        val clipboard = RuntimeEnvironment.getApplication().getSystemService(android.content.ClipboardManager::class.java)
+        val clip = checkNotNull(clipboard?.primaryClip)
+        assertEquals(firstPrompt.text, clip.getItemAt(0).text.toString())
+        assertTrue(
+            "Copied topic prompts must be marked sensitive on Android 13+",
+            clip.description.extras?.getBoolean(android.content.ClipDescription.EXTRA_IS_SENSITIVE) == true,
+        )
+    }
+
     private fun hostHandlesFoldAndUnfoldLikeMainActivity() {
         val context = RuntimeEnvironment.getApplication()
         val packageManager = context.packageManager

@@ -78,6 +78,10 @@ internal class StudioViewModel @Inject constructor(@param:ApplicationContext pri
         }
     }
 
+    fun onPickerMissing() {
+        notice = R.string.studio_open_failed
+    }
+
     fun showPhoto(source: Source) {
         render?.cancel()
         editor = Editor(source)
