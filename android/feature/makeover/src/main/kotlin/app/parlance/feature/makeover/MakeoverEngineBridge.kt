@@ -35,7 +35,10 @@ internal object MakeoverEngineBridge {
 
     fun codePointLength(text: String): Int = text.codePointCount(0, text.length)
 
-    fun evaluate(draft: StoredMakeoverDraft): MakeoverEvaluation {
+    fun evaluate(
+        draft: StoredMakeoverDraft,
+        connectedLineup: ProfilePhotoLineup? = null,
+    ): MakeoverEvaluation {
         val bioLimit = draft.bioLimit.coerceAtLeast(1)
         val promptLimit = draft.promptLimit.coerceAtLeast(1)
 
@@ -85,21 +88,38 @@ internal object MakeoverEngineBridge {
             )
         }
 
-        val photoLineup = if (draft.photoSlots.isEmpty()) {
-            null
-        } else {
-            PhotoLineup(
-                slots = draft.photoSlots.map { slot ->
-                    PhotoSlot(
-                        photoId = slot.id,
-                        categories = slot.categories.mapTo(mutableSetOf()) { it.toCore() },
-                        craftScore = slot.clarity.craftScore,
-                        clearSoloFace = slot.clearSoloFace,
-                        inDuplicateGroup = slot.duplicateOfAnother,
-                    )
-                },
-                missing = PhotoGap.entries.toSet(),
-            )
+        val photoLineup = when {
+            connectedLineup != null && connectedLineup.slots.isNotEmpty() -> {
+                PhotoLineup(
+                    slots = connectedLineup.slots.map { slot ->
+                        PhotoSlot(
+                            photoId = slot.slotId,
+                            categories = slot.categories,
+                            craftScore = slot.craftScore.coerceIn(0, 100),
+                            clearSoloFace = slot.clearSoloFace,
+                            inDuplicateGroup = slot.inDuplicateGroup,
+                        )
+                    },
+                    missing = connectedLineup.missing,
+                )
+            }
+
+            draft.photoSlots.isNotEmpty() -> {
+                PhotoLineup(
+                    slots = draft.photoSlots.map { slot ->
+                        PhotoSlot(
+                            photoId = slot.id,
+                            categories = slot.categories.mapTo(mutableSetOf()) { it.toCore() },
+                            craftScore = slot.clarity.craftScore,
+                            clearSoloFace = slot.clearSoloFace,
+                            inDuplicateGroup = slot.duplicateOfAnother,
+                        )
+                    },
+                    missing = PhotoGap.entries.toSet(),
+                )
+            }
+
+            else -> null
         }
 
         val report = engine.build(
@@ -107,7 +127,7 @@ internal object MakeoverEngineBridge {
             writing = writingSummary,
         )
 
-        val hasAnyInput = bioReport != null || promptReports.isNotEmpty() || draft.photoSlots.isNotEmpty()
+        val hasAnyInput = bioReport != null || promptReports.isNotEmpty() || photoLineup != null
         return MakeoverEvaluation(
             bioReport = bioReport,
             promptReports = promptReports,

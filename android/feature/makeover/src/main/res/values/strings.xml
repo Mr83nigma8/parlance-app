@@ -99,8 +99,38 @@
     <string name="makeover_delete">Delete</string>
 
     <!-- Privacy & reset -->
-    <string name="makeover_privacy_note">Saved drafts and reports are encrypted on this phone only. Nothing is sent to Gemini or any server.</string>
+    <string name="makeover_privacy_note">Saved drafts and reports are encrypted on this phone only. Nothing is sent to Gemini unless you tap Suggest better wording, and photos never leave this screen.</string>
     <string name="makeover_delete_all">Delete all saved data</string>
+
+    <!-- Gemini wording suggestions (issue #190) -->
+    <string name="makeover_suggest_button">Suggest better wording</string>
+    <string name="makeover_suggest_loading">Getting wording ideas…</string>
+    <string name="makeover_preview_heading">Before sending to Gemini</string>
+    <string name="makeover_preview_body">Only the draft below, app name, and character limit go to Gemini. Handles, email addresses, phone numbers, and links are masked first, no photos or other people are sent, and Google is asked not to log it.</string>
+    <string name="makeover_preview_meta">%1$s · ~%2$d characters</string>
+    <string name="makeover_preview_question">Prompt: %1$s</string>
+    <string name="makeover_preview_send">Send to Gemini</string>
+    <string name="makeover_suggest_results_heading">Wording ideas</string>
+    <string name="makeover_suggest_why">Why: %1$s</string>
+    <string name="makeover_suggest_use">Use this wording</string>
+    <string name="makeover_suggest_questions_heading">Questions before rewriting</string>
+    <string name="makeover_suggest_questions_note">Nothing was invented — add real details for any of these to get stronger wording:</string>
+    <string name="makeover_gemini_err_no_key">Add your Gemini key in Settings first to get wording ideas.</string>
+    <string name="makeover_gemini_err_key_unreadable">Your saved Gemini key could not be read on this phone. Save it again in Settings.</string>
+    <string name="makeover_gemini_err_key_rejected">Gemini did not accept your saved key. Check it in Settings.</string>
+    <string name="makeover_gemini_err_daily_limit">You reached your daily limit of %1$d Gemini requests.</string>
+    <string name="makeover_gemini_err_quota">Your Gemini account quota or credit ran out.</string>
+    <string name="makeover_gemini_err_no_connection">No internet connection right now.</string>
+    <string name="makeover_gemini_err_blocked">Gemini held back an answer for this draft. Try wording it differently.</string>
+    <string name="makeover_gemini_err_needs_update">Parlance needs an update to talk to Gemini.</string>
+    <string name="makeover_gemini_err_unavailable">Gemini could not return usable ideas right now. Try again in a moment.</string>
+
+    <!-- Connected photo lineup (issue #190) -->
+    <string name="makeover_connected_photos_heading">Your photo lineup</string>
+    <string name="makeover_connected_photos_note">Using categories and quality scores from your lineup. No pictures are loaded or sent here.</string>
+    <string name="makeover_connected_photos_stats">%1$d photos · average craft %2$d / 100 · %3$d clear solo face</string>
+    <string name="makeover_connected_photos_categories">Categories: %1$s</string>
+    <string name="makeover_connected_photos_refresh">Refresh</string>
 
     <!-- Delete confirmation dialogs -->
     <string name="makeover_confirm_delete_one_title">Delete this saved report?</string>

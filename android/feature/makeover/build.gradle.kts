@@ -22,6 +22,7 @@ tasks.withType<Test>().configureEach {
 dependencies {
     implementation(project(":core:biocheck"))
     implementation(project(":core:designsystem"))
+    implementation(project(":core:gateway"))
     implementation(project(":core:makeover"))
     implementation(project(":core:security"))
     implementation(libs.androidx.activity.compose)

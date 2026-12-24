@@ -432,6 +432,20 @@ private fun WritingEditorCard(viewModel: MakeoverViewModel) {
                 )
             }
 
+            SuggestWordingSection(
+                target = WordingTarget.Bio,
+                tagKey = "bio",
+                buttonTag = MakeoverWordingTags.BIO_SUGGEST_BUTTON,
+                enabled = draft.bioText.isNotBlank(),
+                pendingPreview = viewModel.pendingPreview,
+                state = viewModel.wordingStates[WordingTarget.Bio],
+                onRequest = { viewModel.requestBetterWording(WordingTarget.Bio) },
+                onConfirmSend = viewModel::confirmWordingPreview,
+                onCancelPreview = viewModel::cancelWordingPreview,
+                onUseOption = { text -> viewModel.applySuggestedWording(WordingTarget.Bio, text) },
+                onDismissResult = { viewModel.dismissWordingResult(WordingTarget.Bio) },
+            )
+
             HorizontalDivider()
 
             Row(
@@ -454,6 +468,7 @@ private fun WritingEditorCard(viewModel: MakeoverViewModel) {
 
             draft.prompts.forEachIndexed { index, prompt ->
                 val answerCount = MakeoverEngineBridge.codePointLength(prompt.answer)
+                val promptTarget = WordingTarget.Prompt(prompt.id)
                 OutlinedCard(modifier = Modifier.fillMaxWidth()) {
                     Column(
                         modifier = Modifier.padding(12.dp),
@@ -501,6 +516,19 @@ private fun WritingEditorCard(viewModel: MakeoverViewModel) {
                         viewModel.evaluation.promptReports[prompt.id]?.let { report ->
                             LiveBioTipsBlock(text = prompt.answer, report = report)
                         }
+                        SuggestWordingSection(
+                            target = promptTarget,
+                            tagKey = "prompt_$index",
+                            buttonTag = MakeoverWordingTags.promptSuggestButton(index),
+                            enabled = prompt.answer.isNotBlank(),
+                            pendingPreview = viewModel.pendingPreview,
+                            state = viewModel.wordingStates[promptTarget],
+                            onRequest = { viewModel.requestBetterWording(promptTarget) },
+                            onConfirmSend = viewModel::confirmWordingPreview,
+                            onCancelPreview = viewModel::cancelWordingPreview,
+                            onUseOption = { text -> viewModel.applySuggestedWording(promptTarget, text) },
+                            onDismissResult = { viewModel.dismissWordingResult(promptTarget) },
+                        )
                     }
                 }
             }
@@ -600,6 +628,14 @@ private fun LiveBioTipsBlock(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun PhotoLineupSummaryCard(viewModel: MakeoverViewModel) {
+    val connected = viewModel.connectedLineup
+    if (connected != null) {
+        ConnectedPhotosSummaryCard(
+            lineup = connected,
+            onRefresh = viewModel::refreshConnectedPhotos,
+        )
+        return
+    }
     val slots = viewModel.draft.photoSlots
     Card(
         modifier = Modifier.fillMaxWidth(),
