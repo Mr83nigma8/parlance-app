@@ -33,6 +33,7 @@ import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
+import app.parlance.core.common.StyleHandoff
 import app.parlance.core.designsystem.theme.ParlanceTheme
 import app.parlance.core.security.AesGcmKeyWrapper
 import java.io.File
@@ -86,7 +87,7 @@ class LargeTextAccessibilityTest {
         val fakeReader = object : VoiceChatFileReader {
             override suspend fun read(uri: Uri): ChatImportReadResult = ChatImportReadResult.EmptyOrUnsupported
         }
-        viewModel = VoiceViewModel(repository, fakeReader)
+        viewModel = VoiceViewModel(repository, fakeReader, StyleHandoff())
     }
 
     @After
