@@ -2,6 +2,7 @@ package app.parlance.feature.planfinder
 
 import app.parlance.feature.planfinder.di.PlanFinderClock
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import org.junit.Assert.assertEquals
@@ -45,5 +46,31 @@ class PlanFinderViewModelTest {
         assertTrue(vm.items.isEmpty())
         assertNull(vm.selectedIndex)
         assertEquals("", vm.draft.title)
+    }
+
+    @Test
+    fun initialTextIsAppliedAtMostOnceAndPickerUpdatesValidateCleanly() {
+        val vm = PlanFinderViewModel(clock)
+        vm.applyInitialTextOnce("Coffee Friday at 7pm (TEST DATA)")
+        assertEquals("Coffee Friday at 7pm (TEST DATA)", vm.messageText)
+        assertEquals(1, vm.items.size)
+
+        vm.clear()
+        // Re-applying after Clear (e.g. recomposition on fold/unfold) must not restore it
+        vm.applyInitialTextOnce("Coffee Friday at 7pm (TEST DATA)")
+        assertEquals("", vm.messageText)
+
+        // Picker updates keep end time valid when start moves forward, and flag invalid end < start
+        vm.onMessageTextChange("Coffee Friday at 7pm (TEST DATA)")
+        vm.onDatePicked(LocalDate.of(2026, 12, 26))
+        assertEquals("2026-12-26", vm.draft.dateText)
+
+        vm.onStartTimePicked(LocalTime.of(21, 0))
+        assertEquals("21:00", vm.draft.startTimeText)
+        assertEquals("22:00", vm.draft.endTimeText)
+        assertTrue(vm.resolution is DraftResolution.Valid)
+
+        vm.onEndTimePicked(LocalTime.of(15, 0))
+        assertEquals(DraftResolution.Invalid(DraftValidationError.END_BEFORE_START), vm.resolution)
     }
 }
