@@ -137,12 +137,33 @@ internal class PeopleBackup(private val vault: ConnectionVault) {
     }
 
     private suspend fun missing(backup: VaultRecords): List<VaultPerson> {
-        val here = read().fingerprints()
+        val available = read().fingerprints().entries.map { it.key to it.value }.toMutableList()
         val coming = backup.fingerprints()
-        return backup.people.filter { person ->
+        val matched = HashSet<String>()
+        // Match exact fingerprints first so a fuller record claims its exact twin before a sparser same-name person.
+        for (person in backup.people) {
             val wanted = coming.getValue(person.id)
-            here.values.none { it.name == wanted.name && it.details.containsAll(wanted.details) }
+            val exactIndex = available.indexOfFirst { (_, existing) ->
+                existing.name == wanted.name && existing.details == wanted.details
+            }
+            if (exactIndex >= 0) {
+                available.removeAt(exactIndex)
+                matched += person.id
+            }
         }
+        // Then allow superset matches (e.g. facts added on this phone after the backup), each existing person at most once.
+        for (person in backup.people) {
+            if (person.id in matched) continue
+            val wanted = coming.getValue(person.id)
+            val supersetIndex = available.indexOfFirst { (_, existing) ->
+                existing.name == wanted.name && existing.details.containsAll(wanted.details)
+            }
+            if (supersetIndex >= 0) {
+                available.removeAt(supersetIndex)
+                matched += person.id
+            }
+        }
+        return backup.people.filter { it.id !in matched }
     }
 
     /** Everything about one person, in the form it's compared in. In memory only. */

@@ -8,7 +8,16 @@ import java.nio.ByteBuffer
 internal class PartBytes(val part: BackupPart, val bytes: ByteArray)
 
 internal class BackupArchive(val records: VaultRecords, val parts: List<PartBytes>) {
-    fun clear() = parts.forEach { it.bytes.fill(0) }
+    private var cleared = false
+
+    @Synchronized
+    fun copyBytes(section: PartBytes): ByteArray? = if (cleared) null else section.bytes.copyOf()
+
+    @Synchronized
+    fun clear() {
+        cleared = true
+        parts.forEach { it.bytes.fill(0) }
+    }
 }
 
 internal class BackupTooLarge : Exception()

@@ -98,15 +98,13 @@ fun ParlanceNavHost(
     onReadScreenshotInstead: () -> Unit = {},
 ) {
     val backStack = rememberNavBackStack(startRoute)
-    val goBack: () -> Unit = {
-        if (backStack.size > 1) backStack.removeLastOrNull() else onExit()
-    }
+    // A chat on its way to Plan finder: in memory only, dropped on any Back (including system Back).
+    val planChat = remember { PlanChatHandoff() }
+    val goBack: () -> Unit = { popParlanceBackStack(backStack, planChat, onExit) }
     val openSettings: () -> Unit = {
         if (backStack.lastOrNull() != SettingsRoute) backStack.add(SettingsRoute)
     }
 
-    // A chat on its way to Plan finder: in memory only, and gone when the app closes.
-    var chatForPlan by remember { mutableStateOf<String?>(null) }
     val open: (NavKey) -> Unit = { route -> if (backStack.lastOrNull() != route) backStack.add(route) }
     val openRecording: (RecordingRoute) -> Unit = { route ->
         if (backStack.lastOrNull() !is RecordingRoute) backStack.add(route)
@@ -161,7 +159,7 @@ fun ParlanceNavHost(
                                         HomeLink(stringResource(R.string.home_dashboard)) { open(DashboardRoute) },
                                         HomeLink(stringResource(R.string.home_dates)) { open(DatesRoute) },
                                         HomeLink(stringResource(R.string.home_plan_finder)) {
-                                            chatForPlan = null
+                                            planChat.clear()
                                             open(PlanFinderRoute)
                                         },
                                         HomeLink(stringResource(R.string.home_safe_date)) { open(SafeDateRoute) },
@@ -203,7 +201,7 @@ fun ParlanceNavHost(
                         onReadScreenshotInstead = onReadScreenshotInstead,
                         onAddRecording = { openRecording(RecordingRoute()) },
                         onFindPlan = { chat ->
-                            chatForPlan = chat
+                            planChat.offer(chat)
                             open(PlanFinderRoute)
                         },
                     )
@@ -270,11 +268,8 @@ fun ParlanceNavHost(
                 PlanFinderRoute -> NavEntry(key) {
                     val context = LocalContext.current
                     PlanFinderScreen(
-                        onBack = {
-                            chatForPlan = null
-                            goBack()
-                        },
-                        initialText = chatForPlan,
+                        onBack = goBack,
+                        initialText = planChat.text,
                         onAddReminder = { title, startMillis -> context.quickReminder().add(title, startMillis) },
                     )
                 }
@@ -294,7 +289,7 @@ fun ParlanceNavHost(
                     HelpScreen(
                         onBack = goBack,
                         onOpen = { target ->
-                            chatForPlan = null
+                            planChat.clear()
                             open(target.route())
                         },
                     )
@@ -366,4 +361,33 @@ private fun HelpTarget.route(): NavKey = when (this) {
     HelpTarget.INSIGHTS -> InsightsRoute
     HelpTarget.SETUP -> SetupRoute
     HelpTarget.BACKUP -> BackupRoute
+}
+
+/**
+ * Holds a conversation handed from Reply to Plan finder in memory only. Cleared when leaving
+ * Plan finder by any Back action so the private chat never lingers in memory.
+ */
+internal class PlanChatHandoff {
+    var text by mutableStateOf<String?>(null)
+        private set
+
+    fun offer(chat: String) {
+        text = chat
+    }
+
+    fun clear() {
+        text = null
+    }
+
+    override fun toString(): String = "PlanChatHandoff(waiting=${text != null})"
+}
+
+/** Pops the back stack and drops any pending plan-finder chat when leaving Plan finder. */
+internal fun popParlanceBackStack(
+    backStack: MutableList<NavKey>,
+    planChat: PlanChatHandoff,
+    onExit: () -> Unit,
+) {
+    if (backStack.lastOrNull() == PlanFinderRoute) planChat.clear()
+    if (backStack.size > 1) backStack.removeLastOrNull() else onExit()
 }

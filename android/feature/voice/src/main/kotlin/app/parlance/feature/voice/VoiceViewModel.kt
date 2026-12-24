@@ -213,16 +213,39 @@ internal class VoiceViewModel @Inject constructor(
         learnFrom(messages, onSaved = { pastedText = "" })
     }
 
+    /** Records which style launched the screen recording so recreation or tab changes never teach another style. */
+    fun onStartRecording() {
+        recorded.prepareStyle(selectedStyleKey, selectedStyleLabel)
+    }
+
     /** His own messages from a screen recording, once he comes back from checking it. Never kept. */
     fun learnFromRecording() {
         if (!loaded || busy || storageUnreadable) return
-        val messages = recorded.take().take(VoiceChatParser.MAX_MESSAGES_PER_ANALYSIS)
-        if (messages.isNotEmpty()) learnFrom(messages)
+        val delivery = recorded.takeDelivery()
+        if (delivery == null) {
+            recorded.clearPreparedStyle()
+            return
+        }
+        val messages = delivery.messages.take(VoiceChatParser.MAX_MESSAGES_PER_ANALYSIS)
+        if (messages.isEmpty()) return
+        val targetKey = delivery.styleKey?.let(VoicePresets::normalizeKey)?.takeIf { it.isNotEmpty() } ?: selectedStyleKey
+        val targetLabel = delivery.styleLabel?.trim()?.takeIf { it.isNotEmpty() }
+            ?: styles.firstOrNull { it.key == targetKey }?.label
+            ?: draftStyleLabels[targetKey]
+            ?: VoicePresets.defaultLabelForKey(targetKey)
+        if (styles.none { it.key == targetKey }) {
+            draftStyleLabels[targetKey] = targetLabel
+        }
+        selectedStyleKey = targetKey
+        learnFrom(messages, targetKey = targetKey, targetLabel = targetLabel)
     }
 
-    private fun learnFrom(messages: List<String>, onSaved: () -> Unit = {}) {
-        val targetKey = selectedStyleKey
-        val targetLabel = selectedStyleLabel
+    private fun learnFrom(
+        messages: List<String>,
+        targetKey: String = selectedStyleKey,
+        targetLabel: String = selectedStyleLabel,
+        onSaved: () -> Unit = {},
+    ) {
         busy = true
         notice = null
         viewModelScope.launch {
@@ -231,7 +254,7 @@ internal class VoiceViewModel @Inject constructor(
                 if (saved) {
                     onSaved()
                     notice = VoiceNotice.Learned(messages.size)
-                } else {
+                } else if (notice == null) {
                     notice = VoiceNotice.SaveFailed
                 }
             } finally {

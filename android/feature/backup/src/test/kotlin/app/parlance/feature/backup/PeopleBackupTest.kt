@@ -104,4 +104,30 @@ class PeopleBackupTest {
         assertTrue(facts.getValue("Chess").confirmed)
         assertEquals(Provenance.IMPORTED, facts.getValue("Chess").provenance)
     }
+
+    @Test
+    fun twoSameNamePeopleNeverCollapseOntoOneExistingPerson() {
+        // Backup has two different people named Orla: one with a note, one with no notes yet.
+        old.add("Orla Testwell", null, "Likes tea")
+        old.add("Orla Testwell")
+        // Phone already has the first Orla.
+        new.add("Orla Testwell", null, "Likes tea")
+
+        val plan = runBlocking { PeopleBackup(new.vault).plan(PeopleBackup(old.vault).read()) }
+        assertEquals(RestorePlan(inBackup = 2, alreadyHere = 1), plan)
+        assertEquals(RestoreResult(added = 1, alreadyHere = 1, usernamesSkipped = 0, failed = 0), move())
+        assertEquals(2, new.everyone().size)
+
+        // Two identical empty-detail Orlas in a backup after a half-finished restore (1 already on phone).
+        old.removeEveryone()
+        new.removeEveryone()
+        old.add("Orla Testwell")
+        old.add("Orla Testwell")
+        new.add("Orla Testwell")
+
+        val retryPlan = runBlocking { PeopleBackup(new.vault).plan(PeopleBackup(old.vault).read()) }
+        assertEquals(RestorePlan(inBackup = 2, alreadyHere = 1), retryPlan)
+        assertEquals(RestoreResult(added = 1, alreadyHere = 1, usernamesSkipped = 0, failed = 0), move())
+        assertEquals(2, new.everyone().size)
+    }
 }

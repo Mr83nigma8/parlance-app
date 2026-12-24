@@ -160,7 +160,19 @@ fun PhotosScreen(
     }
     // Android asks for every photo here and nowhere else. If he says no, onScan says what that means.
     val photoAccess = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { viewModel.onScan() }
-    val scan = { if (viewModel.canScanAll()) viewModel.onScan() else photoAccess.launch(PHOTO_PERMISSIONS) }
+    val scan = {
+        if (viewModel.canScanAll()) {
+            viewModel.onScan()
+        } else {
+            try {
+                photoAccess.launch(PHOTO_PERMISSIONS)
+            } catch (_: ActivityNotFoundException) {
+                viewModel.onScan()
+            } catch (_: SecurityException) {
+                viewModel.onScan()
+            }
+        }
+    }
     // A scan pauses when the phone sleeps, so the screen stays on for it.
     val view = LocalView.current
     val scanning = viewModel.work?.kind == WorkKind.SCANNING
