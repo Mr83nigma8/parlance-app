@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="faceoff_title">Photo face-off</string>
+    <string name="faceoff_back">Back</string>
+    <string name="faceoff_hint">Compare the photos for your purpose. Look at lighting, composition and how natural each photo feels.</string>
+    <string name="faceoff_count">Choose 3 to 20 different photos. The numbers follow your selection order.</string>
+    <string name="faceoff_main">Main photo</string>
+    <string name="faceoff_full">Full body</string>
+    <string name="faceoff_everyday">Everyday</string>
+    <string name="faceoff_activity">Activity</string>
+    <string name="faceoff_travel">Travel</string>
+    <string name="faceoff_social">Social</string>
+    <string name="faceoff_friend">Friend mode</string>
+    <string name="faceoff_choose">Choose photos</string>
+    <string name="faceoff_opening">Opening face-off…</string>
+    <string name="faceoff_error">Couldn’t open or update the face-off. Check your photos or try again.</string>
+    <string name="faceoff_memory">Not enough memory. Try smaller photos.</string>
+    <string name="faceoff_retry">Try again</string>
+    <string name="faceoff_pass">Pass the phone</string>
+    <string name="faceoff_explain">Only the photo pairs will be shown until all comparisons are done. This does not lock the phone.</string>
+    <string name="faceoff_start">Start comparing</string>
+    <string name="faceoff_pick">Choose the stronger photo for %1$s</string>
+    <string name="faceoff_n">Photo %1$d</string>
+    <string name="faceoff_tie">Too close to call</string>
+    <string name="faceoff_undo">Undo last pick</string>
+    <string name="faceoff_remaining">Pairs left to compare · %1$d</string>
+    <string name="faceoff_none">Not enough picks yet to rank every photo. Close calls have no winner.</string>
+    <string name="faceoff_rank">Ranking so far</string>
+    <string name="faceoff_result">%1$d. Photo %2$d</string>
+    <string name="faceoff_finished">All pairs compared</string>
+    <string name="faceoff_hand_back">Pass the phone back to see the ranking.</string>
+    <string name="faceoff_finish">Finish and keep ranking</string>
+    <string name="faceoff_remove">Remove face-off</string>
+    <string name="faceoff_deletes">Finishing deletes the copies and keeps the ranking by photo number. Removing deletes the copies without saving this result.</string>
+    <string name="faceoff_history">Saved rankings</string>
+    <string name="faceoff_date">%1$s · %2$s · %3$d picks</string>
+    <string name="faceoff_clean">Only small, encrypted copies are kept during a face-off.</string>
+    <string name="faceoff_owner">Return to ranking</string>
+    <string name="faceoff_confirm">Delete these copies without saving a ranking?</string>
+    <string name="faceoff_cancel">Cancel</string>
+</resources>
