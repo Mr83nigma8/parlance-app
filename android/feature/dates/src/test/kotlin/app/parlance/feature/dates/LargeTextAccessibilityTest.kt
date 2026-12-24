@@ -24,6 +24,7 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.text.TextLayoutResult
@@ -37,9 +38,12 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 /** TEST DATA only. Exercise the real screen for every combination without opening external apps. */
 @RunWith(RobolectricTestRunner::class)
+// Android's real text measuring: without it nothing ever wraps, so nothing could be cut off.
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [37])
 class LargeTextAccessibilityTest {
     @get:Rule val composeRule = createAndroidComposeRule<ComponentActivity>()
@@ -91,7 +95,8 @@ class LargeTextAccessibilityTest {
             val choice = composeRule.onNode(hasText("Indoors") and hasClickAction())
             choice.performScrollTo().performClick()
             choice.assertIsSelected()
-            composeRule.onNode(hasText("Outdoors") and hasClickAction()).performScrollTo().performClick()
+            // The place filter comes first; an interest further down can have the same name.
+            composeRule.onAllNodes(hasText("Outdoors") and hasClickAction()).onFirst().performScrollTo().performClick()
         }
     }
 

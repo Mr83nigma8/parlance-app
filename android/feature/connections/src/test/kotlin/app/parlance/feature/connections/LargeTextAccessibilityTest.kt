@@ -37,9 +37,12 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 /** TEST DATA only. Exercise the real screen for every combination without opening external apps. */
 @RunWith(RobolectricTestRunner::class)
+// Android's real text measuring: without it nothing ever wraps, so nothing could be cut off.
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [37])
 class LargeTextAccessibilityTest : PeopleTestBase() {
     private var pixelsPerDp = 0f

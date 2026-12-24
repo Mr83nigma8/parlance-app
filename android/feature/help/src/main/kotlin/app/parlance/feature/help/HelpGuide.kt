@@ -499,18 +499,20 @@ internal object HelpGuide {
             target = HelpTarget.BACKUP,
             group = HelpGroup.APP,
             title = "Backup",
-            summary = "Export everyone in People to one password-encrypted file you control, and restore safely without overwriting existing people.",
+            summary = "Save People, reminders, writing styles and your other saved lists to one password-encrypted file you control, and choose what to restore.",
             steps = listOf(
                 "Under Save a backup, pick a strong password only you know and type it twice.",
                 "Tap \"Save backup\" and choose where to save the encrypted file (such as local storage or Google Drive).",
                 "To restore on this or another phone, tap \"Choose a backup\", enter the password, and tap \"Open backup\".",
+                "Tick what you want back, then tap \"Restore selected\". Anything marked Replace overwrites what's on this phone.",
             ),
             leavesPhone = "Nothing is uploaded by Parlance itself — the encrypted file leaves your phone only if you save it to a cloud folder or copy it yourself.",
-            neverLeavesPhone = "Your unencrypted People database, your backup password (never stored or recoverable), and photos/reminders/style/settings (not included in backups).",
+            neverLeavesPhone = "Your backup password (never stored or recoverable), and your photos, chats and Gemini key, which are never in a backup.",
             buttons = listOf(
                 HelpButtonRef("backup", "Save backup"),
                 HelpButtonRef("backup", "Choose a backup"),
                 HelpButtonRef("backup", "Open backup"),
+                HelpButtonRef("backup", "Restore selected"),
             ),
         ),
         HelpFeaturePage(

@@ -141,7 +141,10 @@ class LargeTextAccessibilityTest {
         val controls = composeRule.onAllNodes(hasClickAction() or hasSetTextAction()).fetchSemanticsNodes()
         assertTrue(variant, controls.isNotEmpty())
         for (node in controls) {
-            val target = composeRule.onNode(SemanticsMatcher("control " + node.id) { it.id == node.id })
+            val same = SemanticsMatcher("control " + node.id) { it.id == node.id }
+            // Scrolling to one control lets the grid drop others. The reach() calls check those by name.
+            if (composeRule.onAllNodes(same).fetchSemanticsNodes().isEmpty()) continue
+            val target = composeRule.onNode(same)
             if (generateSequence(node.parent) { it.parent }.any { SemanticsActions.ScrollBy in it.config }) {
                 target.performScrollTo()
             }

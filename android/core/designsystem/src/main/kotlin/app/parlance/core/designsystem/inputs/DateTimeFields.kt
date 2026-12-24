@@ -4,6 +4,7 @@ import android.text.format.DateFormat
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
@@ -88,10 +89,13 @@ fun DateField(
             ) { Text(stringResource(android.R.string.ok)) }
         },
         dismissButton = {
-            if (onClear != null && value != null) {
-                TextButton({ open = false; onClear() }, Modifier.testTag("picker_clear")) { Text(stringResource(R.string.input_clear)) }
+            // The dialog stacks what's in this slot, so side by side needs a row, or Cancel covers Clear.
+            Row {
+                if (onClear != null && value != null) {
+                    TextButton({ open = false; onClear() }, Modifier.testTag("picker_clear")) { Text(stringResource(R.string.input_clear)) }
+                }
+                Cancel { open = false }
             }
-            Cancel { open = false }
         },
     ) {
         DatePicker(state, modifier = Modifier.verticalScroll(rememberScrollState()), showModeToggle = false)

@@ -2,18 +2,16 @@ package app.parlance.feature.welcome
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.Text
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
@@ -31,7 +29,9 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import app.parlance.core.designsystem.theme.ParlanceTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -41,9 +41,12 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 /** TEST DATA only. Exercise the real screen for every combination without opening external apps. */
 @RunWith(RobolectricTestRunner::class)
+// Android's real text measuring: without it nothing ever wraps, so nothing could be cut off.
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [37])
 class LargeTextAccessibilityTest {
     @get:Rule val composeRule = createComposeRule()
