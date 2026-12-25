@@ -10,10 +10,12 @@ on:
     paths:
       - "android/**"
       - ".github/workflows/android.yml"
+      - ".github/scripts/**"
   pull_request:
     paths:
       - "android/**"
       - ".github/workflows/android.yml"
+      - ".github/scripts/**"
   workflow_dispatch:
 
 permissions:
@@ -151,6 +153,16 @@ jobs:
             || fail "The APK isn't signed with the checked-in test key only."
           echo "The release APK passed every check."
 
+      # Practice with a throwaway key, so a change that would break signing shows up before it's merged.
+      - name: Practice signing with a private key
+        run: |
+          set -euo pipefail
+          SIGNING_PASSWORD="$(openssl rand -hex 24)"
+          export SIGNING_PASSWORD
+          .github/scripts/create-signing-key.sh "$RUNNER_TEMP/practice.p12"
+          .github/scripts/sign-release.sh "$RUNNER_TEMP/practice.p12" android/app/test-signing.p12 \
+            android/app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/practice.apk"
+
       - name: Upload the release APK
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -221,11 +233,47 @@ jobs:
     permissions:
       contents: write
     steps:
+      - name: Check out the signing scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
       - name: Download the APK
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: parlance-apk
           path: apk
+
+      - name: Sign with the private key
+        # GitHub makes the key here, once, and locks it with the owner's password (the SIGNING_PASSWORD
+        # secret). Only the locked file is kept, in signing/. Until he adds the secret, builds keep the test key.
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          SIGNING_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
+        run: |
+          set -euo pipefail
+          apk="$(find apk -name app-release.apk)"
+          key="$RUNNER_TEMP/parlance.p12"
+          where="repos/$GH_REPO/contents/signing/parlance.p12"
+          # Always the newest main, in case an earlier run has just made it.
+          if gh api "$where?ref=main" -H "Accept: application/vnd.github.raw" > "$key" 2> "$RUNNER_TEMP/why"; then
+            [ -n "$SIGNING_PASSWORD" ] || { echo "::error::The private key is in use, but the SIGNING_PASSWORD secret is missing."; exit 1; }
+          elif ! grep -q "HTTP 404" "$RUNNER_TEMP/why"; then
+            cat "$RUNNER_TEMP/why"; exit 1
+          elif [ -z "$SIGNING_PASSWORD" ]; then
+            echo "::notice::No SIGNING_PASSWORD secret yet, so this build is signed with the test key."
+            exit 0
+          else
+            rm -f "$key"
+            .github/scripts/create-signing-key.sh "$key"
+            # Kept before anything is signed with it. GitHub refuses to replace a file that's already there.
+            base64 -w 0 "$key" | jq -Rs '{message: "Add the private signing key, locked with the owner'"'"'s password", branch: "main", content: .}' \
+              | gh api -X PUT "$where" --input - --silent
+            gh api "$where?ref=main" -H "Accept: application/vnd.github.raw" | cmp - "$key"
+          fi
+          .github/scripts/sign-release.sh "$key" android/app/test-signing.p12 "$apk" "$RUNNER_TEMP/signed.apk"
+          mv "$RUNNER_TEMP/signed.apk" "$apk"
 
       - name: Replace the parlance-latest release
         # test-latest and Parlance-test.apk are no longer updated (issue #41).
