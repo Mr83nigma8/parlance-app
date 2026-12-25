@@ -8,6 +8,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.parlance.core.common.PhotoShelf
 import app.parlance.core.studio.*
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -59,7 +60,10 @@ internal class Editor(val source: Source) {
 }
 
 @HiltViewModel
-internal class StudioViewModel @Inject constructor(@param:ApplicationContext private val context: Context) : ViewModel() {
+internal class StudioViewModel @Inject constructor(
+    @param:ApplicationContext private val context: Context,
+    private val photos: PhotoShelf,
+) : ViewModel() {
     var editor by mutableStateOf<Editor?>(null)
         private set
     var preview by mutableStateOf<Bitmap?>(null)
@@ -69,12 +73,23 @@ internal class StudioViewModel @Inject constructor(@param:ApplicationContext pri
     var notice by mutableStateOf<Int?>(null)
         private set
     private var render: Job? = null
+    private var askedFor: String? = null
 
     fun open(uri: Uri) {
         if (busy) return
         work(R.string.studio_open_failed) {
             val source = withContext(Dispatchers.IO) { Source(uri, context.decodePhoto(uri, 1080)) }
             showPhoto(source)
+        }
+    }
+
+    /** Opens photo [id] from Photos, once: folding the phone shows the screen again and mustn't undo his edits. */
+    fun openFromPhotos(id: String) {
+        if (busy || askedFor == id) return
+        askedFor = id
+        work(R.string.studio_open_failed) {
+            val photo = LibraryPhoto(id, checkNotNull(photos.photo(id)))
+            showPhoto(withContext(Dispatchers.IO) { Source(null, decodePhoto(photo.jpeg, 1080), photo) })
         }
     }
 
@@ -119,6 +134,20 @@ internal class StudioViewModel @Inject constructor(@param:ApplicationContext pri
             withContext(Dispatchers.IO) { context.export(current.source, snapshot) }
             current.markSaved()
             notice = R.string.studio_saved
+        }
+    }
+
+    /** Files the edited picture in Photos, beside the photo it came from. That one stays as it is. */
+    fun addToPhotos() {
+        val current = editor ?: return
+        if (busy) return
+        current.commit()
+        val snapshot = current.stack
+        work(R.string.studio_add_failed) {
+            val jpeg = withContext(Dispatchers.IO) { context.editedJpeg(current.source, snapshot) }
+            check(photos.add(jpeg, editOf = current.source.library?.id))
+            current.markSaved()
+            notice = R.string.studio_added
         }
     }
 

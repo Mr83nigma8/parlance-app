@@ -125,6 +125,7 @@ internal fun PoseContent(
                 review != null -> {
                     Text(stringResource(R.string.pose_left, model.pictures.size))
                     Button(enabled = !model.saving, onClick = model::keep) { Text(stringResource(R.string.pose_keep)) }
+                    OutlinedButton(enabled = !model.saving, onClick = model::addToPhotos) { Text(stringResource(R.string.pose_add)) }
                     OutlinedButton(enabled = !model.saving, onClick = model::discard) { Text(stringResource(R.string.pose_delete_shot)) }
                 }
                 !granted -> Button(onClick = request) { Text(stringResource(R.string.pose_open)) }

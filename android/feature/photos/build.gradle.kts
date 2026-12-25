@@ -19,6 +19,7 @@ tasks.withType<Test>().configureEach {
 }
 
 dependencies {
+    implementation(project(":core:common"))
     implementation(project(":core:designsystem"))
     implementation(project(":core:gateway"))
     implementation(project(":core:lineup"))

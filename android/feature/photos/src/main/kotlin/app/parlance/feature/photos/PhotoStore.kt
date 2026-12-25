@@ -86,6 +86,12 @@ class PhotoStore internal constructor(
     /** Deleting outlives the screen: it must finish even when he leaves right after removing a photo. */
     private val deleting = CoroutineScope(SupervisorJob() + io)
     private val saving = Mutex()
+
+    /** Held while a picture is added from outside, because opening the library deletes files that no photo uses yet. */
+    private val library = Mutex()
+
+    /** Set while Photos is open. It keeps the library in memory, so additions go through it or it would save over them. */
+    private var screen: ((NewPhoto, String?) -> Boolean)? = null
     private val analyzer = PhotoQualityAnalyzer()
     private var photoKey: SecretKey? = null
 
@@ -99,30 +105,63 @@ class PhotoStore internal constructor(
         PhotosData.fromJson(String(unseal(INDEX_FILE), Charsets.UTF_8))?.also { sweep(it.library.ids.toSet()) }
     }
 
+    /** Like [load], for the Photos screen, which from then on files what the photo editor and the camera add, with [onAdded]. */
+    internal suspend fun open(onAdded: (NewPhoto, String?) -> Boolean): PhotosData? = library.withLock {
+        load()?.also { screen = onAdded }
+    }
+
+    /** Photos closed. */
+    internal fun close(onAdded: (NewPhoto, String?) -> Boolean) {
+        if (screen === onAdded) screen = null
+    }
+
     /** What's saved, for another screen. It deletes nothing, so it can't remove a photo that's just being added. */
     internal suspend fun peek(): PhotosData? = attempt {
         if (index.exists()) PhotosData.fromJson(String(unseal(INDEX_FILE), Charsets.UTF_8)) else null
     }
 
     /** Saves in the order it's called, and finishes even if the screen closes meanwhile. */
-    internal suspend fun save(data: PhotosData): Boolean = withContext(NonCancellable) {
-        saving.withLock {
-            attempt {
-                seal(INDEX_FILE, data.toJson().toByteArray(Charsets.UTF_8))
-                true
-            } ?: false
-        }
+    internal suspend fun save(data: PhotosData): Boolean = withContext(NonCancellable) { saving.withLock { write(data) } }
+
+    private suspend fun write(data: PhotosData): Boolean = attempt {
+        seal(INDEX_FILE, data.toJson().toByteArray(Charsets.UTF_8))
+        true
+    } ?: false
+
+    /** What's saved, or null if it can't be opened. Unlike [load] it deletes nothing. */
+    private suspend fun saved(): PhotosData? = attempt {
+        if (index.exists()) PhotosData.fromJson(String(unseal(INDEX_FILE), Charsets.UTF_8)) else PhotosData()
     }
 
     /** Copies a picked photo into the library's folder. The caller then records it in [PhotosData]. */
     internal suspend fun add(photo: Uri): NewPhoto? = attempt {
-        val file = decoder.read(photo) ?: return@attempt null
-        val stored = decoder.decode(file, STORED_SIDE)?.toJpeg(STORED_QUALITY) ?: return@attempt null
-        val checked = checkOf(file) ?: return@attempt null
+        decoder.read(photo)?.let { keep(it, decoder.takenAt(photo)) }
+    }
+
+    private fun keep(file: ByteArray, takenAtMillis: Long?): NewPhoto? {
+        val stored = decoder.decode(file, STORED_SIDE)?.toJpeg(STORED_QUALITY) ?: return null
+        val checked = checkOf(file) ?: return null
         val id = UUID.randomUUID().toString()
         seal(photoFile(id), stored)
         seal(thumbnailFile(id), checked.thumbnail.toJpeg(THUMBNAIL_QUALITY))
-        NewPhoto(id, decoder.takenAt(photo), checked.check)
+        return NewPhoto(id, takenAtMillis, checked.check)
+    }
+
+    /**
+     * Files a picture from the photo editor or the camera, whether or not Photos is open. It finishes even
+     * if he leaves meanwhile. False if there's no room or the library can't be opened, and then nothing is kept.
+     */
+    internal suspend fun shelve(jpeg: ByteArray, editOf: String?): Boolean = withContext(NonCancellable) {
+        library.withLock {
+            val before = saved() ?: return@withLock false
+            // An edit is as old as the photo it came from.
+            val takenAt = if (editOf == null) System.currentTimeMillis() else before.library.photo(editOf)?.ref?.takenAtMillis
+            val new = attempt { keep(jpeg, takenAt) } ?: return@withLock false
+            val filed = withContext(Dispatchers.Main.immediate) { screen?.invoke(new, editOf) }
+                ?: saving.withLock { saved()?.filing(new, editOf)?.let { write(it) } ?: false }
+            if (!filed) deleteSoon(setOf(new.id))
+            filed
+        }
     }
 
     /** Checks a picked photo without keeping it. */

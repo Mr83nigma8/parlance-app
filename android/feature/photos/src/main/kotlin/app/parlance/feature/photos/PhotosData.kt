@@ -9,7 +9,10 @@ import app.parlance.core.lineup.MissingCategory
 import app.parlance.core.lineup.PhotoCategory
 import app.parlance.core.photolib.Category
 import app.parlance.core.photolib.CategoryType
+import app.parlance.core.photolib.Edit
 import app.parlance.core.photolib.PhotoLibrary
+import app.parlance.core.photolib.PhotoRef
+import app.parlance.core.photolib.Source
 import app.parlance.core.photoquality.DuplicateGrouper
 import app.parlance.core.photoquality.PhotoFingerprint
 import app.parlance.core.ratings.PhotoConsensus
@@ -95,6 +98,25 @@ internal fun PhotoLibrary.categoriesOf(id: String): List<Category> =
     categories.filter { category -> photos(category).any { it.ref.id == id } }
 
 internal fun PhotoLibrary.roomIn(category: Category): Int = (limit(category) ?: 0) - photos(category).size
+
+/** Where a picture from the photo editor or the camera goes: beside the photo it's an edit of, or under Everyday. Null when there's no room. */
+internal fun PhotoLibrary.placeFor(editOf: String?): Category? {
+    val beside = editOf?.let { categoriesOf(it) }.orEmpty()
+    return (beside + categories.filter { it.type == CategoryType.EVERYDAY }).firstOrNull { roomIn(it) > 0 }
+}
+
+/**
+ * It's a photo of its own, not linked to the one it's an edit of: the library removes linked photos
+ * together, and removing an edit must never take the original with it.
+ */
+internal fun PhotoLibrary.addFinished(new: NewPhoto, category: Category, editOf: String?): Edit =
+    add(PhotoRef(new.id, if (editOf == null) Source.CAMERA else Source.DEVICE, System.currentTimeMillis(), new.takenAtMillis), category)
+
+/** With [new] filed, or null when there's no room. */
+internal fun PhotosData.filing(new: NewPhoto, editOf: String?): PhotosData? {
+    val edit = library.addFinished(new, library.placeFor(editOf) ?: return null, editOf)
+    return if (edit.refusal != null) null else copy(library = edit.library, checks = checks + (new.id to new.check))
+}
 
 /** The first built-in category a photo is in: what it's rated as. A category he named himself is never sent. */
 internal fun PhotoLibrary.ratedAs(id: String): CategoryType? =

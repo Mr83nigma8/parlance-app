@@ -52,6 +52,7 @@
     <!-- One photo. -->
     <string name="photos_open_photo">The photo you opened</string>
     <string name="photos_in_categories">In %1$s</string>
+    <string name="photos_edit">Edit</string>
     <string name="photos_make_main">Make main photo</string>
     <string name="photos_not_main">Stop using as main</string>
     <string name="photos_favorite">Favorite</string>

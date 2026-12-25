@@ -13,9 +13,6 @@ enum class Speaker(internal val wireName: String) {
 
 /**
  * What the person wants their reply to do.
- *
- * PLACEHOLDER list and wording, from the AI gateway's provisional goals (backend/src/routes/schemas.ts
- * and backend/src/privacy/prompt.ts). The final goals and their names are the owner's call.
  */
 enum class ReplyGoal(internal val promptText: String) {
     KEEP_IT_GOING("keep the conversation going naturally"),
@@ -27,13 +24,18 @@ enum class ReplyGoal(internal val promptText: String) {
     END_KINDLY("end the conversation kindly and honestly"),
 }
 
-/** How the reply should sound. PLACEHOLDER list, from the gateway's provisional tones (see [ReplyGoal]). */
+/** How the reply should sound. [CUSTOM] is in the owner's own words. */
 enum class ReplyTone(internal val promptText: String) {
     PLAYFUL("playful"),
     WARM("warm"),
     CONFIDENT("confident"),
     DIRECT("direct"),
     CALM("calm"),
+    CASUAL("casual and relaxed"),
+    FUNNY("funny, with light humor and never at the other person's expense"),
+    ROMANTIC("romantic and sincere, without being over the top"),
+    THOUGHTFUL("thoughtful and attentive"),
+    CUSTOM("natural"),
 }
 
 /** One message of the conversation. [toString] leaves the text out, so a conversation can't reach logs. */

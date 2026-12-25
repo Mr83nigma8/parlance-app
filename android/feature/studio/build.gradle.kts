@@ -17,6 +17,7 @@ tasks.withType<Test>().configureEach {
 }
 
 dependencies {
+    implementation(project(":core:common"))
     implementation(project(":core:designsystem"))
     implementation(project(":core:studio"))
     implementation(libs.androidx.activity.compose)

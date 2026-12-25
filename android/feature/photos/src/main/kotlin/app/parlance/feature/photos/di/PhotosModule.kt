@@ -1,8 +1,10 @@
 package app.parlance.feature.photos.di
 
 import android.content.Context
+import app.parlance.core.common.PhotoShelf
 import app.parlance.core.gateway.GeminiService
 import app.parlance.core.gateway.PhotoRater
+import app.parlance.feature.photos.LibraryShelf
 import app.parlance.feature.photos.MediaStorePhonePhotos
 import app.parlance.feature.photos.MediaStorePhotoGallery
 import app.parlance.feature.photos.PhonePhotos
@@ -26,6 +28,10 @@ object PhotosModule {
     @Provides
     @Singleton
     fun providePhotoStore(@ApplicationContext context: Context): PhotoStore = phonePhotoStore(context)
+
+    /** The photo editor and the camera add to the same library. */
+    @Provides
+    fun providePhotoShelf(store: PhotoStore): PhotoShelf = LibraryShelf(store)
 
     @Provides
     fun providePhonePhotos(@ApplicationContext context: Context): PhonePhotos = MediaStorePhonePhotos(context)

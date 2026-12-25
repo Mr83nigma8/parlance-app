@@ -97,6 +97,7 @@ object ReplyScreenTags {
     const val NAMES = "reply_names"
     const val NAMES_WARNING = "reply_names_warning"
     const val GET_IDEAS = "reply_get_ideas"
+    const val CUSTOM_TONE = "reply_custom_tone"
     const val TOPIC = "reply_topic"
     const val FIND_PLAN = "reply_find_plan"
     const val OPENER_HINT = "reply_opener_hint"
@@ -304,6 +305,9 @@ fun ReplyScreen(
         onSortSenders = viewModel::onSortSenders,
         onGoalChange = viewModel::onGoalChange,
         onToneChange = viewModel::onToneChange,
+        onCustomToneChange = viewModel::onCustomToneChange,
+        onRewriteDraft = viewModel::onRewriteDraft,
+        onUseRewrite = viewModel::onUseRewrite,
         onGetReplies = viewModel::onGetReplies,
         onCopy = { index, text ->
             copyToClipboard(context, clipLabel, text)
@@ -370,6 +374,9 @@ private fun ReplyContent(
     onSortSenders: () -> Unit,
     onGoalChange: (ReplyGoal) -> Unit,
     onToneChange: (ReplyTone) -> Unit,
+    onCustomToneChange: (String) -> Unit,
+    onRewriteDraft: () -> Unit,
+    onUseRewrite: (Int) -> Unit,
     onGetReplies: () -> Unit,
     onCopy: (index: Int, text: String) -> Unit,
     onUseWithKeyboard: (Int) -> Unit,
@@ -479,6 +486,15 @@ private fun ReplyContent(
                     )
                     ChoiceGroup(R.string.reply_goal_title, ReplyGoal.entries, state.goal, { it.labelRes() }, onGoalChange)
                     ChoiceGroup(R.string.reply_tone_title, ReplyTone.entries, state.tone, { it.labelRes() }, onToneChange)
+                    if (state.tone == ReplyTone.CUSTOM) {
+                        OutlinedTextField(
+                            value = state.customTone,
+                            onValueChange = onCustomToneChange,
+                            label = { Text(stringResource(R.string.reply_tone_custom_label)) },
+                            placeholder = { Text(stringResource(R.string.reply_tone_custom_hint)) },
+                            modifier = Modifier.fillMaxWidth().testTag(ReplyScreenTags.CUSTOM_TONE),
+                        )
+                    }
                     val topic = state.topic
                     if (topic != null) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -513,7 +529,11 @@ private fun ReplyContent(
                     ) {
                         Text(
                             stringResource(
-                                if (state.isOpenerMode) R.string.reply_start_conversation else R.string.reply_get_ideas,
+                                when {
+                                    state.outcome is ReplyOutcome.Suggestions && !state.ideasAreStale -> R.string.reply_get_different
+                                    state.isOpenerMode -> R.string.reply_start_conversation
+                                    else -> R.string.reply_get_ideas
+                                },
                             ),
                         )
                     }
@@ -542,6 +562,12 @@ private fun ReplyContent(
                         onCopy = onDraftCheckCopy,
                         onClear = onDraftCheckClear,
                         onDismissTip = onDismissDraftTip,
+                        canRewrite = state.canRewrite,
+                        rewriting = state.work == ChatWork.REWRITING,
+                        rewrites = state.draftRewrites,
+                        problem = state.draftProblem?.let { problemText(it) },
+                        onRewrite = onRewriteDraft,
+                        onUseRewrite = onUseRewrite,
                     )
                     if (onFindPlan != null && state.messages.isNotEmpty()) {
                         TextButton(
@@ -850,7 +876,7 @@ private fun ChatStatus(state: ReplyUiState, onOpenSettings: () -> Unit) {
         ChatWork.READING_SCREENSHOTS -> R.string.reply_reading_screenshots
         // On the way to reply ideas, the progress shows where the ideas will appear instead.
         ChatWork.SORTING_SENDERS -> R.string.reply_sorting_senders.takeIf { !state.isLoading }
-        ChatWork.GETTING_IDEAS, null -> null
+        ChatWork.GETTING_IDEAS, ChatWork.REWRITING, null -> null
     }
     if (busy != null) {
         Row(
@@ -1310,7 +1336,6 @@ private fun KeyboardGuide(readiness: KeyboardReadiness, onOpenKeyboardList: () -
     }
 }
 
-/** PLACEHOLDER names for the provisional goals; the owner decides the final wording. */
 @StringRes
 private fun ReplyGoal.labelRes(): Int = when (this) {
     ReplyGoal.KEEP_IT_GOING -> R.string.reply_goal_keep_it_going
@@ -1322,7 +1347,6 @@ private fun ReplyGoal.labelRes(): Int = when (this) {
     ReplyGoal.END_KINDLY -> R.string.reply_goal_end_kindly
 }
 
-/** PLACEHOLDER names for the provisional tones; the owner decides the final wording. */
 @StringRes
 private fun ReplyTone.labelRes(): Int = when (this) {
     ReplyTone.PLAYFUL -> R.string.reply_tone_playful
@@ -1330,4 +1354,9 @@ private fun ReplyTone.labelRes(): Int = when (this) {
     ReplyTone.CONFIDENT -> R.string.reply_tone_confident
     ReplyTone.DIRECT -> R.string.reply_tone_direct
     ReplyTone.CALM -> R.string.reply_tone_calm
+    ReplyTone.CASUAL -> R.string.reply_tone_casual
+    ReplyTone.FUNNY -> R.string.reply_tone_funny
+    ReplyTone.ROMANTIC -> R.string.reply_tone_romantic
+    ReplyTone.THOUGHTFUL -> R.string.reply_tone_thoughtful
+    ReplyTone.CUSTOM -> R.string.reply_tone_custom
 }

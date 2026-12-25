@@ -122,8 +122,8 @@ internal class PhotosTestWorld(private val io: CoroutineDispatcher = Dispatchers
         io = io,
     )
 
-    fun viewModel() = PhotosViewModel(
-        store = store(),
+    fun viewModel(photoStore: PhotoStore = store()) = PhotosViewModel(
+        store = photoStore,
         rater = object : PhotoRater {
             override suspend fun ratePhotos(request: PhotoRatingRequest): PhotoRatingOutcome {
                 sent += request.photos.map { it.category }

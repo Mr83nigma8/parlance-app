@@ -115,6 +115,9 @@ class PhotosViewModel @Inject constructor(
         private set
 
     private var opened = false
+
+    /** One reference, so closing takes back the same one that opening gave. */
+    private val filing: (NewPhoto, String?) -> Boolean = { new, editOf -> onFinished(new, editOf) }
     private var addingTo: Category? = null
     private var job: Job? = null
     private var undoTimer: Job? = null
@@ -127,7 +130,7 @@ class PhotosViewModel @Inject constructor(
         if (opened) return
         opened = true
         viewModelScope.launch {
-            val loaded = store.load()
+            val loaded = store.open(filing)
             if (loaded == null) {
                 access = PhotosAccess.LOCKED
             } else {
@@ -249,6 +252,16 @@ class PhotosViewModel @Inject constructor(
             }
             notice = PhotosNotice.Added(added, leftOut = photos.size - fitting.size, unreadable = fitting.size - added)
         }
+    }
+
+    /** The photo editor or the camera finished a picture while Photos is open underneath. An edit then shows in the photo's place. */
+    private fun onFinished(new: NewPhoto, editOf: String?): Boolean {
+        if (access != PhotosAccess.OPEN) return false
+        val category = data.library.placeFor(editOf) ?: return false
+        val open = selected
+        if (!commit(data.library.addFinished(new, category, editOf)) { it.copy(checks = it.checks + (new.id to new.check)) }) return false
+        if (editOf != null && open?.id == editOf) selected = SelectedPhoto(new.id, category)
+        return true
     }
 
     internal fun onPickerMissing() {
@@ -556,6 +569,7 @@ class PhotosViewModel @Inject constructor(
     }
 
     override fun onCleared() {
+        store.close(filing)
         if (saved) store.deleteSoon(removed)
         onForgetCandidates()
     }

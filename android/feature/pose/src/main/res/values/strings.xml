@@ -24,6 +24,9 @@
     <string name="pose_shot">Photo to review</string>
     <string name="pose_left">%1$d to review</string>
     <string name="pose_keep">Keep</string>
+    <string name="pose_add">Add to Parlance Photos</string>
+    <string name="pose_added">Added to Photos in Parlance, under Everyday.</string>
+    <string name="pose_add_failed">Couldn’t add it. Everyday may be full, or Photos can’t be opened.</string>
     <string name="pose_delete_shot">Delete</string>
     <string name="pose_taking">Taking photo…</string>
     <string name="pose_confirm">Delete the remaining photos and leave?</string>

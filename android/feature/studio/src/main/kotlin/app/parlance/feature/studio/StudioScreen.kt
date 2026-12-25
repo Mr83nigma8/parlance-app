@@ -24,9 +24,12 @@ import app.parlance.core.designsystem.adaptive.PaneLayout
 import app.parlance.core.designsystem.adaptive.currentPaneLayout
 import app.parlance.core.studio.*
 
+/** @param photoId a photo in Photos to open at once, or null to choose one from the phone. */
 @Composable
-fun StudioScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
-    StudioContent(hiltViewModel(), onBack, modifier)
+fun StudioScreen(onBack: () -> Unit, modifier: Modifier = Modifier, photoId: String? = null) {
+    val model = hiltViewModel<StudioViewModel>()
+    LaunchedEffect(photoId) { photoId?.let { model.openFromPhotos(it) } }
+    StudioContent(model, onBack, modifier)
 }
 
 @Composable
@@ -78,7 +81,7 @@ internal fun StudioContent(
             model.notice?.let { Text(stringResource(it), Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
             if (model.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             if (editor == null) {
-                Text(stringResource(R.string.studio_start), Modifier.padding(16.dp))
+                if (!model.busy) Text(stringResource(R.string.studio_start), Modifier.padding(16.dp))
             } else if (currentPaneLayout() == PaneLayout.TWO_PANE) {
                 Row(Modifier.fillMaxSize().testTag("studio_wide"), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     Preview(model, editor, Modifier.weight(1f).fillMaxHeight())
@@ -121,7 +124,14 @@ private fun Controls(model: StudioViewModel, editor: Editor, modifier: Modifier)
     val enabled = !model.busy
     Column(modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(vertical = 8.dp)) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(enabled = enabled, onClick = model::save) { Text(stringResource(R.string.studio_save)) }
+            // For a photo from Photos, putting the edit back there is the usual next step.
+            val fromPhotos = editor.source.library != null
+            Button(enabled = enabled, onClick = { if (fromPhotos) model.addToPhotos() else model.save() }) {
+                Text(stringResource(if (fromPhotos) R.string.studio_add else R.string.studio_save))
+            }
+            OutlinedButton(enabled = enabled, onClick = { if (fromPhotos) model.save() else model.addToPhotos() }) {
+                Text(stringResource(if (fromPhotos) R.string.studio_save else R.string.studio_add))
+            }
             OutlinedButton(enabled = enabled, onClick = { model.edit { enhance() } }) { Text(stringResource(R.string.studio_auto)) }
             TextButton(enabled = enabled && editor.canUndo, onClick = { model.edit { change { undo() } } }) {
                 Text(stringResource(R.string.studio_undo))
