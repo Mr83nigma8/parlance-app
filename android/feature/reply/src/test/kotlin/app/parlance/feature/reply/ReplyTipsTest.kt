@@ -39,6 +39,8 @@ class ReplyTipsTest {
     @get:Rule
     val composeRule = createAndroidComposeRule<ComponentActivity>()
 
+    private lateinit var lastReplies: FakeReplyRepository
+
     private fun makeViewModel(
         suggestions: List<ReplySuggestion> = listOf(
             ReplySuggestion("Sounds fun — Friday works well for me.", why = "Clear and easy to answer."),
@@ -47,7 +49,7 @@ class ReplyTipsTest {
     ): ReplyViewModel {
         val replies = FakeReplyRepository(ReplyOutcome.Suggestions(suggestions))
         return ReplyViewModel(
-            replies,
+            replies.also { lastReplies = it },
             FakeChatReader(),
             ReplyHandoff(),
             SharedConversationInbox(),
@@ -160,6 +162,51 @@ class ReplyTipsTest {
         composeRule.onNodeWithTag(ReplyTipsTags.DRAFT_CLEAR).performScrollTo().performClick()
         composeRule.waitForIdle()
         assertEquals("", vm.state.draftCheckText)
+    }
+
+    @Test
+    @Config(qualifiers = COVER)
+    fun ownMessageIsRewrittenOnlyWhenAskedAndTheChosenOneIsUsed() {
+        val vm = makeViewModel(listOf(ReplySuggestion("TEST Friday at 7 works for me!", "Clear."), ReplySuggestion("TEST Count me in for Friday.", null)))
+        composeRule.setContent {
+            ParlanceTheme { ReplyScreen(onBack = {}, onOpenSettings = {}, viewModel = vm) }
+        }
+        composeRule.onNodeWithTag(ReplyTipsTags.DRAFT_REWRITE).assertDoesNotExist()
+        composeRule.onNodeWithTag(ReplyTipsTags.DRAFT_INPUT).performScrollTo().performTextInput("TEST friday 7 is ok")
+        composeRule.waitForIdle()
+        assertTrue(lastReplies.requests.isEmpty())
+        composeRule.onNodeWithTag(ReplyTipsTags.DRAFT_REWRITE).performScrollTo().performClick()
+        composeRule.waitForIdle()
+        val sent = lastReplies.requests.single()
+        assertEquals("TEST friday 7 is ok", sent.draft)
+        assertTrue(sent.profileFacts.isEmpty() && !sent.isOpener)
+        composeRule.onNodeWithTag(ReplyTipsTags.useRewrite(1)).performScrollTo().performClick()
+        composeRule.waitForIdle()
+        assertEquals("TEST Count me in for Friday.", vm.state.draftCheckText)
+        assertTrue(vm.state.draftRewrites.isEmpty())
+    }
+
+    @Test
+    fun askingAgainSendsWhatHeSawAndLeavesOutRepeats() {
+        val vm = makeViewModel(listOf(ReplySuggestion("Would you like to get tacos on Friday night?", null)))
+        vm.onConversationChange("Them: TEST what are you up to this week?")
+        vm.onToneChange(app.parlance.core.gateway.ReplyTone.CUSTOM)
+        vm.onCustomToneChange("TEST like a kind neighbor")
+        vm.onGetReplies()
+        assertEquals("TEST like a kind neighbor", lastReplies.requests.single().customTone)
+        lastReplies.outcome = ReplyOutcome.Suggestions(
+            listOf(
+                ReplySuggestion("Would you like to get tacos on Friday night", null),
+                ReplySuggestion("There's a street fair this weekend. Want to wander around it with me?", null),
+            ),
+        )
+        vm.onGetReplies()
+        assertEquals(listOf("Would you like to get tacos on Friday night?"), lastReplies.requests.last().seenIdeas)
+        assertEquals(1, (vm.state.outcome as ReplyOutcome.Suggestions).suggestions.size)
+        // A changed chat starts afresh.
+        vm.onConversationChange("Them: TEST something else")
+        vm.onGetReplies()
+        assertTrue(lastReplies.requests.last().seenIdeas.isEmpty())
     }
 
     private fun hostHandlesFoldAndUnfoldLikeMainActivity() {

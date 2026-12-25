@@ -85,6 +85,7 @@ object PhotosTags {
     const val MOVE = "photos_move"
     const val ALSO_SHOW_IN = "photos_also_show_in"
     const val REMOVE = "photos_remove"
+    const val EDIT = "photos_edit"
     const val NEW_CATEGORY = "photos_new_category"
     const val NEW_CATEGORY_NAME = "photos_new_category_name"
     const val NEW_CATEGORY_SAVE = "photos_new_category_save"
@@ -126,12 +127,15 @@ object PhotosTags {
  * Every part is one grid that scrolls as a whole, so it works on the Galaxy Z Fold8's cover screen,
  * upright or sideways, and shows more columns on the inner screen, where an open photo sits beside
  * the library.
+ *
+ * @param onEdit opens a photo, by its random ID, in the photo editor.
  */
 @Composable
 fun PhotosScreen(
     onBack: () -> Unit,
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
+    onEdit: ((String) -> Unit)? = null,
     viewModel: PhotosViewModel = hiltViewModel(),
 ) {
     LaunchedEffect(viewModel) { viewModel.open() }
@@ -198,7 +202,7 @@ fun PhotosScreen(
                 Status(viewModel, onOpenSettings)
                 val grid = scroll.getValue(viewModel.tab)
                 when (viewModel.tab) {
-                    PhotosTab.LIBRARY -> LibraryPart(viewModel, grid, addTo)
+                    PhotosTab.LIBRARY -> LibraryPart(viewModel, grid, addTo, onEdit)
                     PhotosTab.CHECK -> CheckPart(viewModel, grid, scan, chooseToCheck)
                     PhotosTab.RATINGS -> RatingsPart(viewModel, grid)
                     PhotosTab.LINEUP -> LineupPart(viewModel, grid)

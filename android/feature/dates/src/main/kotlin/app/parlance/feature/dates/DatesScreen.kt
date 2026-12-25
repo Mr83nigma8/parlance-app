@@ -22,8 +22,13 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -168,6 +173,16 @@ private fun IdeaCard(model: DatesViewModel, idea: DateIdea, match: Suggestion?, 
                 ) { Text(stringResource(R.string.dates_plan)) }
             } else if (mark == Mark.SAVED) {
                 Hint(stringResource(R.string.dates_mismatch))
+            }
+            val search = idea.placeSearch()
+            if (search != null) {
+                val context = LocalContext.current
+                var failed by remember(idea) { mutableStateOf(false) }
+                OutlinedButton(
+                    onClick = { failed = !context.findPlaces(search) },
+                    modifier = Modifier.testTag("dates_places_$index"),
+                ) { Text(stringResource(R.string.dates_find_places)) }
+                if (failed) ErrorText(stringResource(R.string.dates_no_maps))
             }
             if (model.marks != null) {
                 HorizontalDivider()

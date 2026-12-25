@@ -25,9 +25,11 @@ import app.parlance.core.gateway.GeminiProblem
 import app.parlance.core.gateway.PreparedReplyRequest
 import app.parlance.core.gateway.PreparedSortRequest
 import app.parlance.core.gateway.ReplyGoal
+import app.parlance.core.gateway.ReplyLimits
 import app.parlance.core.gateway.ReplyOutcome
 import app.parlance.core.gateway.ReplyRepository
 import app.parlance.core.gateway.ReplyRequestBuilder
+import app.parlance.core.gateway.ReplySuggestion
 import app.parlance.core.gateway.ReplyTone
 import app.parlance.core.gateway.ScreenshotReading
 import app.parlance.core.gateway.SenderSortOutcome
@@ -41,6 +43,7 @@ import app.parlance.core.model.FactCategory
 import app.parlance.core.model.Provenance
 import app.parlance.core.replycheck.ReplyTip
 import app.parlance.core.replycheck.ReplyTipKind
+import app.parlance.core.similarity.ReplySimilarity
 import app.parlance.core.vault.ChannelAlreadyLinkedException
 import app.parlance.core.vault.ChannelLinkedElsewhereException
 import app.parlance.core.vault.ConnectionVault
@@ -49,6 +52,8 @@ import app.parlance.feature.keyboard.KeyboardReadiness
 import app.parlance.feature.keyboard.KeyboardSetup
 import app.parlance.feature.keyboard.readiness
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.security.SecureRandom
+import javax.crypto.spec.SecretKeySpec
 import javax.inject.Inject
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.Job
@@ -67,6 +72,9 @@ enum class ChatWork {
 
     /** Gemini is writing reply ideas. */
     GETTING_IDEAS,
+
+    /** Gemini is rewriting the owner's own message. */
+    REWRITING,
 }
 
 /** Why reading the chat gave nothing, shown beside the chat rather than with the reply ideas. */
@@ -161,6 +169,14 @@ data class ReplyUiState(
     val draftCheckCopied: Boolean = false,
     /** Active on-device `:core:replycheck` tips per suggestion index (omitted when empty). */
     val suggestionTips: Map<Int, List<ReplyTip>> = emptyMap(),
+    /** The tone in the owner's own words, for [ReplyTone.CUSTOM]. */
+    val customTone: String = "",
+    /** Other ways to say [draftCheckText], from Gemini. */
+    val draftRewrites: List<ReplySuggestion> = emptyList(),
+    /** Why there are no rewrites, or null. */
+    val draftProblem: ReplyOutcome? = null,
+    /** [draftCheckText] can go to Gemini to be rewritten. */
+    val canRewrite: Boolean = false,
 ) {
     val canClear: Boolean
         get() = conversationText.isNotEmpty() || namesText.isNotEmpty() || messages.isNotEmpty() ||
@@ -233,6 +249,7 @@ class ReplyViewModel @Inject constructor(
     private var namesText by mutableStateOf("")
     private var goal by mutableStateOf(DEFAULT_GOAL)
     private var tone by mutableStateOf(DEFAULT_TONE)
+    private var customTone by mutableStateOf("")
     private var work by mutableStateOf<ChatWork?>(null)
 
     /** Senders are being worked out on the way to reply ideas, after Get reply ideas was tapped. */
@@ -287,6 +304,11 @@ class ReplyViewModel @Inject constructor(
     // On-device draft & suggestion tips (issue #188). Memory only, never saved or sent.
     private var draftCheckText by mutableStateOf("")
     private var draftCheckCopied by mutableStateOf(false)
+    private var draftRewrites by mutableStateOf<List<ReplySuggestion>>(emptyList())
+    private var draftProblem by mutableStateOf<ReplyOutcome?>(null)
+
+    /** Every idea shown for the chat as it is now, so asking again gives different ones. */
+    private var seenIdeas: List<String> = emptyList()
     private var dismissedDraftTips by mutableStateOf<Set<ReplyTipKind>>(emptySet())
     private var dismissedSuggestionTips by mutableStateOf<Map<Int, Set<ReplyTipKind>>>(emptyMap())
 
@@ -327,6 +349,7 @@ class ReplyViewModel @Inject constructor(
             personId = selectedPerson?.id,
             maskPersonName = maskPersonName,
             topic = topic,
+            customTone = customTone.takeIf { tone == ReplyTone.CUSTOM },
         )
     }
 
@@ -417,6 +440,10 @@ class ReplyViewModel @Inject constructor(
             draftCheckTips = draftCheckTips,
             draftCheckCopied = draftCheckCopied,
             suggestionTips = suggestionTips,
+            customTone = customTone,
+            draftRewrites = draftRewrites,
+            draftProblem = draftProblem,
+            canRewrite = work == null && draftCheckText.isNotBlank() && draftCheckText.trim().length <= ReplyLimits.MAX_MESSAGE_LENGTH,
         )
     }
 
@@ -864,6 +891,11 @@ class ReplyViewModel @Inject constructor(
         this.tone = tone
     }
 
+    /** How he'd like it to sound, in his own words. Memory only. */
+    fun onCustomToneChange(text: String) {
+        customTone = text.take(ReplyLimits.MAX_CUSTOM_TONE_LENGTH)
+    }
+
     // ---- Who is this? — X Vault person & profile integration (issue #62) ----
 
     /** Opens the in-window person picker to choose someone from X Vault or add a new person. */
@@ -1249,7 +1281,12 @@ class ReplyViewModel @Inject constructor(
         }
     }
 
-    private fun buildRequestFor(person: ReplyPerson?, maskPerson: Boolean, style: String? = null): PreparedReplyRequest? =
+    private fun buildRequestFor(
+        person: ReplyPerson?,
+        maskPerson: Boolean,
+        style: String? = null,
+        seen: List<String> = emptyList(),
+    ): PreparedReplyRequest? =
         ReplyRequestBuilder.build(
             messages = messages.mapNotNull { message -> message.speaker?.let { ConversationMessage(it, message.text) } },
             goal = goal,
@@ -1260,6 +1297,8 @@ class ReplyViewModel @Inject constructor(
             askForLearnedFacts = person != null,
             writingStyle = style,
             topic = topic,
+            customTone = customTone,
+            seenIdeas = seen,
         )
 
     /** Ideas still come without his style if it can't be read. */
@@ -1284,6 +1323,9 @@ class ReplyViewModel @Inject constructor(
         settleRemoval()
         val targetPersonId = selectedPerson?.id
         val targetMask = maskPersonName
+        // The same chat and choices again: he wants different ideas. Anything changed: start afresh.
+        val shown = (outcome as? ReplyOutcome.Suggestions)?.suggestions.orEmpty().map { it.text }
+        val seen = if (shown.isNotEmpty() && ideasSignature == currentSignature) (seenIdeas + shown).takeLast(MAX_SEEN) else emptyList()
         outcome = null
         ideasSignature = null
         clearLearnedFacts()
@@ -1334,14 +1376,15 @@ class ReplyViewModel @Inject constructor(
                 personId = targetPersonId,
                 maskPersonName = targetMask,
                 topic = topic,
+                customTone = customTone.takeIf { tone == ReplyTone.CUSTOM },
             )
-            val prepared = buildRequestFor(verifiedPerson, targetMask, style)
+            val prepared = buildRequestFor(verifiedPerson, targetMask, style, seen)
             if (prepared == null) {
                 work = null
                 return@launch
             }
             work = ChatWork.GETTING_IDEAS
-            val result = repository.suggestReplies(prepared)
+            val result = repository.suggestReplies(prepared).withoutRepeats(seen)
             // Never show suggestions or learned facts if the owner switched to a different person mid-request.
             if (selectedPerson?.id != targetPersonId) {
                 work = null
@@ -1351,6 +1394,7 @@ class ReplyViewModel @Inject constructor(
             dismissedSuggestionTips = emptyMap()
             if (result is ReplyOutcome.Suggestions) {
                 ideasSignature = signatureAtSend
+                seenIdeas = seen
                 if (targetPersonId != null && result.learnedFacts.isNotEmpty()) {
                     learnedFactsPersonId = targetPersonId
                     learnedFacts = result.learnedFacts.map { suggested ->
@@ -1437,6 +1481,7 @@ class ReplyViewModel @Inject constructor(
     }
 
     fun onDraftCheckChange(text: String) {
+        if (text != draftCheckText) forgetRewrites()
         draftCheckText = text
         draftCheckCopied = false
         if (text.isBlank()) dismissedDraftTips = emptySet()
@@ -1446,7 +1491,48 @@ class ReplyViewModel @Inject constructor(
         draftCheckCopied = true
     }
 
+    /**
+     * Asks Gemini for other ways to say his own message, in the tone he picked. The chat goes along
+     * so the wording fits, with names hidden as usual, but never anything saved about the person.
+     */
+    fun onRewriteDraft() {
+        if (!state.canRewrite) return
+        val draft = draftCheckText
+        forgetRewrites()
+        work = ChatWork.REWRITING
+        job = viewModelScope.launch {
+            val prepared = ReplyRequestBuilder.build(
+                messages = messages.mapNotNull { message -> message.speaker?.let { ConversationMessage(it, message.text) } },
+                goal = goal,
+                tone = tone,
+                count = REWRITES,
+                names = hiddenNames,
+                writingStyle = styleOrNull(),
+                customTone = customTone,
+                draft = draft,
+            )
+            val result = prepared?.let { repository.suggestReplies(it) } ?: ReplyOutcome.Unavailable
+            // He may have changed the message while Gemini was busy: these no longer fit it.
+            if (draftCheckText == draft) {
+                if (result is ReplyOutcome.Suggestions) draftRewrites = result.suggestions else draftProblem = result
+            }
+            work = null
+        }
+    }
+
+    /** Puts rewrite [index] in the box, where it's checked like anything he types. */
+    fun onUseRewrite(index: Int) {
+        val chosen = draftRewrites.getOrNull(index) ?: return
+        onDraftCheckChange(chosen.text)
+    }
+
+    private fun forgetRewrites() {
+        draftRewrites = emptyList()
+        draftProblem = null
+    }
+
     fun onClearDraftCheck() {
+        forgetRewrites()
         draftCheckText = ""
         draftCheckCopied = false
         dismissedDraftTips = emptySet()
@@ -1489,6 +1575,9 @@ class ReplyViewModel @Inject constructor(
         dismissedDetectedIds = emptySet()
         personPicker = null
         personError = null
+        seenIdeas = emptyList()
+        customTone = ""
+        forgetRewrites()
         draftCheckText = ""
         draftCheckCopied = false
         dismissedDraftTips = emptySet()
@@ -1504,7 +1593,26 @@ class ReplyViewModel @Inject constructor(
         /** Messages kept from one reading of the screen or screenshots: the latest ones. */
         const val MAX_MESSAGES = 200
         private const val MAX_PICKER_QUERY_LENGTH = 100
+        private const val MAX_SEEN = ReplyLimits.MAX_SEEN_IDEAS
+        private const val REWRITES = 3
     }
+}
+
+/**
+ * Leaves out ideas that nearly repeat another one or one he has [seen]. If that would leave nothing,
+ * they all stay: a repeat is better than an empty answer.
+ */
+internal fun ReplyOutcome.withoutRepeats(seen: List<String>): ReplyOutcome {
+    if (this !is ReplyOutcome.Suggestions) return this
+    val before = seen.takeLast(ReplyLimits.MAX_SEEN_IDEAS)
+    val ideas = suggestions.take(ReplyLimits.MAX_SUGGESTIONS)
+    val kept = similarity.dedupe(before + ideas.map { it.text }).kept.filter { it >= before.size }.map { ideas[it - before.size] }
+    return if (kept.isEmpty()) this else copy(suggestions = kept)
+}
+
+/** Its key only has to last while the app runs, because nothing it makes is kept. */
+private val similarity by lazy {
+    ReplySimilarity(SecretKeySpec(ByteArray(32).also(SecureRandom()::nextBytes), "HmacSHA256"))
 }
 
 private fun ChatBubble.switched(): ChatBubble = copy(speaker = speaker?.other ?: Speaker.ME)
@@ -1522,6 +1630,7 @@ private data class RequestSignature(
     val personId: ConnectionId?,
     val maskPersonName: Boolean,
     val topic: String?,
+    val customTone: String? = null,
 ) {
     override fun toString(): String =
         "RequestSignature(${messages.size} messages, goal=$goal, tone=$tone, person=${personId?.value}, mask=$maskPersonName)"

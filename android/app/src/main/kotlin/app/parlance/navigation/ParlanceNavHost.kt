@@ -69,6 +69,7 @@ import app.parlance.feature.settings.SettingsRoute
 import app.parlance.feature.settings.SettingsScreen
 import app.parlance.feature.setup.SetupRoute
 import app.parlance.feature.setup.SetupScreen
+import app.parlance.feature.studio.StudioEditRoute
 import app.parlance.feature.studio.StudioRoute
 import app.parlance.feature.studio.StudioScreen
 import app.parlance.feature.topics.TopicsRoute
@@ -221,7 +222,7 @@ fun ParlanceNavHost(
                 }
                 // His own photos (issue #140).
                 PhotosRoute -> NavEntry(key) {
-                    PhotosScreen(onBack = goBack, onOpenSettings = openSettings)
+                    PhotosScreen(onBack = goBack, onOpenSettings = openSettings, onEdit = { open(StudioEditRoute(it)) })
                 }
                 // Date ideas (issue #141).
                 DatesRoute -> NavEntry(key) {
@@ -301,6 +302,9 @@ fun ParlanceNavHost(
                 // Photo editor (issue #157).
                 StudioRoute -> NavEntry(key) {
                     StudioScreen(onBack = goBack)
+                }
+                is StudioEditRoute -> NavEntry(key) {
+                    StudioScreen(onBack = goBack, photoId = key.photoId)
                 }
                 // Timer camera (issue #161).
                 PoseRoute -> NavEntry(key) {

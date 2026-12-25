@@ -48,7 +48,12 @@ import app.parlance.core.photolib.Photo
 
 /** The library, with the open photo beside it when there's room and in its place when there isn't. */
 @Composable
-internal fun LibraryPart(viewModel: PhotosViewModel, grid: LazyGridState, onAddTo: (Category) -> Unit) {
+internal fun LibraryPart(
+    viewModel: PhotosViewModel,
+    grid: LazyGridState,
+    onAddTo: (Category) -> Unit,
+    onEdit: ((String) -> Unit)?,
+) {
     val open = viewModel.selected
     if (open == null) {
         LibraryGrid(viewModel, grid, onAddTo, Modifier.fillMaxSize())
@@ -56,10 +61,10 @@ internal fun LibraryPart(viewModel: PhotosViewModel, grid: LazyGridState, onAddT
         Row(modifier = Modifier.fillMaxSize()) {
             LibraryGrid(viewModel, grid, onAddTo, Modifier.weight(1f).fillMaxHeight())
             VerticalDivider()
-            PhotoPage(viewModel, open, Modifier.weight(1f).fillMaxHeight())
+            PhotoPage(viewModel, open, onEdit, Modifier.weight(1f).fillMaxHeight())
         }
     } else {
-        PhotoPage(viewModel, open, Modifier.fillMaxSize())
+        PhotoPage(viewModel, open, onEdit, Modifier.fillMaxSize())
     }
 }
 
@@ -155,7 +160,7 @@ private fun LibraryPhoto(viewModel: PhotosViewModel, category: Category, photo: 
 
 /** One photo, large, with everything he can do with it. */
 @Composable
-private fun PhotoPage(viewModel: PhotosViewModel, open: SelectedPhoto, modifier: Modifier) {
+private fun PhotoPage(viewModel: PhotosViewModel, open: SelectedPhoto, onEdit: ((String) -> Unit)?, modifier: Modifier) {
     val library = viewModel.data.library
     val photo = library.photo(open.id) ?: return
     Column(
@@ -179,13 +184,13 @@ private fun PhotoPage(viewModel: PhotosViewModel, open: SelectedPhoto, modifier:
             style = MaterialTheme.typography.bodyMedium,
         )
         viewModel.data.checks[open.id]?.let { CheckSummary(it, nearCopy = false) }
-        PhotoActions(viewModel, open, photo)
+        PhotoActions(viewModel, open, photo, onEdit)
     }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun PhotoActions(viewModel: PhotosViewModel, open: SelectedPhoto, photo: Photo) {
+private fun PhotoActions(viewModel: PhotosViewModel, open: SelectedPhoto, photo: Photo, onEdit: ((String) -> Unit)?) {
     val library = viewModel.data.library
     val categories = library.categories
     val isMain = library.primaryId == open.id
@@ -195,6 +200,11 @@ private fun PhotoActions(viewModel: PhotosViewModel, open: SelectedPhoto, photo:
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Button(onClick = { viewModel.onMainPhoto(open.id) }, modifier = Modifier.testTag(PhotosTags.MAIN)) {
             Text(stringResource(if (isMain) R.string.photos_not_main else R.string.photos_make_main))
+        }
+        if (onEdit != null) {
+            OutlinedButton(onClick = { onEdit(open.id) }, modifier = Modifier.testTag(PhotosTags.EDIT)) {
+                Text(stringResource(R.string.photos_edit))
+            }
         }
         OutlinedButton(onClick = { viewModel.onFavorite(open.id) }, modifier = Modifier.testTag(PhotosTags.FAVORITE)) {
             Text(stringResource(if (photo.favorite) R.string.photos_not_favorite else R.string.photos_favorite))

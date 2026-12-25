@@ -2,6 +2,8 @@ package app.parlance.feature.reply
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -20,13 +22,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import app.parlance.core.gateway.ReplySuggestion
 import app.parlance.core.gateway.Speaker
 import app.parlance.core.replycheck.MessageSender
 import app.parlance.core.replycheck.RecentMessage
@@ -44,6 +49,10 @@ object ReplyTipsTags {
     const val DRAFT_CLEAR = "reply_draft_check_clear"
     const val DRAFT_HIGHLIGHT = "reply_draft_check_highlight"
     const val DRAFT_TIPS = "reply_draft_check_tips"
+    const val DRAFT_REWRITE = "reply_draft_rewrite"
+    const val DRAFT_PROBLEM = "reply_draft_problem"
+
+    fun useRewrite(index: Int): String = "reply_draft_use_rewrite_$index"
 
     fun draftTipDismiss(kind: ReplyTipKind): String = "reply_draft_tip_dismiss_${kind.name}"
     fun suggestionTips(index: Int): String = "reply_suggestion_tips_$index"
@@ -135,8 +144,10 @@ internal fun SuggestionTipsSection(
 
 /**
  * "Check my own message" card shown under reply ideas (issue #188).
- * Runs `:core:replycheck` locally as the owner types; draft is never saved or sent.
+ * Runs `:core:replycheck` locally as the owner types. The draft is never saved, and goes to Gemini
+ * only when he taps Rewrite with Gemini.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun CheckMyOwnMessageCard(
     draftText: String,
@@ -147,6 +158,12 @@ internal fun CheckMyOwnMessageCard(
     onCopy: () -> Unit,
     onClear: () -> Unit,
     onDismissTip: (ReplyTipKind) -> Unit,
+    canRewrite: Boolean,
+    rewriting: Boolean,
+    rewrites: List<ReplySuggestion>,
+    problem: String?,
+    onRewrite: () -> Unit,
+    onUseRewrite: (Int) -> Unit,
 ) {
     Card(
         modifier = Modifier
@@ -177,7 +194,7 @@ internal fun CheckMyOwnMessageCard(
                     .fillMaxWidth()
                     .testTag(ReplyTipsTags.DRAFT_INPUT),
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(
                     onClick = onPaste,
                     modifier = Modifier.testTag(ReplyTipsTags.DRAFT_PASTE),
@@ -196,6 +213,43 @@ internal fun CheckMyOwnMessageCard(
                         modifier = Modifier.testTag(ReplyTipsTags.DRAFT_CLEAR),
                     ) {
                         Text(stringResource(R.string.reply_clear))
+                    }
+                }
+                if (draftText.isNotBlank()) {
+                    OutlinedButton(
+                        onClick = onRewrite,
+                        enabled = canRewrite,
+                        modifier = Modifier.testTag(ReplyTipsTags.DRAFT_REWRITE),
+                    ) {
+                        Text(stringResource(if (rewriting) R.string.reply_rewriting else R.string.reply_rewrite))
+                    }
+                }
+            }
+            if (problem != null) {
+                Text(
+                    text = problem,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.testTag(ReplyTipsTags.DRAFT_PROBLEM).semantics { liveRegion = LiveRegionMode.Polite },
+                )
+            }
+            rewrites.forEachIndexed { index, rewrite ->
+                OutlinedCard(modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(text = rewrite.text, style = MaterialTheme.typography.bodyLarge)
+                        rewrite.why?.let {
+                            Text(
+                                text = it,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        TextButton(
+                            onClick = { onUseRewrite(index) },
+                            modifier = Modifier.testTag(ReplyTipsTags.useRewrite(index)),
+                        ) {
+                            Text(stringResource(R.string.reply_use_rewrite))
+                        }
                     }
                 }
             }

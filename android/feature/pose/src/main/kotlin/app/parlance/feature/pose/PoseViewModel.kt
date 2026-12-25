@@ -5,14 +5,19 @@ import android.graphics.Bitmap
 import androidx.compose.runtime.*
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.parlance.core.common.PhotoShelf
 import app.parlance.core.pose.PoseInstructionType
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import java.io.ByteArrayOutputStream
 import javax.inject.Inject
 import kotlinx.coroutines.*
 
 @HiltViewModel
-internal class PoseViewModel @Inject constructor(@param:ApplicationContext private val context: Context) : ViewModel() {
+internal class PoseViewModel @Inject constructor(
+    @param:ApplicationContext private val context: Context,
+    private val photos: PhotoShelf,
+) : ViewModel() {
     var front by mutableStateOf(true)
         private set
     var timer by mutableStateOf(3)
@@ -95,21 +100,31 @@ internal class PoseViewModel @Inject constructor(@param:ApplicationContext priva
         if (!saving && shots.isNotEmpty()) shots.removeAt(0)
     }
 
-    fun keep() {
+    /** Saves the shot to the gallery. */
+    fun keep() = put(R.string.pose_saved, R.string.pose_save_failed) { context.saveCopy(it) }
+
+    /** Files the shot in Photos, encrypted, instead of in the gallery. */
+    fun addToPhotos() = put(R.string.pose_added, R.string.pose_add_failed) { photo ->
+        val out = ByteArrayOutputStream()
+        check(photo.compress(Bitmap.CompressFormat.JPEG, 95, out))
+        check(photos.add(out.toByteArray()))
+    }
+
+    private fun put(done: Int, failed: Int, store: suspend (Bitmap) -> Unit) {
         if (saving) return
         val photo = shots.firstOrNull() ?: return
         saving = true
         viewModelScope.launch {
             try {
-                withContext(Dispatchers.IO) { context.saveCopy(photo) }
+                withContext(Dispatchers.IO) { store(photo) }
                 shots.removeAt(0)
-                notice = R.string.pose_saved
+                notice = done
             } catch (cancel: CancellationException) {
                 throw cancel
             } catch (_: Exception) {
-                notice = R.string.pose_save_failed
+                notice = failed
             } catch (_: LinkageError) {
-                notice = R.string.pose_save_failed
+                notice = failed
             } catch (_: OutOfMemoryError) {
                 notice = R.string.pose_memory
             } finally {

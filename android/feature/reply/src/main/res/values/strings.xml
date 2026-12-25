@@ -169,7 +169,6 @@
 
     <string name="reply_goal_title">Goal</string>
     <string name="reply_tone_title">Tone</string>
-    <!-- PLACEHOLDER wording for the provisional goals and tones. The owner decides the final names. -->
     <string name="reply_goal_keep_it_going">Keep it going</string>
     <string name="reply_goal_ask_them_out">Ask them out</string>
     <string name="reply_goal_make_plans">Make plans</string>
@@ -182,6 +181,14 @@
     <string name="reply_tone_confident">Confident</string>
     <string name="reply_tone_direct">Direct</string>
     <string name="reply_tone_calm">Calm</string>
+    <string name="reply_tone_casual">Casual</string>
+    <string name="reply_tone_funny">Funny</string>
+    <string name="reply_tone_romantic">Romantic</string>
+    <string name="reply_tone_thoughtful">Thoughtful</string>
+    <string name="reply_tone_custom">My own</string>
+    <string name="reply_tone_custom_label">How should it sound?</string>
+    <string name="reply_tone_custom_hint">For example: relaxed, a little teasing</string>
+    <string name="reply_get_different">Get different ideas</string>
 
     <string name="reply_get_ideas">Get reply ideas</string>
     <string name="reply_loading">Getting reply ideas…</string>
@@ -218,8 +225,11 @@
 
     <!-- On-device draft and reply tips (issue #188). -->
     <string name="reply_check_own_title">Check my own message</string>
-    <string name="reply_check_own_note">Runs on your phone only. Never saved or sent, and never blocks copying.</string>
+    <string name="reply_check_own_note">Tips are made on your phone, and nothing here is saved. Rewrite with Gemini sends this message and the chat to Gemini, the same way as for reply ideas.</string>
     <string name="reply_check_own_hint">Write or paste a message you plan to send</string>
+    <string name="reply_rewrite">Rewrite with Gemini</string>
+    <string name="reply_rewriting">Rewriting…</string>
+    <string name="reply_use_rewrite">Use this one</string>
     <string name="reply_tip_caution">Heads up</string>
     <string name="reply_tip_info">Tip</string>
     <string name="reply_tip_dismiss">Dismiss</string>

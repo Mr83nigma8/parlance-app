@@ -111,7 +111,9 @@
     <string name="dates_good_time">Suits the time you picked</string>
     <string name="dates_weather_fit">Works in this weather</string>
     <string name="dates_recent">Tried recently</string>
-    <string name="dates_local_note">These are activities. Check opening hours before you go.</string>
+    <string name="dates_local_note">These are activities. Find places opens Google Maps to show real ones near you, with opening hours. Maps gets only the kind of place, never who it’s for.</string>
+    <string name="dates_find_places">Find places</string>
+    <string name="dates_no_maps">Couldn’t open Google Maps or a browser.</string>
 
     <string name="dates_checklist">Before you go</string>
     <string name="dates_public">Meet in public</string>

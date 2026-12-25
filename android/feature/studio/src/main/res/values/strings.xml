@@ -14,6 +14,9 @@
     <string name="studio_memory">Not enough memory. Try a smaller photo.</string>
     <string name="studio_saved">Copy saved to Pictures/Parlance.</string>
     <string name="studio_save">Save a copy</string>
+    <string name="studio_add">Add to Parlance Photos</string>
+    <string name="studio_added">Added to Photos in Parlance.</string>
+    <string name="studio_add_failed">Couldn’t add it. Everyday may be full, or Photos can’t be opened.</string>
     <string name="studio_discard">Discard unsaved edits?</string>
     <string name="studio_yes">Discard</string>
     <string name="studio_no">Keep editing</string>

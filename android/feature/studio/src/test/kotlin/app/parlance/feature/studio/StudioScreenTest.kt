@@ -1,19 +1,23 @@
 package app.parlance.feature.studio
 
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.Uri
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import app.parlance.core.common.PhotoShelf
 import app.parlance.core.designsystem.theme.ParlanceTheme
-import android.graphics.Bitmap
-import android.net.Uri
 import app.parlance.core.studio.AdjustmentKind
 import app.parlance.core.studio.AspectPreset
+import java.io.ByteArrayOutputStream
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 /** TEST DATA only. No personal content or live services. */
 @RunWith(RobolectricTestRunner::class)
@@ -34,7 +38,7 @@ class StudioScreenTest {
     fun unfolded() = exercise(true)
 
     private fun exercise(wide: Boolean) {
-        val model = StudioViewModel(compose.activity.applicationContext)
+        val model = StudioViewModel(compose.activity.applicationContext, FakeShelf())
         model.showPhoto(photo())
         var exits = 0
         compose.setContent { ParlanceTheme { StudioContent(model, { exits++ }) } }
@@ -89,25 +93,71 @@ class StudioScreenTest {
 
     @Test
     fun badInputKeepsPreviousEdits() {
-        val model = StudioViewModel(compose.activity.applicationContext)
+        val model = StudioViewModel(compose.activity.applicationContext, FakeShelf())
         model.showPhoto(photo())
         model.edit { change { update { it.rotatedClockwise() } } }
         model.open(Uri.EMPTY)
-        // The pending render coalesces edits on Android’s main looper, outside the Compose clock.
-        val main = org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper())
-        val deadline = System.nanoTime() + 10_000_000_000L
-        while (model.busy) {
-            check(System.nanoTime() < deadline) { "Import did not finish" }
-            main.idleFor(java.time.Duration.ofMillis(100))
-            Thread.sleep(5)
-        }
+        settle(model)
         assertEquals(R.string.studio_open_failed, model.notice)
         assertTrue(model.editor!!.dirty)
     }
 
+    /** The pending render coalesces edits on Android’s main looper, outside the Compose clock. */
+    private fun settle(model: StudioViewModel) {
+        val main = org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper())
+        val deadline = System.nanoTime() + 10_000_000_000L
+        while (model.busy) {
+            check(System.nanoTime() < deadline) { "Still busy" }
+            main.idleFor(java.time.Duration.ofMillis(100))
+            Thread.sleep(5)
+        }
+    }
+
+    /** TEST FAKE of Photos' library, holding one generated picture. */
+    private class FakeShelf(private val jpeg: ByteArray? = null) : PhotoShelf {
+        val added = mutableListOf<Pair<ByteArray, String?>>()
+        var hasRoom = true
+
+        override suspend fun photo(id: String): ByteArray? = jpeg
+
+        override suspend fun add(jpeg: ByteArray, editOf: String?): Boolean = hasRoom.also { if (it) added += jpeg to editOf }
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun aPhotoFromPhotosIsEditedAndFiledBesideIt() {
+        val out = ByteArrayOutputStream()
+        Bitmap.createBitmap(40, 20, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.JPEG, 90, out)
+        val shelf = FakeShelf(out.toByteArray())
+        val model = StudioViewModel(compose.activity.applicationContext, shelf)
+        model.openFromPhotos("TEST-ID")
+        settle(model)
+        model.edit { change { update { it.rotatedClockwise() } } }
+        // Unfolding shows the screen again, which mustn't open the photo over his edits.
+        model.openFromPhotos("TEST-ID")
+        settle(model)
+        assertTrue(model.editor!!.dirty)
+
+        shelf.hasRoom = false
+        model.addToPhotos()
+        settle(model)
+        assertEquals(R.string.studio_add_failed, model.notice)
+        assertTrue("Still unsaved", model.editor!!.dirty)
+
+        shelf.hasRoom = true
+        model.addToPhotos()
+        settle(model)
+        assertEquals(R.string.studio_added, model.notice)
+        assertFalse(model.editor!!.dirty)
+        val (picture, original) = shelf.added.single()
+        assertEquals("TEST-ID", original)
+        val turned = BitmapFactory.decodeByteArray(picture, 0, picture.size)
+        assertEquals(20 to 40, turned.width to turned.height)
+    }
+
     @Test
     fun missingPhotoPickerShowsErrorInsteadOfCrashing() {
-        val model = StudioViewModel(compose.activity.applicationContext)
+        val model = StudioViewModel(compose.activity.applicationContext, FakeShelf())
         compose.setContent {
             ParlanceTheme {
                 StudioContent(

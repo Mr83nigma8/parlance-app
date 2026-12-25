@@ -1,12 +1,13 @@
 package app.parlance.feature.pose
 
-import androidx.activity.ComponentActivity
-import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
-import app.parlance.core.designsystem.theme.ParlanceTheme
 import android.graphics.Bitmap
+import androidx.activity.ComponentActivity
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import app.parlance.core.common.PhotoShelf
+import app.parlance.core.designsystem.theme.ParlanceTheme
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
@@ -19,6 +20,16 @@ import org.robolectric.annotation.Config
 @Config(sdk = [37])
 class PoseScreenTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+
+    /** TEST FAKE of Photos' library. */
+    private val shelf = object : PhotoShelf {
+        var added = 0
+        var hasRoom = false
+
+        override suspend fun photo(id: String): ByteArray? = null
+
+        override suspend fun add(jpeg: ByteArray, editOf: String?): Boolean = hasRoom.also { if (it) added++ }
+    }
 
     @Test
     @Config(qualifiers = "w475dp-h751dp")
@@ -33,7 +44,7 @@ class PoseScreenTest {
     fun unfolded() = exercise(true)
 
     private fun exercise(wide: Boolean) {
-        val model = PoseViewModel(compose.activity.applicationContext)
+        val model = PoseViewModel(compose.activity.applicationContext, shelf)
         var requested = false
         var fold by androidx.compose.runtime.mutableStateOf(false)
         compose.setContent {
@@ -58,7 +69,7 @@ class PoseScreenTest {
 
     @Test
     fun burstIsReviewedIndividuallyAndNeverSavedOnCapture() {
-        val model = PoseViewModel(compose.activity.applicationContext)
+        val model = PoseViewModel(compose.activity.applicationContext, shelf)
         val main = org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper())
         var taken = 0
         val capture: suspend () -> Bitmap = {
@@ -81,8 +92,35 @@ class PoseScreenTest {
     }
 
     @Test
+    fun aShotGoesToPhotosOnlyWhenThereIsRoom() {
+        val model = PoseViewModel(compose.activity.applicationContext, shelf)
+        val main = org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper())
+        fun settle() {
+            val deadline = System.nanoTime() + 10_000_000_000L
+            while (model.saving) {
+                check(System.nanoTime() < deadline) { "Still saving" }
+                main.idle()
+                Thread.sleep(5)
+            }
+        }
+        model.start({ Bitmap.createBitmap(4, 4, Bitmap.Config.ARGB_8888) })
+        main.idleFor(java.time.Duration.ofSeconds(4))
+        assertEquals(1, model.pictures.size)
+        model.addToPhotos()
+        settle()
+        assertEquals(R.string.pose_add_failed, model.notice)
+        assertEquals("Not lost when it can't be added", 1, model.pictures.size)
+        shelf.hasRoom = true
+        model.addToPhotos()
+        settle()
+        assertEquals(R.string.pose_added, model.notice)
+        assertEquals(1, shelf.added)
+        assertTrue(model.pictures.isEmpty())
+    }
+
+    @Test
     fun timedSeriesCanBeStoppedAndNeverRearms() {
-        val model = PoseViewModel(compose.activity.applicationContext)
+        val model = PoseViewModel(compose.activity.applicationContext, shelf)
         val main = org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper())
         model.start({ Bitmap.createBitmap(2, 2, Bitmap.Config.ARGB_8888) }, timedSeries = true)
         main.idleFor(java.time.Duration.ofMillis(3100))

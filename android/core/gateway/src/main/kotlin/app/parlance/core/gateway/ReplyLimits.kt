@@ -29,6 +29,12 @@ object ReplyLimits {
     /** Characters of the owner's writing style summary (issue #142), and of a topic to bring up (issue #166). */
     const val MAX_WRITING_STYLE_LENGTH = 600
 
+    /** Characters of a tone in the owner's own words. */
+    const val MAX_CUSTOM_TONE_LENGTH = 100
+
+    /** Ideas he's already seen that go along, so new ones are different. */
+    const val MAX_SEEN_IDEAS = 5
+
     /** Confirmed profile details sent to Gemini as context for one person (issue #62). */
     const val MAX_PROFILE_FACTS = 40
     const val MAX_PROFILE_FACT_LENGTH = 300

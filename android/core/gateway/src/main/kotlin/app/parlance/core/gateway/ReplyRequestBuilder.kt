@@ -13,6 +13,9 @@ package app.parlance.core.gateway
  * @property askForLearnedFacts true when Gemini should also notice new facts in the chat to suggest saving.
  * @property writingStyle a summary of how the owner writes, on one line, or null (issue #142).
  * @property topic something the owner wants to bring up, on one line, or null (issue #166).
+ * @property customTone the tone in the owner's own words, on one line, for [ReplyTone.CUSTOM].
+ * @property draft a message the owner wrote, to be rewritten instead of answering the chat.
+ * @property seenIdeas ideas he's already seen for this chat, so new ones are different.
  */
 class PreparedReplyRequest internal constructor(
     val messages: List<ConversationMessage>,
@@ -26,10 +29,13 @@ class PreparedReplyRequest internal constructor(
     val askForLearnedFacts: Boolean = false,
     val writingStyle: String? = null,
     val topic: String? = null,
+    val customTone: String? = null,
+    val draft: String? = null,
+    val seenIdeas: List<String> = emptyList(),
 ) {
     override fun toString(): String =
         "PreparedReplyRequest(${messages.size} messages, ${names.size} names, ${profileFacts.size} profileFacts, " +
-            "goal=$goal, tone=$tone, count=$count, leftOut=$leftOutMessages, opener=$isOpener, learn=$askForLearnedFacts, styled=${writingStyle != null}, topic=${topic != null})"
+            "goal=$goal, tone=$tone, count=$count, leftOut=$leftOutMessages, opener=$isOpener, learn=$askForLearnedFacts, styled=${writingStyle != null}, topic=${topic != null}, draft=${draft != null}, seen=${seenIdeas.size})"
 }
 
 /**
@@ -90,6 +96,9 @@ object ReplyRequestBuilder {
         askForLearnedFacts: Boolean = false,
         writingStyle: String? = null,
         topic: String? = null,
+        customTone: String? = null,
+        draft: String? = null,
+        seenIdeas: List<String> = emptyList(),
     ): PreparedReplyRequest? {
         require(count in 1..ReplyLimits.MAX_SUGGESTIONS) {
             "Ask for 1 to ${ReplyLimits.MAX_SUGGESTIONS} suggestions."
@@ -101,7 +110,10 @@ object ReplyRequestBuilder {
             }
         }
         val cleanedProfile = cleanProfileFacts(profileFacts)
-        if (parts.isEmpty() && !allowOpenerWithoutChat) return null
+        val ownDraft = draft?.trimForGateway()?.takeIf { it.isNotEmpty() }
+        // Never cut: half a message would be rewritten as if it were all of it.
+        if (ownDraft != null && ownDraft.length > ReplyLimits.MAX_MESSAGE_LENGTH) return null
+        if (parts.isEmpty() && !allowOpenerWithoutChat && ownDraft == null) return null
 
         val keptMessages: List<ConversationMessage>
         val leftOut: Int
@@ -122,7 +134,7 @@ object ReplyRequestBuilder {
             leftOut = parts.subList(0, first).map { it.messageIndex }.distinct().size
         }
 
-        val isOpener = keptMessages.isEmpty()
+        val isOpener = keptMessages.isEmpty() && ownDraft == null
         return PreparedReplyRequest(
             messages = keptMessages,
             goal = goal,
@@ -132,9 +144,13 @@ object ReplyRequestBuilder {
             names = cleanNames(names),
             profileFacts = cleanedProfile,
             isOpener = isOpener,
-            askForLearnedFacts = askForLearnedFacts && !isOpener,
+            askForLearnedFacts = askForLearnedFacts && !isOpener && ownDraft == null,
             writingStyle = writingStyle?.let(::oneLine),
             topic = topic?.let(::oneLine),
+            customTone = customTone?.let(::oneLine)?.take(ReplyLimits.MAX_CUSTOM_TONE_LENGTH)?.takeIf { tone == ReplyTone.CUSTOM },
+            draft = ownDraft,
+            seenIdeas = seenIdeas.map { it.trimForGateway().take(ReplyLimits.MAX_SUGGESTION_LENGTH) }
+                .filter { it.isNotEmpty() }.takeLast(ReplyLimits.MAX_SEEN_IDEAS),
         )
     }
 
