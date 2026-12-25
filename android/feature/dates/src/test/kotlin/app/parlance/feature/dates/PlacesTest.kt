@@ -19,7 +19,7 @@ class PlacesTest {
     @Test
     fun everyIdeaOutsideTheHomeCanBeFoundOnAMap() {
         for (idea in dateCatalog) {
-            if (idea.atHome) assertNull(idea.title, idea.placeSearch()) else assertTrue(idea.title, !idea.placeSearch().isNullOrBlank())
+            if (idea.privateSetting) assertNull(idea.title, idea.placeSearch()) else assertTrue(idea.title, !idea.placeSearch().isNullOrBlank())
         }
         assertEquals("roller skating rink", dateCatalog.first { it.title == "Roller skating" }.placeSearch())
     }

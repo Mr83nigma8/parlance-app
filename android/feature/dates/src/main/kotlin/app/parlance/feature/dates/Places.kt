@@ -55,7 +55,7 @@ private val searches = mapOf(
 )
 
 /** The words for a map search, or null for something they'd do at home. */
-internal fun DateIdea.placeSearch(): String? = if (atHome) null else searches[title] ?: title
+internal fun DateIdea.placeSearch(): String? = if (privateSetting) null else searches[title] ?: title
 
 /**
  * Opens the search in Google Maps, or the browser without it. Maps gets only these words and uses its
