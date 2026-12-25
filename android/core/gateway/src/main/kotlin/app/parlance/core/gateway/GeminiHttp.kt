@@ -29,6 +29,7 @@ import okhttp3.ResponseBody
  *   hold far more text than a few suggestions.
  * @property screenshotResolution how much detail Gemini takes from each picture, which sets its token
  *   count. Medium is where Google says text reading stops getting better (docs/DECISIONS.md).
+ * @property imageModel the model that edits pictures.
  */
 data class GeminiConfig(
     val baseUrl: String = "https://generativelanguage.googleapis.com/",
@@ -37,6 +38,7 @@ data class GeminiConfig(
     val thinkingLevel: String = "low",
     val readMaxOutputTokens: Int = 8192,
     val screenshotResolution: String = "MEDIA_RESOLUTION_MEDIUM",
+    val imageModel: String = "gemini-nano-banana-2.1",
 ) {
     companion object {
         val DEFAULT = GeminiConfig()
@@ -50,6 +52,9 @@ private val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
 
 /** No answer Parlance asks for comes close to this; anything bigger isn't read. */
 private const val MAX_RESPONSE_BYTES = 256L * 1024
+
+/** Except a picture, which comes back as text a third bigger than itself. */
+private const val MAX_PICTURE_RESPONSE_BYTES = 32L * 1024 * 1024
 
 /** Attempts per request: the first, plus up to two retries after 429 or 503. */
 internal const val MAX_ATTEMPTS = 3
@@ -114,11 +119,20 @@ internal class GeminiHttp(
             .build()
     }
 
-    suspend fun generateContent(key: GeminiApiKey, body: String, callTimeoutSeconds: Long = CALL_TIMEOUT_SECONDS): CallResult {
+    private val pictures: HttpUrl by lazy { config.baseUrl.toHttpUrl().newBuilder().addPathSegments("v1beta/interactions").build() }
+
+    suspend fun generateContent(key: GeminiApiKey, body: String, callTimeoutSeconds: Long = CALL_TIMEOUT_SECONDS): CallResult =
+        ask(endpoint, key, body, callTimeoutSeconds, MAX_RESPONSE_BYTES)
+
+    /** Edits a picture. The answer holds the new one. */
+    suspend fun editPicture(key: GeminiApiKey, body: String): CallResult =
+        ask(pictures, key, body, SCREENSHOT_CALL_TIMEOUT_SECONDS, MAX_PICTURE_RESPONSE_BYTES)
+
+    private suspend fun ask(url: HttpUrl, key: GeminiApiKey, body: String, callTimeoutSeconds: Long, most: Long): CallResult {
         var attempt = 1
         while (true) {
             val response = try {
-                send(key, body, callTimeoutSeconds)
+                send(url, key, body, callTimeoutSeconds, most)
             } catch (offline: IOException) {
                 return CallResult.Failed(GeminiFailure.NO_CONNECTION)
             }
@@ -137,15 +151,15 @@ internal class GeminiHttp(
         }
     }
 
-    private suspend fun send(key: GeminiApiKey, body: String, callTimeoutSeconds: Long): RawResponse {
+    private suspend fun send(url: HttpUrl, key: GeminiApiKey, body: String, callTimeoutSeconds: Long, most: Long): RawResponse {
         val request = Request.Builder()
-            .url(endpoint)
+            .url(url)
             .header(API_KEY_HEADER, key.value)
             .post(body.toRequestBody(JSON_MEDIA_TYPE))
             .build()
         val call = client.newCall(request)
         call.timeout().timeout(callTimeoutSeconds, TimeUnit.SECONDS)
-        return call.await()
+        return call.await(most)
     }
 
     private companion object {
@@ -202,7 +216,7 @@ private fun RawResponse.errorStatus(): ErrorStatusDto? {
 }
 
 /** Runs the call without blocking a thread. Cancelling the coroutine cancels the call. */
-private suspend fun Call.await(): RawResponse = suspendCancellableCoroutine { continuation ->
+private suspend fun Call.await(most: Long): RawResponse = suspendCancellableCoroutine { continuation ->
     continuation.invokeOnCancellation { cancel() }
     enqueue(
         object : Callback {
@@ -212,7 +226,7 @@ private suspend fun Call.await(): RawResponse = suspendCancellableCoroutine { co
 
             override fun onResponse(call: Call, response: Response) {
                 val raw = try {
-                    response.use { RawResponse(it.code, it.header("Retry-After"), it.bodyText()) }
+                    response.use { RawResponse(it.code, it.header("Retry-After"), it.bodyText(most)) }
                 } catch (e: IOException) {
                     continuation.resumeWithException(e)
                     return
@@ -223,10 +237,10 @@ private suspend fun Call.await(): RawResponse = suspendCancellableCoroutine { co
     )
 }
 
-/** The body as text, or null when there's none or it's larger than [MAX_RESPONSE_BYTES]. */
-private fun Response.bodyText(): String? {
+/** The body as text, or null when there's none or it's larger than [most] bytes. */
+private fun Response.bodyText(most: Long): String? {
     val responseBody: ResponseBody = body ?: return null
     val source = responseBody.source()
-    if (source.request(MAX_RESPONSE_BYTES + 1)) return null
+    if (source.request(most + 1)) return null
     return source.buffer.readUtf8()
 }

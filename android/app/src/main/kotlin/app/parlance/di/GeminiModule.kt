@@ -1,6 +1,8 @@
 package app.parlance.di
 
+import app.parlance.core.gateway.BackgroundCleaner
 import app.parlance.core.gateway.DailyRequestCap
+import app.parlance.core.gateway.DateIdeaMaker
 import app.parlance.core.gateway.GeminiKeySource
 import app.parlance.core.gateway.GeminiKeyTester
 import app.parlance.core.gateway.GeminiService
@@ -28,6 +30,14 @@ object GeminiModule {
     /** Reply suggestions for the reply screen. */
     @Provides
     fun provideReplyRepository(service: GeminiService): ReplyRepository = service
+
+    /** Date ideas made for one person. */
+    @Provides
+    fun provideDateIdeaMaker(service: GeminiService): DateIdeaMaker = service
+
+    /** Tidies a photo's background, for the photo editor. */
+    @Provides
+    fun provideBackgroundCleaner(service: GeminiService): BackgroundCleaner = service
 
     /** Test the key, for Settings. */
     @Provides

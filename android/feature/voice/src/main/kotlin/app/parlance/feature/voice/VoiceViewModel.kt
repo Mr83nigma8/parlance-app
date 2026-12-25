@@ -81,6 +81,11 @@ internal class VoiceViewModel @Inject constructor(
         private set
     var storageUnreadable by mutableStateOf(false)
         private set
+    /** He lets Parlance learn from the replies he uses. */
+    var learnFromUse by mutableStateOf(false)
+        private set
+    private var usedTones: Map<String, Int> = emptyMap()
+
     var paused by mutableStateOf(false)
         private set
     var styles by mutableStateOf<List<StoredVoiceStyle>>(emptyList())
@@ -141,6 +146,8 @@ internal class VoiceViewModel @Inject constructor(
             }
             storageUnreadable = false
             paused = library.paused
+            learnFromUse = library.learnFromUse
+            usedTones = library.usedTones
             styles = library.styles
             selectedStyleKey = library.activeStyleKey
                 ?.takeIf { it.isNotBlank() }
@@ -159,6 +166,8 @@ internal class VoiceViewModel @Inject constructor(
             persistLibrary(
                 StoredVoiceLibrary(
                     paused = paused,
+                    learnFromUse = learnFromUse,
+                    usedTones = usedTones,
                     activeStyleKey = normalized,
                     styles = styles,
                 ),
@@ -360,6 +369,8 @@ internal class VoiceViewModel @Inject constructor(
         persistLibrary(
             StoredVoiceLibrary(
                 paused = paused,
+                learnFromUse = learnFromUse,
+                usedTones = usedTones,
                 activeStyleKey = selectedStyleKey,
                 styles = updatedList,
             ),
@@ -375,6 +386,8 @@ internal class VoiceViewModel @Inject constructor(
         persistLibrary(
             StoredVoiceLibrary(
                 paused = paused,
+                learnFromUse = learnFromUse,
+                usedTones = usedTones,
                 activeStyleKey = selectedStyleKey,
                 styles = updatedList,
             ),
@@ -382,10 +395,25 @@ internal class VoiceViewModel @Inject constructor(
         )
     }
 
+    /** Off also forgets which tones he used. What was learned about his writing stays, like the rest of the style. */
+    fun toggleLearnFromUse(learn: Boolean) {
+        if (busy || storageUnreadable) return
+        val tones = if (learn) usedTones else emptyMap()
+        val updated = StoredVoiceLibrary(
+            paused = paused, activeStyleKey = selectedStyleKey, styles = styles, learnFromUse = learn, usedTones = tones,
+        )
+        persistLibrary(updated, onSuccess = {
+            learnFromUse = learn
+            usedTones = tones
+        })
+    }
+
     fun togglePaused(newPaused: Boolean) {
         if (busy || storageUnreadable) return
         val updated = StoredVoiceLibrary(
             paused = newPaused,
+            learnFromUse = learnFromUse,
+            usedTones = usedTones,
             activeStyleKey = selectedStyleKey,
             styles = styles,
         )
@@ -415,6 +443,8 @@ internal class VoiceViewModel @Inject constructor(
         }
         val library = StoredVoiceLibrary(
             paused = paused,
+            learnFromUse = learnFromUse,
+            usedTones = usedTones,
             activeStyleKey = nextActive,
             styles = remaining,
         )
@@ -455,6 +485,8 @@ internal class VoiceViewModel @Inject constructor(
                 if (ok) {
                     styles = emptyList()
                     paused = false
+                    learnFromUse = false
+                    usedTones = emptyMap()
                     storageUnreadable = false
                     selectedStyleKey = VoicePresets.DATING_KEY
                     pastedText = ""
@@ -506,6 +538,8 @@ internal class VoiceViewModel @Inject constructor(
 
         val library = StoredVoiceLibrary(
             paused = paused,
+            learnFromUse = learnFromUse,
+            usedTones = usedTones,
             activeStyleKey = key,
             styles = updatedStyles,
         )

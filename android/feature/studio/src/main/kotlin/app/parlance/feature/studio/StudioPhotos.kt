@@ -44,8 +44,12 @@ internal fun StudioImage.render(stack: EditStack): Bitmap {
     return Bitmap.createBitmap(image.pixels, image.width, image.height, Bitmap.Config.ARGB_8888)
 }
 
-/** A photo from Photos, as it was when the editor opened it. */
-internal class LibraryPhoto(val id: String, val jpeg: ByteArray) {
+/**
+ * A photo held in memory: from Photos, as it was when the editor opened it, or with its background cleaned.
+ *
+ * @property id the photo in Photos it belongs beside, or null when it was picked from the phone.
+ */
+internal class LibraryPhoto(val id: String?, val jpeg: ByteArray) {
     override fun toString() = "LibraryPhoto"
 }
 
@@ -57,8 +61,8 @@ internal class Source(val uri: Uri?, val original: Bitmap, val library: LibraryP
 }
 
 /** The whole photo with the edits. The caller recycles it. */
-private fun Context.renderFull(source: Source, stack: EditStack): Bitmap {
-    val full = source.library?.let { decodePhoto(it.jpeg, FULL_SIDE) } ?: decodePhoto(checkNotNull(source.uri), FULL_SIDE)
+private fun Context.renderFull(source: Source, stack: EditStack, side: Int = FULL_SIDE): Bitmap {
+    val full = source.library?.let { decodePhoto(it.jpeg, side) } ?: decodePhoto(checkNotNull(source.uri), side)
     val pixels = try {
         full.pixelsForStudio()
     } finally {
@@ -68,8 +72,8 @@ private fun Context.renderFull(source: Source, stack: EditStack): Bitmap {
 }
 
 /** The edited photo as a JPEG. Only pixels are encoded, so where and when it was taken isn't in it. */
-internal fun Context.editedJpeg(source: Source, stack: EditStack): ByteArray {
-    val output = renderFull(source, stack)
+internal fun Context.editedJpeg(source: Source, stack: EditStack, side: Int = FULL_SIDE): ByteArray {
+    val output = renderFull(source, stack, side)
     return try {
         val out = ByteArrayOutputStream()
         check(output.compress(Bitmap.CompressFormat.JPEG, 95, out))

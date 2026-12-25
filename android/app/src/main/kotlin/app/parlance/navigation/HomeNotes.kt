@@ -9,14 +9,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import app.parlance.BuildConfig
 import app.parlance.R
 import app.parlance.core.model.ConnectionId
+import app.parlance.di.appUpdater
 import app.parlance.di.deliverReplyStart
 import app.parlance.di.homeAgenda
 import app.parlance.feature.dashboard.AgendaItem
 import app.parlance.feature.dashboard.AgendaStep
 import app.parlance.feature.reply.ReplyStart
 import app.parlance.feature.welcome.HomeNote
+import app.parlance.update.NewBuild
+import app.parlance.update.UpdateState
 import kotlinx.coroutines.launch
 
 /**
@@ -35,9 +39,15 @@ internal fun rememberHomeNotes(onOpen: () -> Unit, onReply: () -> Unit, onGetRea
         val reading = scope.launch { items = context.homeAgenda().items() }
         onPauseOrDispose { reading.cancel() }
     }
+    val updater = remember(context) { context.appUpdater() }
+    LifecycleResumeEffect(updater) {
+        val looking = scope.launch { updater.look() }
+        onPauseOrDispose { looking.cancel() }
+    }
+    val update = updateNote(updater.state) { build -> scope.launch { updater.update(build) } }
     val write = stringResource(R.string.home_note_write)
     val getReady = stringResource(R.string.home_note_get_ready)
-    return items.map { item ->
+    return listOfNotNull(update) + items.map { item ->
         val person = item.personId?.let { ConnectionId(it) }
         val close = {
             items = items - item
@@ -55,4 +65,25 @@ internal fun rememberHomeNotes(onOpen: () -> Unit, onReply: () -> Unit, onGetRea
             AgendaStep.FOLLOW_UP -> HomeNote(item.title, item.whenText, onOpen, write, message, onDismiss = close)
         }
     }
+}
+
+/** A newer Parlance, first on the list until it's installed. */
+@Composable
+private fun updateNote(state: UpdateState, onUpdate: (NewBuild) -> Unit): HomeNote? {
+    val build = when (state) {
+        UpdateState.None -> return null
+        is UpdateState.Ready -> state.build
+        is UpdateState.Downloading -> state.build
+        is UpdateState.Installing -> state.build
+        is UpdateState.Failed -> state.build
+    }
+    val details = when (state) {
+        is UpdateState.Downloading -> stringResource(R.string.update_downloading, state.percent)
+        is UpdateState.Installing -> stringResource(R.string.update_installing)
+        is UpdateState.Failed -> stringResource(R.string.update_failed)
+        else -> stringResource(R.string.update_ready, build.number, BuildConfig.VERSION_CODE)
+    }
+    val canStart = state is UpdateState.Ready || state is UpdateState.Failed
+    val start = { if (canStart) onUpdate(build) }
+    return HomeNote(stringResource(R.string.update_title), details, start, stringResource(R.string.update_button).takeIf { canStart }, start)
 }

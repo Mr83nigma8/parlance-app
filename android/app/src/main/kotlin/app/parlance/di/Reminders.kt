@@ -3,6 +3,7 @@ package app.parlance.di
 import android.content.Context
 import app.parlance.feature.dashboard.HomeAgenda
 import app.parlance.feature.dashboard.QuickReminder
+import app.parlance.update.AppUpdater
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
 import dagger.hilt.android.EntryPointAccessors
@@ -14,6 +15,8 @@ internal interface QuickReminderEntryPoint {
     fun quickReminder(): QuickReminder
 
     fun homeAgenda(): HomeAgenda
+
+    fun appUpdater(): AppUpdater
 }
 
 /** Adds to the dashboard's reminders from another screen. */
@@ -23,3 +26,7 @@ internal fun Context.quickReminder(): QuickReminder =
 /** What's coming up, for the home screen. */
 internal fun Context.homeAgenda(): HomeAgenda =
     EntryPointAccessors.fromApplication(applicationContext, QuickReminderEntryPoint::class.java).homeAgenda()
+
+/** One-tap updates, for the home screen. */
+internal fun Context.appUpdater(): AppUpdater =
+    EntryPointAccessors.fromApplication(applicationContext, QuickReminderEntryPoint::class.java).appUpdater()

@@ -21,6 +21,7 @@ dependencies {
     implementation(project(":core:backupparts"))
     implementation(project(":core:dates"))
     implementation(project(":core:designsystem"))
+    implementation(project(":core:gateway"))
     implementation(project(":core:model"))
     implementation(project(":core:security"))
     implementation(project(":core:vault"))

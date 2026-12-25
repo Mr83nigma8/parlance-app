@@ -11,6 +11,12 @@ import app.parlance.core.dates.DateIdeas
 import app.parlance.core.dates.Preferences
 import app.parlance.core.dates.Suggestion
 import app.parlance.core.dates.dateCatalog
+import app.parlance.core.gateway.DateIdeaLimits
+import app.parlance.core.gateway.DateIdeaMaker
+import app.parlance.core.gateway.DateIdeaOutcome
+import app.parlance.core.gateway.DateIdeaRequest
+import app.parlance.core.gateway.GeminiProblem
+import app.parlance.core.gateway.PersonalDateIdea
 import app.parlance.core.model.ConnectionId
 import app.parlance.core.vault.ConnectionVault
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -30,6 +36,7 @@ private const val PAGE_SIZE = 3
 internal class DatesViewModel @Inject constructor(
     private val vault: ConnectionVault,
     private val store: IdeaStore,
+    private val maker: DateIdeaMaker = DateIdeaMaker { DateIdeaOutcome.Failed(GeminiProblem.Unavailable) },
 ) : ViewModel() {
     var page by mutableStateOf(DatesPage.CHOOSE)
         private set
@@ -65,6 +72,23 @@ internal class DatesViewModel @Inject constructor(
     var refreshed by mutableStateOf(false)
         private set
 
+    /** Their bio, or anything else he adds about them. Memory only. */
+    var about by mutableStateOf("")
+        private set
+    var personal by mutableStateOf<List<PersonalDateIdea>>(emptyList())
+        private set
+    var thinking by mutableStateOf(false)
+        private set
+    var problem by mutableStateOf<GeminiProblem?>(null)
+        private set
+
+    /** Nothing about the person was there to go on. */
+    var nothingKnown by mutableStateOf(false)
+        private set
+    private var asking: Job? = null
+    private var given: List<String> = emptyList()
+    private var started = false
+
     var plan by mutableStateOf<Suggestion?>(null)
         private set
     var checked by mutableStateOf<Set<Check>>(emptySet())
@@ -90,6 +114,66 @@ internal class DatesViewModel @Inject constructor(
         }
     }
 
+    /** Opened from a profile in Reply ideas. Once, so folding the phone keeps what he changed since. */
+    fun start(from: DatesStart) {
+        if (started || (people == null && !peopleFailed)) return
+        started = true
+        people?.firstOrNull { it.id == from.person }?.let(::choose)
+        onAbout(from.about)
+    }
+
+    fun onAbout(text: String) {
+        about = text.take(DateIdeaLimits.MAX_ABOUT_CHARS)
+        nothingKnown = false
+    }
+
+    /**
+     * Asks Gemini for dates that suit this person: their confirmed details, likes and dislikes alike, and
+     * [about], with names hidden. Asking again gives different ones. An answer for someone he has since
+     * switched from is dropped.
+     */
+    fun askGemini(wishes: List<String>) {
+        if (thinking || loading) return
+        val target = person
+        val pasted = about
+        forgetPersonal(keepGiven = true)
+        thinking = true
+        page = DatesPage.IDEAS
+        list = null
+        asking = viewModelScope.launch {
+            val known = if (target == null) KnownDetails(emptyList(), emptyList()) else attempt { vault.detailsFor(target.id) }
+            ensureActive()
+            if (known == null) {
+                profileFailed = true
+                thinking = false
+                return@launch
+            }
+            val request = DateIdeaRequest.of(known.facts, pasted, wishes, given, known.names)
+            if (request == null) {
+                nothingKnown = true
+            } else {
+                when (val result = maker.makeDateIdeas(request)) {
+                    is DateIdeaOutcome.Failed -> problem = result.problem
+                    is DateIdeaOutcome.Suggested -> {
+                        ensureActive()
+                        personal = result.ideas
+                        given = given + result.ideas.map { it.title }
+                    }
+                }
+            }
+            thinking = false
+        }
+    }
+
+    private fun forgetPersonal(keepGiven: Boolean = false) {
+        asking?.cancel()
+        personal = emptyList()
+        thinking = false
+        problem = null
+        nothingKnown = false
+        if (!keepGiven) given = emptyList()
+    }
+
     fun togglePicker() {
         picking = !picking
     }
@@ -99,6 +183,8 @@ internal class DatesViewModel @Inject constructor(
         if (marking || (target != null && people?.contains(target) != true)) return
         selection?.cancel()
         saving?.cancel()
+        forgetPersonal()
+        about = ""
         picking = false
         person = target
         sources = emptyList()

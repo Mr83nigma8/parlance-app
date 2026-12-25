@@ -1,5 +1,6 @@
 package app.parlance.feature.dates
 
+import app.parlance.core.gateway.ProfileFact
 import app.parlance.core.model.ChannelLink
 import app.parlance.core.model.Connection
 import app.parlance.core.model.ConnectionId
@@ -37,6 +38,24 @@ private suspend fun ConnectionScope.confirmed(id: ConnectionId): List<Fact> {
     check(connectionId == id && connection().id == id)
     return facts.forAssistance().also { facts -> check(facts.all { it.connectionId == id && it.confirmed }) }
 }
+
+/** Confirmed details to base ideas on, and the names to hide from Gemini. Both are personal. */
+internal class KnownDetails(val facts: List<ProfileFact>, val names: List<String>) {
+    override fun toString() = "KnownDetails(${facts.size})"
+}
+
+/** Read fresh for each request, so an idea never rests on a detail he has since removed. */
+internal suspend fun ConnectionVault.detailsFor(id: ConnectionId): KnownDetails = withConnection(id) { scope ->
+    val facts = scope.confirmed(id)
+    KnownDetails(
+        facts = facts.filter { it.category in USEFUL }.map { ProfileFact(it.category.key, it.text) },
+        names = listOf(scope.connection().displayName) + facts.filter { it.category == FactCategory.NICKNAME }.map { it.text } +
+            scope.links.all().filter { it.connectionId == id }.map { it.handle },
+    )
+}
+
+/** Names go along only to be hidden, and a birthday or a dated event says nothing about what they'd enjoy. */
+private val USEFUL = FactCategory.entries.toSet() - setOf(FactCategory.NICKNAME, FactCategory.BIRTHDAY, FactCategory.EVENT)
 
 internal suspend fun ConnectionVault.interestsFor(id: ConnectionId): List<InterestSource> =
     withConnection(id) { scope -> scope.confirmed(id).flatMap(::interestSources).distinct() }

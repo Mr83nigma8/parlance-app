@@ -28,6 +28,8 @@
     <string name="voice_stored_summary_note">Only this summary is stored, encrypted on your phone. It leaves only in a Parlance backup you make yourself. No messages are kept.</string>
     <string name="voice_delete_style_button">Delete %1$s style</string>
     <string name="voice_controls_heading">Controls</string>
+    <string name="voice_learn_label">Learn from what I use</string>
+    <string name="voice_learn_hint">Learns from messages you write and copy in Reply ideas, and starts with the tone you use most. No message is kept.</string>
     <string name="voice_pause_label">Pause Your style</string>
     <string name="voice_pause_off_hint">Reply ideas try to sound like you.</string>
     <string name="voice_pause_on_hint">Paused. Parlance won\'t use your writing styles until you turn this off.</string>

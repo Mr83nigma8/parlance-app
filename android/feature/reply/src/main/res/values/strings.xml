@@ -102,6 +102,7 @@
     <!-- Profile-before-chat openers (issue #62). -->
     <string name="reply_start_conversation">Start the conversation</string>
     <string name="reply_topic">Bring up: %1$s</string>
+    <string name="reply_find_dates">Date ideas made for them</string>
     <string name="reply_find_plan">Find a plan in this chat</string>
     <string name="reply_topic_remove">Leave out</string>
     <string name="reply_loading_openers">Getting opener ideas…</string>
@@ -181,6 +182,11 @@
     </plurals>
 
     <string name="reply_goal_title">Goal</string>
+    <string name="reply_free_times">Use my free times</string>
+    <string name="reply_free_times_note">Parlance looks at when you\'re busy this week, on your phone. Gemini gets only the free times you keep, never what\'s in your calendar.</string>
+    <string name="reply_free_times_failed">Parlance couldn\'t read your calendar. Allow Calendar for Parlance in your phone\'s Settings, then try again.</string>
+    <string name="reply_free_times_title">Times you could offer</string>
+    <string name="reply_free_times_none">No free evenings or weekend afternoons this week.</string>
     <string name="reply_use_goal">Set the goal: %1$s</string>
     <string name="reply_tone_title">Tone</string>
     <string name="reply_goal_keep_it_going">Keep it going</string>

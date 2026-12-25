@@ -1,6 +1,8 @@
 package app.parlance.feature.reply
 
+import android.Manifest
 import android.content.ActivityNotFoundException
+import android.content.pm.PackageManager
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -101,10 +103,12 @@ object ReplyScreenTags {
     const val NAMES = "reply_names"
     const val NAMES_WARNING = "reply_names_warning"
     const val GET_IDEAS = "reply_get_ideas"
+    const val FREE_TIMES = "reply_free_times"
     const val USE_GOAL = "reply_use_goal"
     const val CUSTOM_TONE = "reply_custom_tone"
     const val TOPIC = "reply_topic"
     const val FIND_PLAN = "reply_find_plan"
+    const val FIND_DATES = "reply_find_dates"
     const val OPENER_HINT = "reply_opener_hint"
     const val PROBLEM = "reply_problem"
 
@@ -274,6 +278,7 @@ fun ReplyScreen(
     onReadScreenshotInstead: (() -> Unit)? = null,
     onAddRecording: (() -> Unit)? = null,
     onFindPlan: ((chat: String, person: ConnectionId?) -> Unit)? = null,
+    onFindDates: ((profile: String, person: ConnectionId?) -> Unit)? = null,
     viewModel: ReplyViewModel = hiltViewModel(),
 ) {
     val context = LocalContext.current
@@ -307,6 +312,7 @@ fun ReplyScreen(
         },
         onAddRecording = onAddRecording,
         onFindPlan = onFindPlan,
+        onFindDates = onFindDates,
         onRemoveScreenshot = viewModel::onRemoveScreenshot,
         onReadScreenshots = viewModel::onReadScreenshots,
         onReadProfile = viewModel::onReadProfile,
@@ -322,6 +328,9 @@ fun ReplyScreen(
         onGoalChange = viewModel::onGoalChange,
         onToneChange = viewModel::onToneChange,
         onCustomToneChange = viewModel::onCustomToneChange,
+        onUseFreeTimes = viewModel::onUseFreeTimes,
+        onCalendarDenied = viewModel::onCalendarDenied,
+        onRemoveFreeTime = viewModel::onRemoveFreeTime,
         onRewriteDraft = viewModel::onRewriteDraft,
         onUseRewrite = viewModel::onUseRewrite,
         onGetReplies = viewModel::onGetReplies,
@@ -380,6 +389,7 @@ private fun ReplyContent(
     onAddScreenshots: () -> Unit,
     onAddRecording: (() -> Unit)?,
     onFindPlan: ((String, ConnectionId?) -> Unit)?,
+    onFindDates: ((String, ConnectionId?) -> Unit)?,
     onRemoveScreenshot: (Int) -> Unit,
     onReadScreenshots: () -> Unit,
     onReadProfile: () -> Unit,
@@ -395,6 +405,9 @@ private fun ReplyContent(
     onGoalChange: (ReplyGoal) -> Unit,
     onToneChange: (ReplyTone) -> Unit,
     onCustomToneChange: (String) -> Unit,
+    onUseFreeTimes: () -> Unit,
+    onCalendarDenied: () -> Unit,
+    onRemoveFreeTime: (Int) -> Unit,
     onRewriteDraft: () -> Unit,
     onUseRewrite: (Int) -> Unit,
     onGetReplies: () -> Unit,
@@ -509,6 +522,9 @@ private fun ReplyContent(
                         onChange = onNamesChange,
                     )
                     ChoiceGroup(R.string.reply_goal_title, ReplyGoal.entries, state.goal, { it.labelRes() }, onGoalChange)
+                    if (state.goal == ReplyGoal.ASK_THEM_OUT || state.goal == ReplyGoal.MAKE_PLANS) {
+                        FreeTimes(state, onUseFreeTimes, onCalendarDenied, onRemoveFreeTime)
+                    }
                     ChoiceGroup(R.string.reply_tone_title, ReplyTone.entries, state.tone, { it.labelRes() }, onToneChange)
                     if (state.tone == ReplyTone.CUSTOM) {
                         OutlinedTextField(
@@ -600,6 +616,14 @@ private fun ReplyContent(
                         onRewrite = onRewriteDraft,
                         onUseRewrite = onUseRewrite,
                     )
+                    if (onFindDates != null && (state.profile.isNotEmpty() || state.selectedPerson != null)) {
+                        TextButton(
+                            onClick = { onFindDates(state.profile.joinToString("\n"), state.selectedPerson?.id) },
+                            modifier = Modifier.testTag(ReplyScreenTags.FIND_DATES),
+                        ) {
+                            Text(stringResource(R.string.reply_find_dates))
+                        }
+                    }
                     if (onFindPlan != null && state.messages.isNotEmpty()) {
                         TextButton(
                             onClick = { onFindPlan(state.messages.joinToString("\n") { it.text }, state.selectedPerson?.id) },
@@ -1098,6 +1122,47 @@ private fun NextStep.goal(): ReplyGoal? = when (this) {
     NextStep.CONFIRM_THE_PLAN -> ReplyGoal.MAKE_PLANS
     NextStep.ANSWER_THEIR_QUESTION, NextStep.ASK_A_QUESTION, NextStep.SHARE_SOMETHING, NextStep.CHECK_IN_LATER -> ReplyGoal.KEEP_IT_GOING
     NextStep.GIVE_SPACE -> null
+}
+
+/** When he's free this week, so an invitation can offer a real time. Android asks before the calendar is read. */
+@Composable
+private fun FreeTimes(state: ReplyUiState, onUse: () -> Unit, onDenied: () -> Unit, onRemove: (Int) -> Unit) {
+    val context = LocalContext.current
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { if (it) onUse() else onDenied() }
+    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        val times = state.freeTimes
+        if (times == null) {
+            OutlinedButton(
+                onClick = {
+                    val allowed = context.checkSelfPermission(Manifest.permission.READ_CALENDAR) == PackageManager.PERMISSION_GRANTED
+                    if (allowed) onUse() else permission.launch(Manifest.permission.READ_CALENDAR)
+                },
+                modifier = Modifier.testTag(ReplyScreenTags.FREE_TIMES),
+            ) {
+                Text(stringResource(R.string.reply_free_times))
+            }
+            Text(
+                text = stringResource(if (state.calendarFailed) R.string.reply_free_times_failed else R.string.reply_free_times_note),
+                style = MaterialTheme.typography.bodySmall,
+                color = if (state.calendarFailed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        } else {
+            Text(stringResource(R.string.reply_free_times_title), style = MaterialTheme.typography.titleSmall)
+            if (times.isEmpty()) Text(stringResource(R.string.reply_free_times_none), style = MaterialTheme.typography.bodyMedium)
+            times.forEachIndexed { index, time ->
+                val words = time.inWords()
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(words, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                    IconButton(onClick = { onRemove(index) }) {
+                        Icon(
+                            painter = painterResource(R.drawable.reply_ic_close),
+                            contentDescription = stringResource(R.string.reply_profile_remove, words),
+                        )
+                    }
+                }
+            }
+        }
+    }
 }
 
 /** Lines of a profile shown before Show all: enough to check it, without pushing the buttons far down. */

@@ -122,16 +122,30 @@ private fun Preview(model: StudioViewModel, editor: Editor, modifier: Modifier) 
 private fun Controls(model: StudioViewModel, editor: Editor, modifier: Modifier) {
     val stack = editor.stack
     val enabled = !model.busy
+    var asking by remember { mutableStateOf(false) }
+    if (asking) {
+        AlertDialog(
+            onDismissRequest = { asking = false },
+            title = { Text(stringResource(R.string.studio_clean)) },
+            text = { Text(stringResource(R.string.studio_clean_note)) },
+            confirmButton = {
+                TextButton(onClick = { asking = false; model.cleanBackground() }) { Text(stringResource(R.string.studio_clean_send)) }
+            },
+            dismissButton = { TextButton(onClick = { asking = false }) { Text(stringResource(R.string.studio_clean_cancel)) } },
+        )
+    }
     Column(modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(vertical = 8.dp)) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             // For a photo from Photos, putting the edit back there is the usual next step.
-            val fromPhotos = editor.source.library != null
+            val fromPhotos = editor.source.library?.id != null
             Button(enabled = enabled, onClick = { if (fromPhotos) model.addToPhotos() else model.save() }) {
                 Text(stringResource(if (fromPhotos) R.string.studio_add else R.string.studio_save))
             }
             OutlinedButton(enabled = enabled, onClick = { if (fromPhotos) model.save() else model.addToPhotos() }) {
                 Text(stringResource(if (fromPhotos) R.string.studio_save else R.string.studio_add))
             }
+            OutlinedButton(enabled = enabled, onClick = { asking = true }) { Text(stringResource(R.string.studio_clean)) }
+            if (model.canPutBack) TextButton(onClick = model::putBack) { Text(stringResource(R.string.studio_put_back)) }
             OutlinedButton(enabled = enabled, onClick = { model.edit { enhance() } }) { Text(stringResource(R.string.studio_auto)) }
             TextButton(enabled = enabled && editor.canUndo, onClick = { model.edit { change { undo() } } }) {
                 Text(stringResource(R.string.studio_undo))

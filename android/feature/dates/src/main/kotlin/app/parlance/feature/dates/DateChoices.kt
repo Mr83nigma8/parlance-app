@@ -102,6 +102,7 @@ internal fun DateChoices(model: DatesViewModel) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Who(model)
         if (model.loading) return@Column
+        AskForPerson(model)
         Heading(R.string.dates_stage)
         ChoicesRow {
             Stage.entries.forEach { stage ->

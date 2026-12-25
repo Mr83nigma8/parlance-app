@@ -14,6 +14,16 @@
     <string name="studio_memory">Not enough memory. Try a smaller photo.</string>
     <string name="studio_saved">Copy saved to Pictures/Parlance.</string>
     <string name="studio_save">Save a copy</string>
+    <string name="studio_clean">Clean background</string>
+    <string name="studio_clean_note">Your photo goes to Google’s Gemini, which removes clutter and strangers behind you. It uses about 5 cents of your Gemini credit and one of today’s requests. Gemini is told to leave you as you are, but check your face and hands before you use the result.</string>
+    <string name="studio_clean_send">Send photo</string>
+    <string name="studio_clean_cancel">Cancel</string>
+    <string name="studio_cleaned">Background cleaned. Check that you still look like you, or put your photo back.</string>
+    <string name="studio_put_back">Put my photo back</string>
+    <string name="studio_clean_key">Check your Gemini key in Parlance’s Settings.</string>
+    <string name="studio_clean_offline">There’s no internet connection.</string>
+    <string name="studio_clean_limit">You’ve reached today’s limit, or your Gemini credit has run out for now.</string>
+    <string name="studio_clean_failed">Gemini couldn’t clean this photo. Your photo hasn’t changed.</string>
     <string name="studio_add">Add to Parlance Photos</string>
     <string name="studio_added">Added to Photos in Parlance.</string>
     <string name="studio_add_failed">Couldn’t add it. Everyday may be full, or Photos can’t be opened.</string>

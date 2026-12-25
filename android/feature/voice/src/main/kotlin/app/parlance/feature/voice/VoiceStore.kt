@@ -1,9 +1,11 @@
 package app.parlance.feature.voice
 
 import android.content.Context
+import app.parlance.core.common.UseLearning
 import app.parlance.core.security.AesGcmKeyWrapper
 import app.parlance.core.security.AndroidKeystoreKey
 import app.parlance.core.security.KeyWrapper
+import app.parlance.core.voice.VoiceStyleAnalyzer
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
@@ -171,13 +173,29 @@ internal class EncryptedVoiceStore(
     }
 }
 
+/** With [messages] blended into style [key], or null when they hold nothing to learn from or there's no room for a new style. */
+internal fun StoredVoiceLibrary.withLearned(key: String, label: String, messages: List<String>): StoredVoiceLibrary? {
+    val incoming = VoiceStyleAnalyzer.analyze(messages, context = key)
+    if (incoming.messageCount == 0) return null
+    val existing = styles.firstOrNull { it.key == key }
+    if (existing == null && styles.size >= VoicePresets.MAX_STYLES) return null
+    val known = existing?.toStyleProfile()?.takeIf { it.messageCount > 0 }
+    val profile = if (known == null) {
+        incoming
+    } else {
+        known.blendWith(incoming, otherWeight = incoming.messageCount.toDouble() / (known.messageCount + incoming.messageCount), context = key)
+    }
+    val style = StoredVoiceStyle(key, existing?.label ?: label, StoredStyleProfile.from(profile), existing?.suppressedTraits.orEmpty())
+    return copy(styles = if (existing != null) styles.map { if (it.key == key) style else it } else styles + style)
+}
+
 /**
  * Single app-wide coordinator over [VoiceStore], serializing reads/writes and serving
  * [VoiceStyleSource.guidance] for future reply integration.
  */
 internal class VoiceStyleRepository(
     private val store: VoiceStore,
-) : VoiceStyleSource {
+) : VoiceStyleSource, UseLearning {
 
     private val mutex = Mutex()
 
@@ -202,5 +220,37 @@ internal class VoiceStyleRepository(
         return VoiceSummary.guidanceFor(chosen)
     }
 
+    /** Changes what's saved, if he lets it learn. Read and written in one go, so no other change is lost. */
+    private suspend fun learn(change: (StoredVoiceLibrary) -> StoredVoiceLibrary) {
+        mutex.withLock {
+            val before = store.load()?.takeIf { it.learnFromUse && !it.paused } ?: return
+            val after = change(before)
+            if (after != before) store.save(after)
+        }
+    }
+
+    override suspend fun favoriteTone(): String? {
+        val tones = load()?.takeIf { it.learnFromUse && !it.paused }?.usedTones.orEmpty()
+        val (tone, uses) = tones.maxByOrNull { it.value } ?: return null
+        return tone.takeIf { uses >= CLEAR_FAVORITE && tones.values.count { it == uses } == 1 }
+    }
+
+    override suspend fun ideaUsed(tone: String) = learn { library ->
+        val uses = (library.usedTones[tone] ?: 0) + 1
+        // Halved now and then, so what he likes lately counts more.
+        val tones = library.usedTones + (tone to uses)
+        library.copy(usedTones = if (uses > MOST_COUNTED) tones.mapValues { it.value / 2 } else tones)
+    }
+
+    override suspend fun ownMessageUsed(text: String) = learn { library ->
+        val key = library.activeStyleKey ?: VoicePresets.DATING_KEY
+        library.withLearned(key, VoicePresets.defaultLabelForKey(key), listOf(text)) ?: library
+    }
+
     override fun toString(): String = "VoiceStyleRepository"
+
+    private companion object {
+        const val CLEAR_FAVORITE = 3
+        const val MOST_COUNTED = 40
+    }
 }
