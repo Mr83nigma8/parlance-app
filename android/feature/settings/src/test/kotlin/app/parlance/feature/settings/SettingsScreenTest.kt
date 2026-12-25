@@ -59,9 +59,10 @@ class SettingsScreenTest {
     private val tester = FakeKeyTester()
     private val keyboards = FakeKeyboardSetup()
     private val assist = FakeAssistSetup()
+    private val appLock = FakeAppLock()
 
     private fun showScreen(): SettingsViewModel {
-        val viewModel = SettingsViewModel(keyStore, cap, tester, keyboards, assist, FakeMyUsernames())
+        val viewModel = SettingsViewModel(keyStore, cap, tester, keyboards, assist, FakeMyUsernames(), appLock)
         composeRule.setContent {
             ParlanceTheme {
                 SettingsScreen(onBack = {}, viewModel = viewModel)
@@ -363,6 +364,27 @@ class SettingsScreenTest {
 
         assertFalse(assist.beside)
         node(SettingsScreenTags.BESIDE_SWITCH).assert(isOn(false))
+    }
+
+    @Test
+    fun theLockIsOffUntilHeTurnsItOn() {
+        showScreen()
+        node(SettingsScreenTags.LOCK_SWITCH).performScrollTo().assert(isOn(false))
+
+        tap(SettingsScreenTags.LOCK_SWITCH)
+        assertTrue(appLock.isOn)
+        node(SettingsScreenTags.LOCK_SWITCH).assert(isOn(true))
+
+        tap(SettingsScreenTags.LOCK_SWITCH)
+        assertFalse(appLock.isOn)
+    }
+
+    @Test
+    fun aPhoneWithoutAScreenLockHasNothingToAskFor() {
+        appLock.canTurnOn = false
+        showScreen()
+
+        node(SettingsScreenTags.LOCK_SWITCH).performScrollTo().assertIsNotEnabled()
     }
 
     private fun isOn(on: Boolean) = SemanticsMatcher.expectValue(

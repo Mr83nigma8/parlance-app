@@ -3,31 +3,36 @@ package app.parlance.feature.welcome
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -49,10 +54,36 @@ object WelcomeScreenTags {
 
     /** The column of text and the button, centered and no wider than [MaxContentWidth]. */
     const val CONTENT = "welcome_content"
+
+    /** What's coming up, when there's anything. */
+    const val COMING_UP = "welcome_coming_up"
+
+    fun note(index: Int): String = "welcome_note_$index"
+
+    fun noteAction(index: Int): String = "welcome_note_action_$index"
+
+    fun noteDone(index: Int): String = "welcome_note_done_$index"
 }
 
 /** A feature's button on the welcome screen, under Get reply ideas. */
 class HomeLink(val label: String, val onOpen: () -> Unit)
+
+/**
+ * Something that's coming up, or just was, under People. It's personal, so [toString] leaves it out.
+ *
+ * @property action the name of [onAction]'s button, or null when there's nothing to do but look.
+ * @property onDismiss takes it off the list, or null when it goes by itself.
+ */
+class HomeNote(
+    val title: String,
+    val whenText: String,
+    val onOpen: () -> Unit,
+    val action: String? = null,
+    val onAction: () -> Unit = {},
+    val onDismiss: (() -> Unit)? = null,
+) {
+    override fun toString(): String = "HomeNote"
+}
 
 /** Features that belong together, under a heading. */
 class HomeSection(val title: String, val links: List<HomeLink>)
@@ -64,6 +95,7 @@ class HomeSection(val title: String, val links: List<HomeLink>)
  * @param versionName the app's version, shown under the buttons.
  * @param onGetReplyIdeas opens the reply screen.
  * @param onOpenPeople opens People, X Vault's list of people.
+ * @param notes what's coming up, if anything.
  * @param sections the other features, in one or two columns under their headings, after People.
  */
 @Composable
@@ -74,6 +106,7 @@ fun WelcomeScreen(
     onOpenPeople: () -> Unit,
     modifier: Modifier = Modifier,
     sections: List<HomeSection> = emptyList(),
+    notes: List<HomeNote> = emptyList(),
 ) {
     val scheme = MaterialTheme.colorScheme
     Box(modifier.fillMaxSize().background(scheme.surface)) {
@@ -96,7 +129,7 @@ fun WelcomeScreen(
                     .testTag(WelcomeScreenTags.SCREEN),
                 contentAlignment = Alignment.Center,
             ) {
-                WelcomeContent(appName, versionName, onGetReplyIdeas, onOpenPeople, sections, compact, showCrest)
+                WelcomeContent(appName, versionName, onGetReplyIdeas, onOpenPeople, sections, notes, compact, showCrest)
             }
         }
     }
@@ -109,6 +142,7 @@ private fun WelcomeContent(
     onGetReplyIdeas: () -> Unit,
     onOpenPeople: () -> Unit,
     sections: List<HomeSection>,
+    notes: List<HomeNote>,
     compact: Boolean,
     showCrest: Boolean,
 ) {
@@ -157,6 +191,7 @@ private fun WelcomeContent(
         OutlinedButton(onClick = onOpenPeople, modifier = button, shape = shape) {
             Text(stringResource(R.string.welcome_people))
         }
+        if (notes.isNotEmpty()) ComingUp(notes, shape)
         val columns = if (LocalDensity.current.fontScale > 1.25f) 1 else 2
         sections.forEach { section ->
             Text(
@@ -182,6 +217,41 @@ private fun WelcomeContent(
             textAlign = TextAlign.Center,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+    }
+}
+
+/** The next few things on his mind, each with what he could do about it. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ComingUp(notes: List<HomeNote>, shape: Shape) {
+    Column(
+        modifier = Modifier.widthIn(max = 316.dp).fillMaxWidth().padding(top = 8.dp).testTag(WelcomeScreenTags.COMING_UP),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(
+            text = stringResource(R.string.welcome_coming_up),
+            modifier = Modifier.semantics { heading() },
+            style = MaterialTheme.typography.titleLarge,
+            color = MaterialTheme.colorScheme.primary,
+        )
+        notes.forEachIndexed { index, note ->
+            OutlinedCard(onClick = note.onOpen, modifier = Modifier.fillMaxWidth().testTag(WelcomeScreenTags.note(index)), shape = shape) {
+                Column(Modifier.padding(start = 16.dp, top = 12.dp, end = 16.dp, bottom = if (note.action == null) 12.dp else 4.dp)) {
+                    Text(note.title, style = MaterialTheme.typography.titleMedium)
+                    Text(note.whenText, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (note.action != null) {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            TextButton(onClick = note.onAction, modifier = Modifier.testTag(WelcomeScreenTags.noteAction(index))) { Text(note.action) }
+                            note.onDismiss?.let { dismiss ->
+                                TextButton(onClick = dismiss, modifier = Modifier.testTag(WelcomeScreenTags.noteDone(index))) {
+                                    Text(stringResource(R.string.welcome_note_done))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 

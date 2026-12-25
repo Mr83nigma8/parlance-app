@@ -259,6 +259,7 @@ internal object HelpGuide {
                 "Tap \"Add a reminder\" to schedule a discreet alert linked to a person or note.",
                 "Use \"Snooze\" on an active reminder to push it back by an hour, a day, or a week.",
                 "Adjust quiet hours, daily alert limits, or per-person alerts anytime.",
+                "The next few things also show under People when you open Parlance, with questions to ask before a date and a follow-up after it. Turn off \"Show on the home screen\" in Dashboard Settings if you'd rather not see them there.",
             ),
             leavesPhone = "Nothing. Reminders and notification schedules run locally through Android alarms and notifications.",
             neverLeavesPhone = "Your reminder notes, person IDs (stored encrypted on this phone), and private details — lock-screen notifications stay discreet by default.",
@@ -267,6 +268,7 @@ internal object HelpGuide {
                 HelpButtonRef("dashboard", "Open Android's settings"),
                 HelpButtonRef("dashboard", "Add a reminder"),
                 HelpButtonRef("dashboard", "Snooze"),
+                HelpButtonRef("dashboard", "Show on the home screen"),
             ),
         ),
         HelpFeaturePage(
@@ -498,6 +500,7 @@ internal object HelpGuide {
                 "Use \"Open key settings\", \"Open appear on top\", \"Open Accessibility\", \"Open keyboard list\", or \"Open People\" to finish each item.",
                 "Tap \"Skip\" to hide any optional step for now, or \"Resume\" to bring it back.",
                 "Review \"Samsung Fold tips\" for smooth cover-to-inner folding on Galaxy Z Fold.",
+                "To lock Parlance, open its Settings and turn on \"Ask for my fingerprint\".",
             ),
             leavesPhone = "Nothing. Every permission and readiness check runs locally on Android.",
             neverLeavesPhone = "Your setup progress and skip preferences (stored in an encrypted no-backup file on your phone).",
@@ -510,6 +513,7 @@ internal object HelpGuide {
                 HelpButtonRef("setup", "Skip"),
                 HelpButtonRef("setup", "Resume"),
                 HelpButtonRef("setup", "Samsung Fold tips"),
+                HelpButtonRef("settings", "Ask for my fingerprint"),
             ),
         ),
         HelpFeaturePage(

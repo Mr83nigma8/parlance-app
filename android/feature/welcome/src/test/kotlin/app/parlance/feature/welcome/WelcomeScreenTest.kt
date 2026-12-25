@@ -4,8 +4,10 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import app.parlance.core.designsystem.theme.ParlanceTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -59,6 +61,33 @@ class WelcomeScreenTest {
         composeRule.onNodeWithText("Get reply ideas").assertIsDisplayed().performClick()
 
         assertEquals(1, opened)
+    }
+
+    @Test
+    fun whatsComingUpShowsWithWhatHeCouldDo() {
+        val done = mutableListOf<String>()
+        composeRule.setContent {
+            ParlanceTheme {
+                WelcomeScreen(
+                    appName = "Parlance",
+                    versionName = "0.1.0",
+                    onGetReplyIdeas = {},
+                    onOpenPeople = {},
+                    notes = listOf(
+                        HomeNote("TEST How did it go?", "TEST Tacos", { done += "open" }, "Write to them", { done += "write" }, onDismiss = { done += "dismiss" }),
+                        HomeNote("TEST Call the vet", "Today", { done += "second" }),
+                    ),
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag(WelcomeScreenTags.COMING_UP).performScrollTo()
+        composeRule.onNodeWithTag(WelcomeScreenTags.noteAction(0)).performScrollTo().performClick()
+        composeRule.onNodeWithTag(WelcomeScreenTags.noteDone(0)).performClick()
+        composeRule.onNodeWithTag(WelcomeScreenTags.noteAction(1)).assertDoesNotExist()
+        composeRule.onNodeWithTag(WelcomeScreenTags.note(1)).performScrollTo().performClick()
+
+        assertEquals(listOf("write", "dismiss", "second"), done)
     }
 
     @Test

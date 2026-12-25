@@ -273,7 +273,7 @@ fun ReplyScreen(
     modifier: Modifier = Modifier,
     onReadScreenshotInstead: (() -> Unit)? = null,
     onAddRecording: (() -> Unit)? = null,
-    onFindPlan: ((chat: String) -> Unit)? = null,
+    onFindPlan: ((chat: String, person: ConnectionId?) -> Unit)? = null,
     viewModel: ReplyViewModel = hiltViewModel(),
 ) {
     val context = LocalContext.current
@@ -379,7 +379,7 @@ private fun ReplyContent(
     onPaste: () -> Unit,
     onAddScreenshots: () -> Unit,
     onAddRecording: (() -> Unit)?,
-    onFindPlan: ((String) -> Unit)?,
+    onFindPlan: ((String, ConnectionId?) -> Unit)?,
     onRemoveScreenshot: (Int) -> Unit,
     onReadScreenshots: () -> Unit,
     onReadProfile: () -> Unit,
@@ -602,7 +602,7 @@ private fun ReplyContent(
                     )
                     if (onFindPlan != null && state.messages.isNotEmpty()) {
                         TextButton(
-                            onClick = { onFindPlan(state.messages.joinToString("\n") { it.text }) },
+                            onClick = { onFindPlan(state.messages.joinToString("\n") { it.text }, state.selectedPerson?.id) },
                             modifier = Modifier.testTag(ReplyScreenTags.FIND_PLAN),
                         ) {
                             Text(stringResource(R.string.reply_find_plan))

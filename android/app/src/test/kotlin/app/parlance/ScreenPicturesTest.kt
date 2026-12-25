@@ -52,6 +52,7 @@ import app.parlance.feature.photos.PhotosTags
 import app.parlance.feature.photos.di.PhotosModule
 import app.parlance.feature.reply.ReplyScreenTags
 import app.parlance.feature.settings.SettingsScreenTags
+import app.parlance.feature.welcome.WelcomeScreenTags
 import java.io.File
 import kotlin.math.roundToInt
 import kotlinx.coroutines.runBlocking
@@ -279,6 +280,15 @@ class ScreenPicturesTest {
             reminders.add("TEST DATA Pick up coffee beans", now + 4 * 3_600_000L)
             reminders.add("TEST DATA Confirm dinner spot", now + 26 * 3_600_000L)
         }
+
+        // 30: Home, with what's coming up. It's read again each time Home shows.
+        openHome("Help")
+        await(hasText("Help"))
+        backToHome(version)
+        await(hasTestTag(WelcomeScreenTags.COMING_UP))
+        scrollToIfNeeded(hasTestTag(WelcomeScreenTags.COMING_UP))
+        draw("$size-30-state-home")
+
         openHome("Dashboard")
         await(hasText("TEST DATA Pick up coffee beans", substring = true))
         scrollToIfNeeded(hasText("TEST DATA Pick up coffee beans", substring = true))

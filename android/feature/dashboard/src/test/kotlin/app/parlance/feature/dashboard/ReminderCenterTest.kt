@@ -88,6 +88,7 @@ class ReminderCenterTest {
         val saved = runBlocking { world.center.refresh() }.state!!.reminders
         assertEquals(listOf("2026-12-24T17:00", "2026-12-23T12:30"), saved.map { it.at })
         assertTrue(saved.all { it.text.startsWith("TEST coffee, ") })
+        assertEquals("What the home screen asks about afterward", StoredPlan("TEST coffee", world.instant("2026-12-24T19:00").toEpochMilli()), saved[0].plan)
     }
 
     @Test

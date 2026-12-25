@@ -77,6 +77,7 @@ internal object DashboardTags {
     const val SAVE = "dashboard_save"
     const val NOTIFICATIONS = "dashboard_notifications"
     const val DETAILS = "dashboard_details"
+    const val ON_HOME = "dashboard_on_home"
     const val QUIET = "dashboard_quiet"
     const val QUIET_START = "dashboard_quiet_start"
     const val QUIET_END = "dashboard_quiet_end"

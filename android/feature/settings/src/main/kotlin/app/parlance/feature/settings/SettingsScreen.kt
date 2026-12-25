@@ -103,6 +103,7 @@ object SettingsScreenTags {
     const val ASSIST = "settings_assist"
     const val BUBBLE_SWITCH = "settings_bubble_switch"
     const val BESIDE_SWITCH = "settings_beside_switch"
+    const val LOCK_SWITCH = "settings_lock_switch"
     const val BUBBLE_STATUS = "settings_bubble_status"
     const val SCREEN_READING_STATUS = "settings_screen_reading_status"
     const val OPEN_SCREEN_READING = "settings_open_screen_reading"
@@ -180,6 +181,7 @@ fun SettingsScreen(
             onBubbleOnChange = viewModel::onBubbleOnChange,
             onOpensBesideChange = viewModel::onOpensBesideChange,
             onOpenScreenReading = { openScreenReadingSettings(context) },
+            onLockChange = viewModel::onLockChange,
             onOpenAppInfo = { openAppInfo(context) },
             onOpenAppearOnTop = { openAppearOnTopSettings(context) },
             onPlatformInputChange = viewModel::onPlatformInputChange,
@@ -213,6 +215,7 @@ private class SettingsActions(
     val onBubbleOnChange: (Boolean) -> Unit,
     val onOpensBesideChange: (Boolean) -> Unit,
     val onOpenScreenReading: () -> Unit,
+    val onLockChange: (Boolean) -> Unit,
     val onOpenAppInfo: () -> Unit,
     val onOpenAppearOnTop: () -> Unit,
     val onPlatformInputChange: (String) -> Unit,
@@ -248,6 +251,7 @@ private fun SettingsContent(
                     KeyboardSection(state.keyboard, actions)
                     AssistSection(state.assist, actions)
                     UsernamesSection(state.usernames, actions)
+                    LockSection(state.lock, actions.onLockChange)
                     PrivacySection()
                 }
             },
@@ -575,6 +579,34 @@ private fun AssistSection(assist: AssistSettings, actions: SettingsActions) {
                 Text(stringResource(R.string.settings_assist_open_top))
             }
         }
+    }
+}
+
+/** The optional lock on the whole app. Turning it on asks for the fingerprint at once. */
+@Composable
+private fun LockSection(lock: LockSettings, onChange: (Boolean) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(stringResource(R.string.settings_lock_title), style = MaterialTheme.typography.titleMedium)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .toggleable(value = lock.on, enabled = lock.possible || lock.on, role = Role.Switch, onValueChange = onChange)
+                .heightIn(min = 48.dp)
+                .padding(vertical = 4.dp)
+                .testTag(SettingsScreenTags.LOCK_SWITCH),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = stringResource(R.string.settings_lock_switch),
+                style = MaterialTheme.typography.bodyLarge,
+                modifier = Modifier.weight(1f),
+            )
+            Switch(checked = lock.on, onCheckedChange = null, enabled = lock.possible || lock.on)
+        }
+        Text(
+            text = stringResource(if (lock.possible) R.string.settings_lock_note else R.string.settings_lock_impossible),
+            style = MaterialTheme.typography.bodyMedium,
+        )
     }
 }
 

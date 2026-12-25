@@ -4,4 +4,6 @@
     <string name="welcome_get_reply_ideas">Get reply ideas</string>
     <string name="welcome_people">People</string>
     <string name="welcome_version">Version %1$s</string>
+    <string name="welcome_coming_up">Coming up</string>
+    <string name="welcome_note_done">Done</string>
 </resources>

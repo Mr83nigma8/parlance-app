@@ -101,6 +101,13 @@ internal fun ColumnScope.SettingsPage(viewModel: DashboardViewModel, onTurnOn: (
                 note = stringResource(R.string.dashboard_show_details_note),
             )
             SwitchRow(
+                text = stringResource(R.string.dashboard_show_on_home),
+                checked = state.showOnHome,
+                tag = DashboardTags.ON_HOME,
+                onChange = viewModel::onShowOnHome,
+                note = stringResource(R.string.dashboard_show_on_home_note),
+            )
+            SwitchRow(
                 text = stringResource(R.string.dashboard_quiet_hours),
                 checked = state.quietHoursOn,
                 tag = DashboardTags.QUIET,

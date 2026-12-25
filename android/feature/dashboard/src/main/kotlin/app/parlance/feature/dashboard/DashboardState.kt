@@ -16,6 +16,7 @@ import kotlinx.serialization.Serializable
  * @property at the local date and time he chose, as ISO text. It stays the same wall time in another time zone.
  * @property done its notification was shown, or its time passed while notifications were off.
  * @property snoozedUntil epoch milliseconds: replaces [at] until it's shown.
+ * @property plan what it's a reminder of, when it came from Plan finder.
  */
 @Serializable
 internal data class StoredReminder(
@@ -26,11 +27,18 @@ internal data class StoredReminder(
     val enabled: Boolean = true,
     val done: Boolean = false,
     val snoozedUntil: Long? = null,
+    val plan: StoredPlan? = null,
 ) {
     fun dueAt(zone: ZoneId): Instant =
         snoozedUntil?.let(Instant::ofEpochMilli) ?: LocalDateTime.parse(at).atZone(zone).toInstant()
 
     override fun toString(): String = "StoredReminder(enabled=$enabled, done=$done)"
+}
+
+/** A plan found in a chat: what it is and when it starts, in epoch milliseconds. [title] is personal. */
+@Serializable
+internal data class StoredPlan(val title: String, val at: Long) {
+    override fun toString(): String = "StoredPlan"
 }
 
 /** A birthday or holiday notification he snoozed. [day] is the birthday or holiday itself. */
@@ -44,6 +52,8 @@ internal data class SnoozedDay(val until: Long, val day: Long)
  * @property shownDays the latest birthday or holiday already dealt with, so none is shown twice.
  * @property plannedDays the ones that have been scheduled, so one held past its day (by the daily
  *   limit, or a phone that was off) still comes, up to [LATE_DAYS] late.
+ * @property showOnHome what's coming up also shows on the home screen.
+ * @property closedFollowUps plans whose How did it go? he answered or closed, latest last.
  */
 @Serializable
 internal data class DashboardState(
@@ -63,6 +73,8 @@ internal data class DashboardState(
     val snoozedDays: Map<String, SnoozedDay> = emptyMap(),
     val countedDay: Long = 0,
     val countedNotices: Int = 0,
+    val showOnHome: Boolean = true,
+    val closedFollowUps: List<String> = emptyList(),
 ) {
     val quietHours: QuietHours?
         get() = if (quietHoursOn) QuietHours(minuteOfDay(quietStartMinute), minuteOfDay(quietEndMinute)) else null

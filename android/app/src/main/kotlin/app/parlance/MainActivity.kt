@@ -10,9 +10,11 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.lifecycle.Lifecycle
 import androidx.navigation3.runtime.NavKey
 import app.parlance.core.designsystem.theme.ParlanceTheme
@@ -22,6 +24,9 @@ import app.parlance.feature.recording.RecordingRoute
 import app.parlance.feature.reply.ReplyRoute
 import app.parlance.feature.reply.SharedConversationInbox
 import app.parlance.feature.welcome.WelcomeRoute
+import app.parlance.lock.LockedScreen
+import app.parlance.lock.PhoneLock
+import app.parlance.lock.PhoneUnlock
 import app.parlance.navigation.ParlanceNavHost
 import dagger.hilt.android.AndroidEntryPoint
 import java.util.Collections
@@ -46,6 +51,12 @@ class MainActivity : ComponentActivity() {
 
     @Inject
     lateinit var sharedRecordings: RecordingInbox
+
+    @Inject
+    lateinit var lock: PhoneLock
+
+    @Inject
+    lateinit var phoneUnlock: PhoneUnlock
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // Black and gold whatever the phone is set to, so the clock and icons on top are always light.
@@ -81,12 +92,17 @@ class MainActivity : ComponentActivity() {
         setContent {
             ParlanceTheme {
                 Surface(modifier = Modifier.fillMaxSize()) {
-                    ParlanceNavHost(
-                        versionName = BuildConfig.VERSION_NAME,
-                        startRoute = startRoute,
-                        onExit = ::finish,
-                        onReadScreenshotInstead = ::readScreenshotInstead,
-                    )
+                    val locked = lock.isLocked
+                    // Still there while it's covered, so he goes on where he left off, but nothing can read it out.
+                    Box(modifier = if (locked) Modifier.clearAndSetSemantics {} else Modifier) {
+                        ParlanceNavHost(
+                            versionName = BuildConfig.VERSION_NAME,
+                            startRoute = startRoute,
+                            onExit = ::finish,
+                            onReadScreenshotInstead = ::readScreenshotInstead,
+                        )
+                    }
+                    if (locked) LockedScreen(onUnlock = { phoneUnlock.ask(this, lock::onUnlocked) }, onLeave = { moveTaskToBack(true) })
                 }
             }
         }
@@ -94,11 +110,13 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        lock.onShown()
         noteSharing(isInMultiWindowMode)
     }
 
     override fun onStop() {
         noteSharing(false)
+        lock.onHidden()
         super.onStop()
     }
 

@@ -29,6 +29,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -91,11 +92,15 @@ fun TopicsScreen(
     onBack: () -> Unit,
     onUseInReply: (text: String, connectionId: ConnectionId?) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier,
+    forDate: Boolean = false,
+    dateWith: ConnectionId? = null,
 ) {
+    val viewModel = hiltViewModel<TopicsViewModel>()
+    if (forDate) LaunchedEffect(viewModel.loaded) { viewModel.getReady(dateWith) }
     TopicsContent(
         onBack = onBack,
         onUseInReply = onUseInReply,
-        viewModel = hiltViewModel(),
+        viewModel = viewModel,
         modifier = modifier,
     )
 }
