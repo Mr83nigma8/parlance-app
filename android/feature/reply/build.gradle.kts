@@ -21,9 +21,12 @@ dependencies {
     implementation(project(":core:designsystem"))
     implementation(project(":core:gateway"))
     implementation(project(":core:model"))
+    implementation(project(":core:momentum"))
     implementation(project(":core:replycheck"))
     implementation(project(":core:similarity"))
     implementation(project(":core:vault"))
+    // What now? and warnings, worked out on the phone from the chat on screen.
+    implementation(project(":feature:chatcheck"))
     // Parlance Keyboard: whether it's turned on, and the phone's keyboard list.
     implementation(project(":feature:keyboard"))
     // Android's photo picker, for screenshots (issue #51).

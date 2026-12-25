@@ -16,6 +16,7 @@ package app.parlance.core.gateway
  * @property customTone the tone in the owner's own words, on one line, for [ReplyTone.CUSTOM].
  * @property draft a message the owner wrote, to be rewritten instead of answering the chat.
  * @property seenIdeas ideas he's already seen for this chat, so new ones are different.
+ * @property fromProfile some of [profileFacts] are what the other person's own profile says.
  */
 class PreparedReplyRequest internal constructor(
     val messages: List<ConversationMessage>,
@@ -32,6 +33,7 @@ class PreparedReplyRequest internal constructor(
     val customTone: String? = null,
     val draft: String? = null,
     val seenIdeas: List<String> = emptyList(),
+    val fromProfile: Boolean = false,
 ) {
     override fun toString(): String =
         "PreparedReplyRequest(${messages.size} messages, ${names.size} names, ${profileFacts.size} profileFacts, " +
@@ -99,6 +101,7 @@ object ReplyRequestBuilder {
         customTone: String? = null,
         draft: String? = null,
         seenIdeas: List<String> = emptyList(),
+        fromProfile: Boolean = false,
     ): PreparedReplyRequest? {
         require(count in 1..ReplyLimits.MAX_SUGGESTIONS) {
             "Ask for 1 to ${ReplyLimits.MAX_SUGGESTIONS} suggestions."
@@ -151,6 +154,7 @@ object ReplyRequestBuilder {
             draft = ownDraft,
             seenIdeas = seenIdeas.map { it.trimForGateway().take(ReplyLimits.MAX_SUGGESTION_LENGTH) }
                 .filter { it.isNotEmpty() }.takeLast(ReplyLimits.MAX_SEEN_IDEAS),
+            fromProfile = fromProfile && cleanedProfile.isNotEmpty(),
         )
     }
 

@@ -116,6 +116,14 @@ class FakeAssistSetup(
         showing = on && canAppearOnTop
     }
 
+    var beside = true
+
+    override fun opensBesideChat(): Boolean = beside
+
+    override fun setOpensBesideChat(beside: Boolean) {
+        this.beside = beside
+    }
+
     override fun showBubbleIfWanted() {
         showRequests++
         if (wantsBubble && canAppearOnTop) showing = true

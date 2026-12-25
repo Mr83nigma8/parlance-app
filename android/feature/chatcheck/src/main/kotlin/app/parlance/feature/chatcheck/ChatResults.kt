@@ -104,13 +104,8 @@ private fun WhatNow(check: ChatCheck) {
         }
         // Keep the engine's first suggestion and tentative explanation. Never run a delay timer.
         report.nextSteps.firstOrNull()?.let { suggestion ->
-            val label = if (check.protectMoneyOrCodes && suggestion.step == NextStep.ANSWER_THEIR_QUESTION) {
-                R.string.chat_check_decline
-            } else {
-                suggestion.step.label()
-            }
             Text(
-                stringResource(label),
+                stringResource(check.labelOf(suggestion.step)),
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.primary,
             )
@@ -128,6 +123,11 @@ private fun ConversationStage.label() = when (this) {
     ConversationStage.AFTER_DATE -> R.string.chat_check_after_date
     ConversationStage.QUIET -> R.string.chat_check_quiet
 }
+
+/** Answering isn't the advice when what they asked for is money or a code. */
+@StringRes
+internal fun ChatCheck.labelOf(step: NextStep): Int =
+    if (protectMoneyOrCodes && step == NextStep.ANSWER_THEIR_QUESTION) R.string.chat_check_decline else step.label()
 
 @StringRes
 private fun NextStep.label() = when (this) {

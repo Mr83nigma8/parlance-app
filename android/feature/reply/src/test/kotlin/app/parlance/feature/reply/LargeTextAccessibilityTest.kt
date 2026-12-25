@@ -67,6 +67,11 @@ class LargeTextAccessibilityTest {
     @Config(qualifiers = "w739dp-h979dp")
     fun inner() = exercise()
 
+    /** Half of the inner screen, with the chat in the other half. */
+    @Test
+    @Config(qualifiers = "w365dp-h900dp")
+    fun besideTheChat() = exercise()
+
     private fun exercise() {
         val repository = FakeReplyRepository(
             ReplyOutcome.Suggestions(listOf(ReplySuggestion("TEST DATA one", null), ReplySuggestion("TEST DATA two", null))),

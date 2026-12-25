@@ -15,6 +15,7 @@ import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -107,6 +108,19 @@ class ReplyScreenTest {
 
     private fun clipboardText(): String? =
         context.getSystemService(ClipboardManager::class.java)?.primaryClip?.getItemAt(0)?.text?.toString()
+
+    @Test
+    fun whatNowSetsTheGoalThatFits() {
+        val viewModel = showScreen()
+        typeConversation("Them: TEST Are you free on Friday?")
+        composeRule.runOnIdle { viewModel.onGoalChange(ReplyGoal.END_KINDLY) }
+        // It's worked out off the main thread.
+        composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag(ReplyScreenTags.USE_GOAL).fetchSemanticsNodes().isNotEmpty() }
+        composeRule.onNodeWithTag(ReplyScreenTags.USE_GOAL).performScrollTo().assertTextEquals("Set the goal: Keep it going").performClick()
+        composeRule.runOnIdle { assertEquals(ReplyGoal.KEEP_IT_GOING, viewModel.state.goal) }
+        composeRule.onNodeWithTag(ReplyScreenTags.USE_GOAL).assertDoesNotExist()
+        assertEquals("Nothing was sent", 0, repository.requests.size)
+    }
 
     @Test
     fun pasteChooseAGoalAndToneThenCopyASuggestion() {

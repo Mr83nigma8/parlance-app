@@ -26,6 +26,11 @@ interface AssistSetup {
     /** Turns the bubble on (it shows at once if it's allowed) or off (it goes at once). Only this choice is stored. */
     fun setBubbleOn(on: Boolean)
 
+    /** Whether Reply ideas opens beside the chat while the phone is unfolded: yes, until he turns it off. */
+    fun opensBesideChat(): Boolean
+
+    fun setOpensBesideChat(beside: Boolean)
+
     /** Shows the bubble if the owner wants it and it's allowed, such as just after "Appear on top" was allowed. */
     fun showBubbleIfWanted()
 }
@@ -56,6 +61,10 @@ class AndroidAssistSetup(context: Context) : AssistSetup {
             BubbleController.hideByUser(context)
         }
     }
+
+    override fun opensBesideChat(): Boolean = BubblePrefs.opensBeside(context)
+
+    override fun setOpensBesideChat(beside: Boolean) = BubblePrefs.setOpensBeside(context, beside)
 
     override fun showBubbleIfWanted() {
         BubbleController.showIfWanted(context)

@@ -102,6 +102,7 @@ object SettingsScreenTags {
     /** Parlance Assist's section: the bubble, screen reading and "Appear on top". */
     const val ASSIST = "settings_assist"
     const val BUBBLE_SWITCH = "settings_bubble_switch"
+    const val BESIDE_SWITCH = "settings_beside_switch"
     const val BUBBLE_STATUS = "settings_bubble_status"
     const val SCREEN_READING_STATUS = "settings_screen_reading_status"
     const val OPEN_SCREEN_READING = "settings_open_screen_reading"
@@ -177,6 +178,7 @@ fun SettingsScreen(
             onOpenKeyboardList = { openKeyboardList(context) },
             onChooseMainKeyboard = viewModel::onChooseMainKeyboard,
             onBubbleOnChange = viewModel::onBubbleOnChange,
+            onOpensBesideChange = viewModel::onOpensBesideChange,
             onOpenScreenReading = { openScreenReadingSettings(context) },
             onOpenAppInfo = { openAppInfo(context) },
             onOpenAppearOnTop = { openAppearOnTopSettings(context) },
@@ -209,6 +211,7 @@ private class SettingsActions(
     val onOpenKeyboardList: () -> Unit,
     val onChooseMainKeyboard: (String) -> Unit,
     val onBubbleOnChange: (Boolean) -> Unit,
+    val onOpensBesideChange: (Boolean) -> Unit,
     val onOpenScreenReading: () -> Unit,
     val onOpenAppInfo: () -> Unit,
     val onOpenAppearOnTop: () -> Unit,
@@ -525,6 +528,23 @@ private fun AssistSection(assist: AssistSettings, actions: SettingsActions) {
             style = MaterialTheme.typography.bodyMedium,
             modifier = Modifier.testTag(SettingsScreenTags.BUBBLE_STATUS),
         )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .toggleable(value = assist.opensBesideChat, role = Role.Switch, onValueChange = actions.onOpensBesideChange)
+                .heightIn(min = 48.dp)
+                .padding(vertical = 4.dp)
+                .testTag(SettingsScreenTags.BESIDE_SWITCH),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = stringResource(R.string.settings_assist_beside_switch),
+                style = MaterialTheme.typography.bodyLarge,
+                modifier = Modifier.weight(1f),
+            )
+            Switch(checked = assist.opensBesideChat, onCheckedChange = null)
+        }
+        Text(stringResource(R.string.settings_assist_beside_note), style = MaterialTheme.typography.bodyMedium)
 
         Text(stringResource(R.string.settings_assist_reading_title), style = MaterialTheme.typography.titleSmall)
         Text(

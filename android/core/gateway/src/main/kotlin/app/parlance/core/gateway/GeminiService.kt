@@ -69,6 +69,7 @@ class GeminiService internal constructor(
                 customTone = request.customTone?.let(masker::mask),
                 draft = request.draft?.let(masker::mask),
                 seenIdeas = request.seenIdeas.map(masker::mask),
+                fromProfile = request.fromProfile,
             )
             when (val result = http.generateContent(key, suggestionsRequestBody(prompt))) {
                 is CallResult.Answered -> readSuggestions(result.body, masker, request)

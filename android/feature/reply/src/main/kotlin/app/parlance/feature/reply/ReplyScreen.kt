@@ -65,9 +65,9 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -84,8 +84,12 @@ import app.parlance.core.gateway.ReplySuggestion
 import app.parlance.core.gateway.ReplyTone
 import app.parlance.core.gateway.Speaker
 import app.parlance.core.model.ConnectionId
+import app.parlance.core.momentum.ChatMessage
+import app.parlance.core.momentum.NextStep
+import app.parlance.core.momentum.Sender
 import app.parlance.core.replycheck.ReplyTip
 import app.parlance.core.replycheck.ReplyTipKind
+import app.parlance.feature.chatcheck.ChatSignals
 import app.parlance.feature.keyboard.KeyboardReadiness
 import app.parlance.feature.keyboard.openKeyboardList
 
@@ -97,6 +101,7 @@ object ReplyScreenTags {
     const val NAMES = "reply_names"
     const val NAMES_WARNING = "reply_names_warning"
     const val GET_IDEAS = "reply_get_ideas"
+    const val USE_GOAL = "reply_use_goal"
     const val CUSTOM_TONE = "reply_custom_tone"
     const val TOPIC = "reply_topic"
     const val FIND_PLAN = "reply_find_plan"
@@ -189,6 +194,13 @@ object ReplyScreenTags {
 
     /** Sends the picked screenshots to Gemini to read. */
     const val READ_SCREENSHOTS = "reply_read_screenshots"
+    const val READ_PROFILE = "reply_read_profile"
+    const val PROFILE = "reply_profile"
+    const val TEXT_IS_PROFILE = "reply_text_is_profile"
+    const val TEXT_IS_CHAT = "reply_text_is_chat"
+    const val PROFILE_SHOW_ALL = "reply_profile_show_all"
+
+    fun removeProfileLine(index: Int): String = "reply_profile_remove_$index"
 
     /** Why some pictures weren't added. */
     const val PICK_NOTE = "reply_pick_note"
@@ -297,6 +309,10 @@ fun ReplyScreen(
         onFindPlan = onFindPlan,
         onRemoveScreenshot = viewModel::onRemoveScreenshot,
         onReadScreenshots = viewModel::onReadScreenshots,
+        onReadProfile = viewModel::onReadProfile,
+        onTextIsProfile = viewModel::onTextIsProfile,
+        onTextIsChat = viewModel::onTextIsChat,
+        onRemoveProfileLine = viewModel::onRemoveProfileLine,
         onSwitchSpeaker = viewModel::onSwitchSpeaker,
         onRemoveMessage = viewModel::onRemoveMessage,
         onUndoRemoval = viewModel::onUndoRemoval,
@@ -366,6 +382,10 @@ private fun ReplyContent(
     onFindPlan: ((String) -> Unit)?,
     onRemoveScreenshot: (Int) -> Unit,
     onReadScreenshots: () -> Unit,
+    onReadProfile: () -> Unit,
+    onTextIsProfile: () -> Unit,
+    onTextIsChat: () -> Unit,
+    onRemoveProfileLine: (Int) -> Unit,
     onSwitchSpeaker: (Int) -> Unit,
     onRemoveMessage: (Int) -> Unit,
     onUndoRemoval: () -> Unit,
@@ -472,11 +492,15 @@ private fun ReplyContent(
                         onAddRecording = onAddRecording,
                     )
                     if (state.screenshots.isNotEmpty() || state.pickNote != null) {
-                        ScreenshotStrip(state, onRemoveScreenshot, onReadScreenshots)
+                        ScreenshotStrip(state, onRemoveScreenshot, onReadScreenshots, onReadProfile)
                     }
                     ChatStatus(state, onOpenSettings)
                     if (state.messages.isNotEmpty()) {
-                        MessageList(state, onSwitchSpeaker, onRemoveMessage, onSwapSpeakers, onSortSenders)
+                        MessageList(state, onSwitchSpeaker, onRemoveMessage, onSwapSpeakers, onSortSenders, onTextIsProfile)
+                    }
+                    if (state.messages.isNotEmpty()) WhatNow(state, onGoalChange)
+                    if (state.profile.isNotEmpty() || state.textIsProfile) {
+                        TheirProfile(state, onRemoveProfileLine, onTextIsChat)
                     }
                     NamesInput(
                         text = state.namesText,
@@ -507,7 +531,14 @@ private fun ReplyContent(
                         }
                     }
                     val selectedPerson = state.selectedPerson
-                    if (state.isOpenerMode && selectedPerson != null) {
+                    if (state.isOpenerMode && state.profile.isNotEmpty()) {
+                        Text(
+                            text = stringResource(R.string.reply_opener_hint_profile),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.testTag(ReplyScreenTags.OPENER_HINT),
+                        )
+                    } else if (state.isOpenerMode && selectedPerson != null) {
                         Text(
                             text = stringResource(
                                 if (selectedPerson.confirmedFacts.isNotEmpty()) {
@@ -786,7 +817,7 @@ private fun ConversationInput(
  * sends them to Gemini. They stay in memory only, so more can be added and all read again.
  */
 @Composable
-private fun ScreenshotStrip(state: ReplyUiState, onRemove: (Int) -> Unit, onRead: () -> Unit) {
+private fun ScreenshotStrip(state: ReplyUiState, onRemove: (Int) -> Unit, onRead: () -> Unit, onReadProfile: () -> Unit) {
     Column(
         modifier = Modifier.fillMaxWidth().testTag(ReplyScreenTags.SCREENSHOTS),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -813,6 +844,13 @@ private fun ScreenshotStrip(state: ReplyUiState, onRemove: (Int) -> Unit, onRead
                     modifier = Modifier.fillMaxWidth().testTag(ReplyScreenTags.READ_SCREENSHOTS),
                 ) {
                     Text(pluralStringResource(R.plurals.reply_read_screenshots, state.screenshots.size, state.screenshots.size))
+                }
+                OutlinedButton(
+                    onClick = onReadProfile,
+                    enabled = state.canSend,
+                    modifier = Modifier.fillMaxWidth().testTag(ReplyScreenTags.READ_PROFILE),
+                ) {
+                    Text(stringResource(R.string.reply_read_profile))
                 }
                 Text(
                     text = stringResource(R.string.reply_screenshots_privacy),
@@ -874,6 +912,7 @@ private fun ChatStatus(state: ReplyUiState, onOpenSettings: () -> Unit) {
     val busy = when (state.work) {
         ChatWork.PREPARING_SCREENSHOTS -> R.string.reply_preparing_screenshots
         ChatWork.READING_SCREENSHOTS -> R.string.reply_reading_screenshots
+        ChatWork.READING_PROFILE -> R.string.reply_reading_profile
         // On the way to reply ideas, the progress shows where the ideas will appear instead.
         ChatWork.SORTING_SENDERS -> R.string.reply_sorting_senders.takeIf { !state.isLoading }
         ChatWork.GETTING_IDEAS, ChatWork.REWRITING, null -> null
@@ -908,6 +947,8 @@ private fun ChatStatus(state: ReplyUiState, onOpenSettings: () -> Unit) {
 @Composable
 private fun chatProblemText(notice: ChatNotice): String = when (notice) {
     ChatNotice.NothingFound -> stringResource(R.string.reply_read_nothing_found)
+    ChatNotice.NoProfile -> stringResource(R.string.reply_read_no_profile)
+    ChatNotice.NoMessages -> stringResource(R.string.reply_read_no_messages)
     is ChatNotice.Failed -> when (val problem = notice.problem) {
         GeminiProblem.NoKey -> stringResource(R.string.reply_read_problem_no_key)
         GeminiProblem.Blocked -> stringResource(R.string.reply_read_problem_blocked)
@@ -973,6 +1014,7 @@ private fun MessageList(
     onRemoveMessage: (Int) -> Unit,
     onSwapSpeakers: () -> Unit,
     onSortSenders: () -> Unit,
+    onTextIsProfile: () -> Unit,
 ) {
     Column(
         modifier = Modifier.fillMaxWidth().testTag(ReplyScreenTags.MESSAGES),
@@ -1000,6 +1042,15 @@ private fun MessageList(
                 Text(stringResource(R.string.reply_sort_senders))
             }
         }
+        if (state.couldBeProfile) {
+            TextButton(
+                onClick = onTextIsProfile,
+                enabled = state.canSend,
+                modifier = Modifier.testTag(ReplyScreenTags.TEXT_IS_PROFILE),
+            ) {
+                Text(stringResource(R.string.reply_text_is_profile))
+            }
+        }
         Text(
             text = stringResource(if (state.needsSorting) R.string.reply_remove_hint else R.string.reply_bubbles_hint),
             style = MaterialTheme.typography.bodySmall,
@@ -1014,6 +1065,91 @@ private fun MessageList(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+        }
+    }
+}
+
+/** What he could do next in this chat, and anything to be careful about, from Chat check on the phone. */
+@Composable
+private fun WhatNow(state: ReplyUiState, onGoalChange: (ReplyGoal) -> Unit) {
+    val messages = remember(state.messages) {
+        state.messages.map { message ->
+            val sender = when (message.speaker) {
+                Speaker.ME -> Sender.ME
+                Speaker.THEM -> Sender.THEM
+                null -> Sender.UNKNOWN
+            }
+            ChatMessage(sender, message.text)
+        }
+    }
+    ChatSignals(messages) { step ->
+        val goal = step.goal()
+        if (goal != null && goal != state.goal) {
+            TextButton(onClick = { onGoalChange(goal) }, modifier = Modifier.testTag(ReplyScreenTags.USE_GOAL)) {
+                Text(stringResource(R.string.reply_use_goal, stringResource(goal.labelRes())))
+            }
+        }
+    }
+}
+
+/** The goal that writes this next step, or null when the step is to write nothing. */
+private fun NextStep.goal(): ReplyGoal? = when (this) {
+    NextStep.SUGGEST_A_DATE -> ReplyGoal.ASK_THEM_OUT
+    NextStep.CONFIRM_THE_PLAN -> ReplyGoal.MAKE_PLANS
+    NextStep.ANSWER_THEIR_QUESTION, NextStep.ASK_A_QUESTION, NextStep.SHARE_SOMETHING, NextStep.CHECK_IN_LATER -> ReplyGoal.KEEP_IT_GOING
+    NextStep.GIVE_SPACE -> null
+}
+
+/** Lines of a profile shown before Show all: enough to check it, without pushing the buttons far down. */
+private const val PROFILE_LINES = 6
+
+/** What the other person's profile says, to write first messages about. He can leave any of it out. */
+@Composable
+private fun TheirProfile(state: ReplyUiState, onRemove: (Int) -> Unit, onTextIsChat: () -> Unit) {
+    var showAll by remember { mutableStateOf(false) }
+    Column(
+        modifier = Modifier.fillMaxWidth().testTag(ReplyScreenTags.PROFILE),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Text(
+            text = stringResource(R.string.reply_profile_title),
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.semantics { heading() },
+        )
+        Text(
+            text = stringResource(R.string.reply_profile_hint),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        val shown = if (showAll) state.profile else state.profile.take(PROFILE_LINES)
+        shown.forEachIndexed { index, line ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(text = line, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                IconButton(
+                    onClick = { onRemove(index) },
+                    enabled = state.canSend,
+                    modifier = Modifier.testTag(ReplyScreenTags.removeProfileLine(index)),
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.reply_ic_close),
+                        contentDescription = stringResource(R.string.reply_profile_remove, line),
+                    )
+                }
+            }
+        }
+        if (shown.size < state.profile.size) {
+            TextButton(onClick = { showAll = true }, modifier = Modifier.testTag(ReplyScreenTags.PROFILE_SHOW_ALL)) {
+                Text(stringResource(R.string.reply_profile_show_all, state.profile.size))
+            }
+        }
+        if (state.textIsProfile) {
+            TextButton(
+                onClick = onTextIsChat,
+                enabled = state.canSend,
+                modifier = Modifier.testTag(ReplyScreenTags.TEXT_IS_CHAT),
+            ) {
+                Text(stringResource(R.string.reply_text_is_chat))
+            }
         }
     }
 }

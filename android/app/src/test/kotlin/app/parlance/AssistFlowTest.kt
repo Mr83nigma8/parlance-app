@@ -15,6 +15,7 @@ import app.parlance.core.common.CapturedConversation
 import app.parlance.core.common.CapturedMessage
 import app.parlance.core.common.CapturedSender
 import app.parlance.feature.assist.AssistAccessibilityService
+import app.parlance.feature.assist.BubblePrefs
 import app.parlance.feature.assist.ScreenshotConsentActivity
 import app.parlance.feature.assist.di.AssistDependencies
 import app.parlance.feature.reply.ReplyScreenTags
@@ -90,6 +91,31 @@ class AssistFlowTest {
         assertNull(opened.extras)
         assertNull(opened.data)
     }
+
+    private fun openedBeside(): Boolean {
+        startedActivities()
+        dependencies.replyScreenLauncher().open(context)
+        return startedActivities().single().flags and Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT != 0
+    }
+
+    @Test
+    @Config(qualifiers = "sw739dp-w739dp-h979dp")
+    fun onTheOpenPhoneRepliesOpenBesideTheChatUntilHeTurnsThatOff() {
+        assertTrue(openedBeside())
+        ActivityScenario.launch<MainActivity>(bubbleIntent).use { scenario ->
+            scenario.onActivity { it.onMultiWindowModeChanged(true, it.resources.configuration) }
+            assertFalse("Already sharing the screen: asking again would cover the chat", openedBeside())
+        }
+        assertTrue("Parlance closed", openedBeside())
+
+        BubblePrefs.setOpensBeside(context, false)
+        assertFalse(openedBeside())
+        BubblePrefs.setOpensBeside(context, true)
+    }
+
+    @Test
+    @Config(qualifiers = "sw475dp-w475dp-h751dp")
+    fun theCoverScreenHasRoomForOneApp() = assertFalse(openedBeside())
 
     @Test
     fun readingAScreenshotInsteadClosesParlanceThenAsksAndroid() {

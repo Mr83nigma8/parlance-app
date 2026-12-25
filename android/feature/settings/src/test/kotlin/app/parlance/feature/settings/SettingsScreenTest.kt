@@ -354,6 +354,17 @@ class SettingsScreenTest {
         node(SettingsScreenTags.BUBBLE_SWITCH).assert(isOn(true))
     }
 
+    @Test
+    fun repliesOpenBesideTheChatUntilHeTurnsThatOff() {
+        showScreen()
+        node(SettingsScreenTags.BESIDE_SWITCH).performScrollTo().assert(isOn(true))
+
+        tap(SettingsScreenTags.BESIDE_SWITCH)
+
+        assertFalse(assist.beside)
+        node(SettingsScreenTags.BESIDE_SWITCH).assert(isOn(false))
+    }
+
     private fun isOn(on: Boolean) = SemanticsMatcher.expectValue(
         SemanticsProperties.ToggleableState,
         if (on) ToggleableState.On else ToggleableState.Off,

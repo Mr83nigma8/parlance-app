@@ -57,6 +57,8 @@ data class AssistSettings(
     val bubbleOn: Boolean,
     /** The bubble is on screen now. */
     val bubbleShowing: Boolean,
+    /** While the phone is unfolded, Reply ideas opens beside the chat. */
+    val opensBesideChat: Boolean,
 )
 
 /**
@@ -354,6 +356,12 @@ class SettingsViewModel @Inject constructor(
         assist = readAssist()
     }
 
+    /** Opens Reply ideas beside the chat, or full screen. Only that choice is stored. */
+    fun onOpensBesideChange(beside: Boolean) {
+        assistSetup.setOpensBesideChat(beside)
+        assist = readAssist()
+    }
+
     /** Turns the bubble on or off. Only that choice is stored. */
     fun onBubbleOnChange(on: Boolean) {
         assistSetup.setBubbleOn(on)
@@ -382,6 +390,7 @@ class SettingsViewModel @Inject constructor(
         canAppearOnTop = assistSetup.canAppearOnTop(),
         bubbleOn = assistSetup.isBubbleOn(),
         bubbleShowing = assistSetup.isBubbleShowing(),
+        opensBesideChat = assistSetup.opensBesideChat(),
     )
 
     private suspend fun readKey(): KeyStatus = when (val stored = keyStore.storedKey()) {

@@ -68,11 +68,11 @@ class AssistPrivacyTest {
     }
 
     @Test
-    fun onlyTheBubbleSwitchAndChatAreasAreStored() {
+    fun onlyTheBubblesTwoSwitchesAndChatAreasAreStored() {
         val storage = Regex("""getSharedPreferences|FileOutputStream|openFileOutput|\.edit\(|DataStore|openOrCreateDatabase|\bRoom\b""")
         assertEquals(listOf("BubblePrefs.kt", "ChatFrameStore.kt"), filesMentioning(storage))
         fun writes(file: String) = Regex("""\.put\w+\(([^)]*\)?)\)""").findAll(sources.getValue(file)).map { it.groupValues[1] }.toList()
-        assertEquals(listOf("HIDDEN, hidden"), writes("BubblePrefs.kt"))
+        assertEquals(listOf("HIDDEN, hidden", "FULL_SCREEN, !beside"), writes("BubblePrefs.kt"))
         // A chat area: its key (the screen, and the app's package or the website's domain) and the rectangle (issue #61).
         assertEquals(listOf("key.storageName, frame.encode()"), writes("ChatFrameStore.kt"))
     }
