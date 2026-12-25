@@ -85,7 +85,7 @@ internal class ChatCheckViewModel @Inject constructor() : ViewModel() {
 }
 
 /** Never surface a platform error or its message, which may include personal text. */
-private inline fun <T> attempt(block: () -> T?): T? = try {
+internal inline fun <T> attempt(block: () -> T?): T? = try {
     block()
 } catch (cancelled: CancellationException) {
     throw cancelled

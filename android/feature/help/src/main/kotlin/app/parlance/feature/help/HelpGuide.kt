@@ -52,7 +52,7 @@ internal object HelpGuide {
             target = HelpTarget.REPLY,
             group = HelpGroup.CHATS,
             title = "Reply ideas",
-            summary = "Turn a chat into up to five natural reply ideas matched to your goal, tone, and optional saved person profile.",
+            summary = "Turn a chat into up to five natural reply ideas matched to your goal, tone, and optional saved person profile. What now? under the chat suggests a next step and warns about anything risky, worked out on your phone.",
             steps = listOf(
                 "Tap \"Paste\" to drop in a copied chat, tap \"Add screenshots\" for up to 10 pictures, or tap \"Add recording\" for a screen recording.",
                 "Tap \"Choose person\" if you want confirmed details from People included, and check that Me and Them are right on each bubble.",

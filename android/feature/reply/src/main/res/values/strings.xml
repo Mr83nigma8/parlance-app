@@ -181,6 +181,7 @@
     </plurals>
 
     <string name="reply_goal_title">Goal</string>
+    <string name="reply_use_goal">Set the goal: %1$s</string>
     <string name="reply_tone_title">Tone</string>
     <string name="reply_goal_keep_it_going">Keep it going</string>
     <string name="reply_goal_ask_them_out">Ask them out</string>

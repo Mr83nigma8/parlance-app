@@ -1,5 +1,6 @@
 package app.parlance.feature.chatcheck
 
+import app.parlance.core.momentum.ChatMessage
 import app.parlance.core.momentum.MomentumAnalyzer
 import app.parlance.core.momentum.MomentumReport
 import app.parlance.core.momentum.Sender
@@ -22,6 +23,9 @@ internal class ChatCheck(val findings: List<ShieldFinding>, val momentum: Moment
 
     override fun toString() = "ChatCheck()"
 }
+
+/** A chat whose senders are known already, without times. */
+internal fun checkMessages(messages: List<ChatMessage>): ChatCheck = checkChat(messages.map { ChatLine(it.text, it, dated = false) })
 
 internal fun checkChat(lines: List<ChatLine>, now: Instant = Instant.now()): ChatCheck {
     val shield = lines.map { line ->

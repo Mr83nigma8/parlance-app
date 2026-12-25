@@ -65,9 +65,9 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -84,8 +84,12 @@ import app.parlance.core.gateway.ReplySuggestion
 import app.parlance.core.gateway.ReplyTone
 import app.parlance.core.gateway.Speaker
 import app.parlance.core.model.ConnectionId
+import app.parlance.core.momentum.ChatMessage
+import app.parlance.core.momentum.NextStep
+import app.parlance.core.momentum.Sender
 import app.parlance.core.replycheck.ReplyTip
 import app.parlance.core.replycheck.ReplyTipKind
+import app.parlance.feature.chatcheck.ChatSignals
 import app.parlance.feature.keyboard.KeyboardReadiness
 import app.parlance.feature.keyboard.openKeyboardList
 
@@ -97,6 +101,7 @@ object ReplyScreenTags {
     const val NAMES = "reply_names"
     const val NAMES_WARNING = "reply_names_warning"
     const val GET_IDEAS = "reply_get_ideas"
+    const val USE_GOAL = "reply_use_goal"
     const val CUSTOM_TONE = "reply_custom_tone"
     const val TOPIC = "reply_topic"
     const val FIND_PLAN = "reply_find_plan"
@@ -493,6 +498,7 @@ private fun ReplyContent(
                     if (state.messages.isNotEmpty()) {
                         MessageList(state, onSwitchSpeaker, onRemoveMessage, onSwapSpeakers, onSortSenders, onTextIsProfile)
                     }
+                    if (state.messages.isNotEmpty()) WhatNow(state, onGoalChange)
                     if (state.profile.isNotEmpty() || state.textIsProfile) {
                         TheirProfile(state, onRemoveProfileLine, onTextIsChat)
                     }
@@ -1061,6 +1067,37 @@ private fun MessageList(
             )
         }
     }
+}
+
+/** What he could do next in this chat, and anything to be careful about, from Chat check on the phone. */
+@Composable
+private fun WhatNow(state: ReplyUiState, onGoalChange: (ReplyGoal) -> Unit) {
+    val messages = remember(state.messages) {
+        state.messages.map { message ->
+            val sender = when (message.speaker) {
+                Speaker.ME -> Sender.ME
+                Speaker.THEM -> Sender.THEM
+                null -> Sender.UNKNOWN
+            }
+            ChatMessage(sender, message.text)
+        }
+    }
+    ChatSignals(messages) { step ->
+        val goal = step.goal()
+        if (goal != null && goal != state.goal) {
+            TextButton(onClick = { onGoalChange(goal) }, modifier = Modifier.testTag(ReplyScreenTags.USE_GOAL)) {
+                Text(stringResource(R.string.reply_use_goal, stringResource(goal.labelRes())))
+            }
+        }
+    }
+}
+
+/** The goal that writes this next step, or null when the step is to write nothing. */
+private fun NextStep.goal(): ReplyGoal? = when (this) {
+    NextStep.SUGGEST_A_DATE -> ReplyGoal.ASK_THEM_OUT
+    NextStep.CONFIRM_THE_PLAN -> ReplyGoal.MAKE_PLANS
+    NextStep.ANSWER_THEIR_QUESTION, NextStep.ASK_A_QUESTION, NextStep.SHARE_SOMETHING, NextStep.CHECK_IN_LATER -> ReplyGoal.KEEP_IT_GOING
+    NextStep.GIVE_SPACE -> null
 }
 
 /** Lines of a profile shown before Show all: enough to check it, without pushing the buttons far down. */
