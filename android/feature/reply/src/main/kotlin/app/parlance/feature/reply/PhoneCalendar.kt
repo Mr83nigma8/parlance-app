@@ -7,7 +7,6 @@ import android.provider.CalendarContract.Events
 import android.provider.CalendarContract.Instances
 import app.parlance.core.common.TimeSpan
 import java.time.Instant
-import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZoneOffset
 import kotlinx.coroutines.Dispatchers
@@ -51,6 +50,6 @@ internal class AndroidPhoneCalendar(private val context: Context) : PhoneCalenda
     private fun at(millis: Long, allDay: Boolean): Instant {
         val instant = Instant.ofEpochMilli(millis)
         if (!allDay) return instant
-        return LocalDate.ofInstant(instant, ZoneOffset.UTC).atStartOfDay(ZoneId.systemDefault()).toInstant()
+        return instant.atZone(ZoneOffset.UTC).toLocalDate().atStartOfDay(ZoneId.systemDefault()).toInstant()
     }
 }
