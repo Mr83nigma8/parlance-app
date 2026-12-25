@@ -27,10 +27,9 @@ android {
     }
 
     signingConfigs {
-        // The checked-in test key signs both build types, the owner's app included
-        // (owner decision, 2026-12-18; issue #41), so every new build installs over
-        // the last one with no secrets to manage. Anyone who can read this repository
-        // could sign an update too; the owner accepted that.
+        // The checked-in test key signs both build types here, so a build needs no secrets. The
+        // publish job then signs the owner's app again with his private key, which only he can
+        // unlock (.github/scripts/sign-release.sh; owner request, 2026-12-24).
         getByName("debug") {
             storeFile = file("test-signing.p12")
             storeType = "pkcs12"
