@@ -46,9 +46,34 @@ sealed interface ProfileReadOutcome {
 }
 
 /** Reads one person's details from pictures of their profile. Problems come back as values; nothing is logged or stored. */
-interface ProfileReader {
+fun interface ProfileReader {
     suspend fun readProfile(reading: ScreenshotReading): ProfileReadOutcome
 }
+
+/**
+ * These details as something to write about, in the categories replies use. A handle or an age says
+ * nothing worth asking about, so neither goes along.
+ */
+fun List<ProfileDetail>.toProfileFacts(): List<ProfileFact> = flatMap { detail ->
+    val category = when (detail.kind) {
+        ProfileDetailKind.NAME -> "nickname"
+        ProfileDetailKind.BIRTHDAY -> "birthday"
+        ProfileDetailKind.BIO -> "note"
+        ProfileDetailKind.INTEREST -> "interest"
+        ProfileDetailKind.HOBBY -> "hobby"
+        ProfileDetailKind.FAVORITE -> "favorite"
+        ProfileDetailKind.PREFERENCE -> "preference"
+        ProfileDetailKind.GOAL -> "goal"
+        ProfileDetailKind.USERNAME, ProfileDetailKind.AGE -> null
+    }
+    if (category == null) emptyList<ProfileFact>() else pieces(detail.text).map { ProfileFact(category, it) }
+}.distinct()
+
+/** A profile the owner has as text, such as one he pasted: every line is something it says. */
+fun profileFactsOf(lines: List<String>): List<ProfileFact> = lines.flatMap(::pieces).distinct().map { ProfileFact("note", it) }
+
+/** A long bio goes along whole, in parts that each fit. */
+private fun pieces(text: String): List<String> = splitLongText(text.trimForGateway(), ReplyLimits.MAX_PROFILE_FACT_LENGTH)
 
 /** The request that reads one person's profile from screenshots: only what's written there. */
 internal object ProfilePrompt {

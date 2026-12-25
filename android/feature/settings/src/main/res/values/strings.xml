@@ -67,6 +67,8 @@
     <string name="settings_assist_bubble_on">The bubble is on. Drag it anywhere, or drop it on the ✕ at the bottom to turn it off.</string>
     <string name="settings_assist_bubble_needs_top">The bubble is on, but it can\'t show until you allow Appear on top (below).</string>
     <string name="settings_assist_bubble_off">The bubble is off.</string>
+    <string name="settings_assist_beside_switch">Open beside the chat</string>
+    <string name="settings_assist_beside_note">With the phone unfolded, Reply ideas shares the screen with your chat, so you see both. On the cover screen it always opens full screen.</string>
     <string name="settings_assist_reading_title">Screen reading</string>
     <string name="settings_assist_reading_on">Screen reading is on.</string>
     <string name="settings_assist_reading_off">Screen reading is off. Until it\'s on, the bubble reads a screenshot instead, and Android asks you first every time.</string>

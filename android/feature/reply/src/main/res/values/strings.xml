@@ -6,7 +6,7 @@
     <string name="reply_settings">Settings</string>
 
     <!-- No "Me:" or "Them:" needed (owner decision, 2026-12-18, issue #51). -->
-    <string name="reply_conversation_hint">Paste the chat, share it to Parlance, or add screenshots. Parlance works out who sent each message, and you can fix any of them with a tap.</string>
+    <string name="reply_conversation_hint">Paste the chat, share it to Parlance, or add screenshots. Parlance works out who sent each message, and you can fix any of them with a tap. No chat yet? Add their profile the same way, for first messages.</string>
     <string name="reply_conversation_label">Conversation</string>
     <string name="reply_conversation_label_more">Add more of the chat (optional)</string>
     <string name="reply_conversation_placeholder">Paste or type the chat here</string>
@@ -20,6 +20,7 @@
         <item quantity="one">Read %d screenshot</item>
         <item quantity="other">Read %d screenshots</item>
     </plurals>
+    <string name="reply_read_profile">Read as a profile</string>
     <string name="reply_screenshots_privacy">Screenshots go to Gemini only when you tap Read. Parlance can\'t hide the names in them, so leave out any you\'d rather not send.</string>
     <string name="reply_screenshots_read">Gemini has read these. Add or leave out a screenshot to read them again.</string>
     <plurals name="reply_pick_unreadable">
@@ -33,11 +34,14 @@
     <string name="reply_pick_no_picker">This phone has no photo picker for Parlance to open.</string>
     <string name="reply_preparing_screenshots">Getting your screenshots ready…</string>
     <string name="reply_reading_screenshots">Gemini is reading your screenshots…</string>
+    <string name="reply_reading_profile">Gemini is reading their profile…</string>
     <string name="reply_sorting_senders">Working out who said what…</string>
-    <string name="reply_read_nothing_found">Gemini found no chat messages in these screenshots. Pick screenshots of the conversation itself.</string>
+    <string name="reply_read_nothing_found">Gemini found no chat messages in these screenshots. If they show someone\'s profile, tap Read as a profile.</string>
+    <string name="reply_read_no_profile">Gemini found nothing written about them in these screenshots.</string>
+    <string name="reply_read_no_messages">Gemini found no chat messages here. If it\'s someone\'s profile, tap This is a profile, not a chat.</string>
     <string name="reply_read_problem_no_key">Add your Gemini API key in Settings first.</string>
-    <string name="reply_read_problem_blocked">Gemini\'s safety filters wouldn\'t read this conversation.</string>
-    <string name="reply_read_problem_unavailable">Gemini couldn\'t read the chat right now. Try again in a moment.</string>
+    <string name="reply_read_problem_blocked">Gemini\'s safety filters wouldn\'t read this.</string>
+    <string name="reply_read_problem_unavailable">Gemini couldn\'t read this right now. Try again in a moment.</string>
     <string name="reply_names_label">Names to hide (optional)</string>
     <string name="reply_names_hint">Up to 10 names, 60 characters each. Separate with commas. Gemini sees placeholders instead, and the real names come back in your reply ideas.</string>
     <plurals name="reply_names_too_long">
@@ -103,6 +107,15 @@
     <string name="reply_loading_openers">Getting opener ideas…</string>
     <string name="reply_opener_hint_with_details">No chat yet — Parlance will suggest openers using %1$s\'s confirmed profile details.</string>
     <string name="reply_opener_hint_empty">No chat yet — tap Start the conversation for opener ideas, or add details for %1$s in People first.</string>
+
+    <!-- First messages from someone's profile. -->
+    <string name="reply_opener_hint_profile">No chat yet. Parlance will write first messages about their profile.</string>
+    <string name="reply_text_is_profile">This is a profile, not a chat</string>
+    <string name="reply_text_is_chat">It\'s a chat after all</string>
+    <string name="reply_profile_title">From their profile</string>
+    <string name="reply_profile_hint">Parlance writes about what\'s here and forgets it when you leave. Tap ✕ on anything you\'d rather leave out.</string>
+    <string name="reply_profile_remove">Leave out: %1$s</string>
+    <string name="reply_profile_show_all">Show all %1$d</string>
 
     <!-- No stale ideas (issue #62). -->
     <string name="reply_stale_notice">The chat or person changed since these ideas were made.</string>

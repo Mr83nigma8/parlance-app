@@ -2,6 +2,7 @@ package app.parlance
 
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
@@ -12,6 +13,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.Lifecycle
 import androidx.navigation3.runtime.NavKey
 import app.parlance.core.designsystem.theme.ParlanceTheme
 import app.parlance.feature.assist.AssistReader
@@ -22,6 +24,8 @@ import app.parlance.feature.reply.SharedConversationInbox
 import app.parlance.feature.welcome.WelcomeRoute
 import app.parlance.navigation.ParlanceNavHost
 import dagger.hilt.android.AndroidEntryPoint
+import java.util.Collections
+import java.util.WeakHashMap
 import javax.inject.Inject
 
 /**
@@ -88,6 +92,25 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        noteSharing(isInMultiWindowMode)
+    }
+
+    override fun onStop() {
+        noteSharing(false)
+        super.onStop()
+    }
+
+    override fun onMultiWindowModeChanged(isInMultiWindowMode: Boolean, newConfig: Configuration) {
+        super.onMultiWindowModeChanged(isInMultiWindowMode, newConfig)
+        noteSharing(isInMultiWindowMode && lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))
+    }
+
+    private fun noteSharing(sharing: Boolean) {
+        if (sharing) sharingTheScreen += this else sharingTheScreen -= this
+    }
+
     /**
      * Recent apps shows a picture of each app's last screen, and Android keeps those pictures on the
      * phone. Parlance's screens can hold a chat (the reply screen, also when the bubble opens it) or
@@ -118,13 +141,21 @@ class MainActivity : ComponentActivity() {
         /** Opens the reply screen with the chat that Parlance's bubble just read. */
         const val ACTION_REPLY_TO_CAPTURE = "app.parlance.action.REPLY_TO_CAPTURE"
 
+        /** By activity, because the bubble starts a new one before the old one has stopped. Main thread only. */
+        private val sharingTheScreen: MutableSet<MainActivity> = Collections.newSetFromMap(WeakHashMap())
+
+        /** Parlance is showing next to another app. */
+        val sharesTheScreen: Boolean get() = sharingTheScreen.isNotEmpty()
+
         /**
          * The bubble's way in: a fresh task with the reply screen as its only screen, so Back returns
-         * to the chat app. The Intent carries no chat.
+         * to the chat app. With [beside], Android opens it next to the chat, or full screen where it
+         * can't. The Intent carries no chat.
          */
-        fun replyToCaptureIntent(context: Context): Intent =
+        fun replyToCaptureIntent(context: Context, beside: Boolean = false): Intent =
             Intent(context, MainActivity::class.java)
                 .setAction(ACTION_REPLY_TO_CAPTURE)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+                .addFlags(if (beside) Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT else 0)
     }
 }

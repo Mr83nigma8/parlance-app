@@ -1,5 +1,6 @@
 package app.parlance.di
 
+import android.content.Context
 import app.parlance.MainActivity
 import app.parlance.core.common.ConversationHandoff
 import app.parlance.core.common.ReplyHandoff
@@ -9,6 +10,7 @@ import app.parlance.core.keyboardprefs.FieldPolicyInput
 import app.parlance.core.keyboardprefs.KeyboardDecision
 import app.parlance.core.makeover.PhotoCategory
 import app.parlance.core.makeover.PhotoGap
+import app.parlance.feature.assist.BubblePrefs
 import app.parlance.feature.assist.ReplyScreenLauncher
 import app.parlance.feature.keyboard.KeyboardAppRules
 import app.parlance.feature.keyboardrules.KeyboardRules
@@ -77,8 +79,19 @@ object AppModule {
         }
     }
 
-    /** The bubble opens the reply screen in a fresh window of its own; Back returns to the chat. */
+    /** The bubble opens the reply screen in a fresh window of its own, beside the chat on the open phone; Back returns to the chat. */
     @Provides
     fun provideReplyScreenLauncher(): ReplyScreenLauncher =
-        ReplyScreenLauncher { context -> context.startActivity(MainActivity.replyToCaptureIntent(context)) }
+        ReplyScreenLauncher { context -> context.startActivity(MainActivity.replyToCaptureIntent(context, beside = opensBeside(context))) }
+
+    /**
+     * Only with room for two apps, and not while Parlance shares the screen already: asking Android again
+     * would move Parlance over the chat.
+     */
+    private fun opensBeside(context: Context): Boolean =
+        BubblePrefs.opensBeside(context) && !MainActivity.sharesTheScreen &&
+            context.resources.configuration.smallestScreenWidthDp >= INNER_SCREEN_DP
+
+    /** Android's own line between phones and larger screens. The Fold8 is 475 dp across folded and 739 unfolded. */
+    private const val INNER_SCREEN_DP = 600
 }

@@ -24,6 +24,9 @@ import app.parlance.core.gateway.ConversationMessage
 import app.parlance.core.gateway.GeminiProblem
 import app.parlance.core.gateway.PreparedReplyRequest
 import app.parlance.core.gateway.PreparedSortRequest
+import app.parlance.core.gateway.ProfileFact
+import app.parlance.core.gateway.ProfileReadOutcome
+import app.parlance.core.gateway.ProfileReader
 import app.parlance.core.gateway.ReplyGoal
 import app.parlance.core.gateway.ReplyLimits
 import app.parlance.core.gateway.ReplyOutcome
@@ -36,6 +39,8 @@ import app.parlance.core.gateway.SenderSortOutcome
 import app.parlance.core.gateway.SenderSortRequestBuilder
 import app.parlance.core.gateway.Speaker
 import app.parlance.core.gateway.WritingStyle
+import app.parlance.core.gateway.profileFactsOf
+import app.parlance.core.gateway.toProfileFacts
 import app.parlance.core.model.ChannelLink
 import app.parlance.core.model.Connection
 import app.parlance.core.model.ConnectionId
@@ -67,6 +72,9 @@ enum class ChatWork {
     /** Gemini is reading the screenshots. */
     READING_SCREENSHOTS,
 
+    /** Gemini is reading screenshots of someone's profile. */
+    READING_PROFILE,
+
     /** Gemini is working out who sent each message of pasted text. */
     SORTING_SENDERS,
 
@@ -83,6 +91,12 @@ sealed interface ChatNotice {
 
     /** Gemini found no chat messages in the screenshots. */
     data object NothingFound : ChatNotice
+
+    /** Gemini found nothing written about the person in screenshots of their profile. */
+    data object NoProfile : ChatNotice
+
+    /** None of the lines read from the screen is a chat message. They stay, in case they're a profile. */
+    data object NoMessages : ChatNotice
 }
 
 /** A username found in a chat read from the screen (issue #61), and who it is: null until the owner says. [toString] leaves the name out. */
@@ -177,11 +191,18 @@ data class ReplyUiState(
     val draftProblem: ReplyOutcome? = null,
     /** [draftCheckText] can go to Gemini to be rewritten. */
     val canRewrite: Boolean = false,
+    /** What the other person's profile says, line by line, to write first messages about. Memory only. */
+    val profile: List<String> = emptyList(),
+    /** The text he added is being used as a profile, and can be a chat again. */
+    val textIsProfile: Boolean = false,
 ) {
+    /** Nothing in the chat is from him, so it could be someone's profile instead. */
+    val couldBeProfile: Boolean get() = messages.isNotEmpty() && messages.none { it.speaker == Speaker.ME }
+
     val canClear: Boolean
         get() = conversationText.isNotEmpty() || namesText.isNotEmpty() || messages.isNotEmpty() ||
             screenshots.isNotEmpty() || topic != null || outcome != null || work != null || chatNotice != null ||
-            pickNote != null || selectedPerson != null || detectedPerson != null || learnedFacts.isNotEmpty() ||
+            pickNote != null || profile.isNotEmpty() || textIsProfile || selectedPerson != null || detectedPerson != null || learnedFacts.isNotEmpty() ||
             draftCheckText.isNotEmpty()
 
     /** No request is running, so another may start. */
@@ -190,7 +211,7 @@ data class ReplyUiState(
     override fun toString(): String =
         "ReplyUiState(${messages.size} messages, ${screenshots.size} screenshots, ${names.size} names, " +
             "personSelected=${selectedPerson != null}, opener=$isOpenerMode, stale=$ideasAreStale, " +
-            "learned=${learnedFacts.size}, goal=$goal, tone=$tone, work=$work, outcome=$outcome)"
+            "learned=${learnedFacts.size}, profile=${profile.size}, goal=$goal, tone=$tone, work=$work, outcome=$outcome)"
 }
 
 /**
@@ -227,6 +248,7 @@ class ReplyViewModel @Inject constructor(
     private val chatAreas: ChatAreaFrames,
     private val vault: ConnectionVault,
     private val writingStyle: WritingStyle = WritingStyle { null },
+    private val profileReader: ProfileReader = ProfileReader { ProfileReadOutcome.NothingFound },
 ) : ViewModel() {
 
     /** The chat read from the screen or from screenshots. */
@@ -287,6 +309,15 @@ class ReplyViewModel @Inject constructor(
     private var selectedPerson by mutableStateOf<ReplyPerson?>(null)
     private var topic by mutableStateOf<String?>(null)
     private var maskPersonName by mutableStateOf(true)
+
+    /** What screenshots of their profile say, as Gemini read them. Memory only, like the chat. */
+    private var readProfile by mutableStateOf<List<ProfileFact>>(emptyList())
+
+    /** The text he added is their profile rather than a chat. */
+    private var textIsProfile by mutableStateOf(false)
+
+    /** Lines of the profile he took out. */
+    private var leftOutOfProfile by mutableStateOf<Set<String>>(emptySet())
     private var detectedPerson by mutableStateOf<DetectedPersonMatch?>(null)
     private var dismissedDetectedIds by mutableStateOf<Set<ConnectionId>>(emptySet())
     private var personPicker by mutableStateOf<PersonPickerStep?>(null)
@@ -329,7 +360,14 @@ class ReplyViewModel @Inject constructor(
         }
     }
 
-    private val messages by derivedStateOf { readChat + typedLines }
+    private val lines by derivedStateOf { readChat + typedLines }
+
+    private val messages by derivedStateOf { if (textIsProfile) emptyList() else lines }
+
+    private val profile by derivedStateOf {
+        val fromText = if (textIsProfile) profileFactsOf(lines.map { it.text }) else emptyList()
+        (readProfile + fromText).distinctBy { it.text }.filter { it.text !in leftOutOfProfile }
+    }
 
     private val names by derivedStateOf { namesText.split(',') }
 
@@ -350,17 +388,20 @@ class ReplyViewModel @Inject constructor(
             maskPersonName = maskPersonName,
             topic = topic,
             customTone = customTone.takeIf { tone == ReplyTone.CUSTOM },
+            profile = profile,
         )
     }
 
-    private val isOpenerMode by derivedStateOf { messages.isEmpty() && (selectedPerson != null || topic != null) }
+    private val isOpenerMode by derivedStateOf {
+        messages.isEmpty() && (selectedPerson != null || topic != null || profile.isNotEmpty())
+    }
 
     /**
      * The request that works out the missing senders, or null when every sender a reply needs is known.
      * Lines read from the screen may turn out not to be messages; the owner's usernames are hidden as his.
      */
     private val sortRequest by derivedStateOf {
-        SenderSortRequestBuilder.build(
+        if (textIsProfile) null else SenderSortRequestBuilder.build(
             lines = readChat.map { ChatLine(it.speaker, it.text, author = it.author, fromScreen = true) } +
                 typedLines.map { ChatLine(it.speaker, it.text) },
             names = hiddenNames,
@@ -409,7 +450,7 @@ class ReplyViewModel @Inject constructor(
             copiedIndex = copiedIndex,
             savedForKeyboardIndex = savedForKeyboardIndex,
             keyboardReadiness = keyboardReadiness,
-            origin = origin ?: ChatOrigin.SORTED_TEXT.takeIf { linesSortedByGemini && decidedLines.isNotEmpty() },
+            origin = if (textIsProfile) null else origin ?: ChatOrigin.SORTED_TEXT.takeIf { linesSortedByGemini && decidedLines.isNotEmpty() },
             work = work,
             needsSorting = sortRequest != null,
             chatNotice = chatNotice,
@@ -418,7 +459,7 @@ class ReplyViewModel @Inject constructor(
             pickNote = pickNote,
             canRemoveMessages = canRemoveMessages,
             undoableRemoval = beforeRemoval?.id,
-            names = chatNames.map { NameChip(it, nameRoles[Usernames.key(it)]) },
+            names = if (textIsProfile) emptyList() else chatNames.map { NameChip(it, nameRoles[Usernames.key(it)]) },
             usernameNote = usernameNote,
             canAdjustChatArea = chatSource != null && (origin == ChatOrigin.SCREEN_READING || origin == ChatOrigin.ASSIST_SCREENSHOT),
             selectedPerson = selectedPerson,
@@ -444,6 +485,8 @@ class ReplyViewModel @Inject constructor(
             draftRewrites = draftRewrites,
             draftProblem = draftProblem,
             canRewrite = work == null && draftCheckText.isNotBlank() && draftCheckText.trim().length <= ReplyLimits.MAX_MESSAGE_LENGTH,
+            profile = profile.map { it.text },
+            textIsProfile = textIsProfile,
         )
     }
 
@@ -774,6 +817,11 @@ class ReplyViewModel @Inject constructor(
                 }
                 decidedLines = decided
                 linesSortedByGemini = true
+                if (lines.isEmpty() && notMessages.isNotEmpty() && readSpeakers.isEmpty() && read.none { it.speaker != null }) {
+                    // Not one message. It may be someone's profile, so nothing he added disappears.
+                    chatNotice = ChatNotice.NoMessages
+                    return null
+                }
                 if (readSpeakers.isNotEmpty() || notMessages.isNotEmpty() || nameLines.isNotEmpty()) {
                     // The page's own text leaves the chat; a username names the messages below it.
                     readChat = read.mapIndexedNotNull { index, bubble ->
@@ -864,6 +912,7 @@ class ReplyViewModel @Inject constructor(
         job = viewModelScope.launch {
             when (val result = chatReader.readScreenshots(reading)) {
                 is ChatReadOutcome.Read -> {
+                    setProfileTextAside()
                     readChat = result.messages.map { ChatBubble(it.speaker, it.text) }.takeLast(MAX_MESSAGES)
                     // Usernames found on the screen belonged to the chat this reading replaces.
                     chatNames = emptyList()
@@ -881,6 +930,66 @@ class ReplyViewModel @Inject constructor(
             }
             work = null
         }
+    }
+
+    /**
+     * Sends the picked screenshots to Gemini as someone's profile instead of a chat, in one request that
+     * counts toward the daily cap. What it says is only for the messages written here: it isn't saved.
+     */
+    fun onReadProfile() {
+        if (work != null) return
+        val reading = ScreenshotReading.of(screenshots.map { it.pictures }) ?: return
+        settleRemoval()
+        chatNotice = null
+        work = ChatWork.READING_PROFILE
+        job = viewModelScope.launch {
+            when (val result = profileReader.readProfile(reading)) {
+                is ProfileReadOutcome.Read -> {
+                    val facts = result.details.toProfileFacts()
+                    if (facts.isEmpty()) {
+                        chatNotice = ChatNotice.NoProfile
+                    } else {
+                        readProfile = facts
+                        leftOutOfProfile = emptySet()
+                        screenshotsRead = true
+                    }
+                }
+                ProfileReadOutcome.NothingFound -> chatNotice = ChatNotice.NoProfile
+                is ProfileReadOutcome.Failed -> chatNotice = ChatNotice.Failed(result.problem)
+            }
+            work = null
+        }
+    }
+
+    /** What he added, pasted or read from the screen, is someone's profile: write to them about it. */
+    fun onTextIsProfile() {
+        if (work != null || messages.isEmpty()) return
+        settleRemoval()
+        chatNotice = null
+        usernameNote = null
+        textIsProfile = true
+    }
+
+    /** It's a chat after all: the same messages again, with their senders as they were. */
+    fun onTextIsChat() {
+        if (work == null) textIsProfile = false
+    }
+
+    /** Leaves out one thing their profile says. */
+    fun onRemoveProfileLine(index: Int) {
+        val line = profile.getOrNull(index) ?: return
+        if (work == null) leftOutOfProfile = leftOutOfProfile + line.text
+    }
+
+    /** A chat is taking the text's place, so what the text says about them moves in with the profile. */
+    private fun setProfileTextAside() {
+        if (!textIsProfile) return
+        readProfile = profile
+        textIsProfile = false
+        readChat = emptyList()
+        conversationText = ""
+        decidedLines = emptyMap()
+        linesSortedByGemini = false
     }
 
     fun onGoalChange(goal: ReplyGoal) {
@@ -996,7 +1105,7 @@ class ReplyViewModel @Inject constructor(
             ?: chatNames.firstOrNull { nameRoles[Usernames.key(it)] == null }
             ?: ""
         personPicker = PersonPickerStep.CreatePerson(
-            name = "",
+            name = readProfile.firstOrNull { it.category == "nickname" }?.text.orEmpty().take(Connection.MAX_NAME_LENGTH),
             platform = ReplyPlatforms.defaultChoiceFor(chatSource),
             handle = theirUsername,
         )
@@ -1292,13 +1401,14 @@ class ReplyViewModel @Inject constructor(
             goal = goal,
             tone = tone,
             names = effectiveHiddenNames(person, maskPerson),
-            profileFacts = person?.toProfileFacts().orEmpty(),
-            allowOpenerWithoutChat = person != null || topic != null,
+            profileFacts = person?.toProfileFacts().orEmpty() + profile,
+            allowOpenerWithoutChat = messages.isEmpty() && (person != null || topic != null || profile.isNotEmpty()),
             askForLearnedFacts = person != null,
             writingStyle = style,
             topic = topic,
             customTone = customTone,
             seenIdeas = seen,
+            fromProfile = profile.isNotEmpty(),
         )
 
     /** Ideas still come without his style if it can't be read. */
@@ -1377,6 +1487,7 @@ class ReplyViewModel @Inject constructor(
                 maskPersonName = targetMask,
                 topic = topic,
                 customTone = customTone.takeIf { tone == ReplyTone.CUSTOM },
+                profile = profile,
             )
             val prepared = buildRequestFor(verifiedPerson, targetMask, style, seen)
             if (prepared == null) {
@@ -1447,6 +1558,7 @@ class ReplyViewModel @Inject constructor(
         work = null
         sortingForIdeas = false
         settleRemoval()
+        setProfileTextAside()
         readChat = ConversationParser.fromCapture(recorded.messages).takeLast(MAX_MESSAGES)
         chatSource = null
         chatNames = emptyList()
@@ -1570,6 +1682,9 @@ class ReplyViewModel @Inject constructor(
         beforeRemoval = null
         selectedPerson = null
         topic = null
+        readProfile = emptyList()
+        textIsProfile = false
+        leftOutOfProfile = emptySet()
         maskPersonName = true
         detectedPerson = null
         dismissedDetectedIds = emptySet()
@@ -1631,6 +1746,7 @@ private data class RequestSignature(
     val maskPersonName: Boolean,
     val topic: String?,
     val customTone: String? = null,
+    val profile: List<ProfileFact> = emptyList(),
 ) {
     override fun toString(): String =
         "RequestSignature(${messages.size} messages, goal=$goal, tone=$tone, person=${personId?.value}, mask=$maskPersonName)"

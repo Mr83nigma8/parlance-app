@@ -205,6 +205,16 @@ class ScreenPicturesTest {
         await(hasTestTag(ReplyScreenTags.suggestion(0)))
         scrollToIfNeeded(hasTestTag(ReplyScreenTags.suggestion(0)))
         draw("$size-24-state-reply-ideas")
+
+        // 29: first messages from a profile
+        tap(hasTestTag(ReplyScreenTags.CLEAR))
+        ui.onNodeWithTag(ReplyScreenTags.CONVERSATION)
+            .performScrollTo()
+            .performTextInput("TEST DATA Weekend potter, weekday architect\nTEST DATA Ask me about my llama\nTEST DATA Looking for a climbing partner")
+        tap(hasTestTag(ReplyScreenTags.TEXT_IS_PROFILE))
+        await(hasTestTag(ReplyScreenTags.PROFILE))
+        scrollToIfNeeded(hasTestTag(ReplyScreenTags.PROFILE))
+        draw("$size-29-state-first-message")
         backToHome(version)
 
         // 04: People (empty), 25: Person page (filled)
