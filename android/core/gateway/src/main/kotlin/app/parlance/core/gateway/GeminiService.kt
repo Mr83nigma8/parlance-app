@@ -43,7 +43,7 @@ class GeminiService internal constructor(
     clientFactory: () -> OkHttpClient,
     private val nonce: () -> String = ReplyPrompt::newNonce,
     pause: suspend (Long) -> Unit = { delay(it) },
-) : ReplyRepository, GeminiKeyTester, ChatReader, ProfileReader, PhotoRater, ProfileWriter, DateIdeaMaker {
+) : ReplyRepository, GeminiKeyTester, ChatReader, ProfileReader, PhotoRater, ProfileWriter, DateIdeaMaker, BackgroundCleaner {
 
     private val http = GeminiHttp(config, clientFactory, pause)
 
@@ -70,6 +70,7 @@ class GeminiService internal constructor(
                 draft = request.draft?.let(masker::mask),
                 seenIdeas = request.seenIdeas.map(masker::mask),
                 fromProfile = request.fromProfile,
+                freeTimes = request.freeTimes,
             )
             when (val result = http.generateContent(key, suggestionsRequestBody(prompt))) {
                 is CallResult.Answered -> readSuggestions(result.body, masker, request)
@@ -223,6 +224,26 @@ class GeminiService internal constructor(
             throw cancelled
         } catch (unexpected: Exception) {
             DateIdeaOutcome.Failed(GeminiProblem.Unavailable)
+        }
+    }
+
+    override suspend fun cleanBackground(photo: ChatImage): BackgroundOutcome {
+        return try {
+            val key = when (val stored = keys.storedKey()) {
+                is StoredKey.Present -> stored.key
+                StoredKey.Missing -> return BackgroundOutcome.Failed(GeminiProblem.NoKey)
+                StoredKey.Unreadable -> return BackgroundOutcome.Failed(GeminiProblem.KeyUnreadable)
+            }
+            if (!cap.tryUse()) return BackgroundOutcome.Failed(GeminiProblem.DailyLimitReached(cap.status().limit))
+            when (val result = http.editPicture(key, BackgroundPrompt.request(config.imageModel, photo))) {
+                is CallResult.Answered -> BackgroundPrompt.read(result.body)?.let { BackgroundOutcome.Cleaned(it) }
+                    ?: BackgroundOutcome.Failed(GeminiProblem.Unavailable)
+                is CallResult.Failed -> BackgroundOutcome.Failed(result.failure.toProblem())
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (unexpected: Exception) {
+            BackgroundOutcome.Failed(GeminiProblem.Unavailable)
         }
     }
 

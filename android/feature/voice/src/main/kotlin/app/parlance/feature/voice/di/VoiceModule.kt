@@ -1,6 +1,7 @@
 package app.parlance.feature.voice.di
 
 import android.content.Context
+import app.parlance.core.common.UseLearning
 import app.parlance.feature.voice.AndroidVoiceChatFileReader
 import app.parlance.feature.voice.VoiceChatFileReader
 import app.parlance.feature.voice.VoiceStyleRepository
@@ -26,6 +27,10 @@ internal object VoiceModule {
     @Provides
     @Singleton
     fun provideVoiceStyleSource(repository: VoiceStyleRepository): VoiceStyleSource = repository
+
+    @Provides
+    @Singleton
+    fun provideUseLearning(repository: VoiceStyleRepository): UseLearning = repository
 
     @Provides
     @Singleton

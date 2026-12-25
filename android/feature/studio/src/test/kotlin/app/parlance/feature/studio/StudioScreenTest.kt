@@ -8,6 +8,10 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import app.parlance.core.common.PhotoShelf
 import app.parlance.core.designsystem.theme.ParlanceTheme
+import app.parlance.core.gateway.BackgroundCleaner
+import app.parlance.core.gateway.BackgroundOutcome
+import app.parlance.core.gateway.ChatImage
+import app.parlance.core.gateway.GeminiProblem
 import app.parlance.core.studio.AdjustmentKind
 import app.parlance.core.studio.AspectPreset
 import java.io.ByteArrayOutputStream
@@ -153,6 +157,34 @@ class StudioScreenTest {
         assertEquals("TEST-ID", original)
         val turned = BitmapFactory.decodeByteArray(picture, 0, picture.size)
         assertEquals(20 to 40, turned.width to turned.height)
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun aCleanedBackgroundIsUnsavedAndHisPhotoComesBack() {
+        fun jpeg(width: Int) = ByteArrayOutputStream().also {
+            Bitmap.createBitmap(width, 20, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.JPEG, 90, it)
+        }.toByteArray()
+        val shelf = FakeShelf(jpeg(40))
+        var answer: BackgroundOutcome = BackgroundOutcome.Failed(GeminiProblem.NoConnection)
+        val model = StudioViewModel(compose.activity.applicationContext, shelf, BackgroundCleaner { answer })
+        model.openFromPhotos("TEST-ID")
+        settle(model)
+        model.cleanBackground()
+        settle(model)
+        assertEquals(R.string.studio_clean_offline, model.notice)
+        assertFalse(model.canPutBack)
+
+        answer = BackgroundOutcome.Cleaned(ChatImage("image/jpeg", jpeg(30)))
+        model.cleanBackground()
+        settle(model)
+        assertEquals(30, model.editor!!.source.original.width)
+        assertTrue("Leaving asks first", model.editor!!.dirty)
+        model.addToPhotos()
+        settle(model)
+        assertEquals("TEST-ID", shelf.added.single().second)
+        model.putBack()
+        assertEquals(40, model.editor!!.source.original.width)
     }
 
     @Test

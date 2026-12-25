@@ -56,7 +56,7 @@ internal object HelpGuide {
             steps = listOf(
                 "Tap \"Paste\" to drop in a copied chat, tap \"Add screenshots\" for up to 10 pictures, or tap \"Add recording\" for a screen recording.",
                 "Tap \"Choose person\" if you want confirmed details from People included, and check that Me and Them are right on each bubble.",
-                "Pick your goal and tone, then tap \"Get reply ideas\". No chat yet? Add screenshots of their profile, tap \"Read as a profile\", then \"Start the conversation\".",
+                "Pick your goal and tone, then tap \"Get reply ideas\". For plans, \"Use my free times\" offers times your calendar is clear. No chat yet? Add screenshots of their profile, tap \"Read as a profile\", then \"Start the conversation\".",
                 "Tap \"Copy\" on an idea you like, or tap \"Use with Parlance Keyboard\" to insert it straight into your chat app.",
                 "Under Check my own message, type what you'd say and read the tips, or tap \"Rewrite with Gemini\" for other ways to put it.",
             ),
@@ -72,6 +72,7 @@ internal object HelpGuide {
                 HelpButtonRef("reply", "Rewrite with Gemini"),
                 HelpButtonRef("reply", "Start the conversation"),
                 HelpButtonRef("reply", "Read as a profile"),
+                HelpButtonRef("reply", "Use my free times"),
                 HelpButtonRef("reply", "Copy"),
                 HelpButtonRef("reply", "Use with Parlance Keyboard"),
             ),
@@ -393,8 +394,8 @@ internal object HelpGuide {
                 "Tap \"Save a copy\" to export a fresh JPEG to Pictures/Parlance without touching the original.",
                 "Tap \"Add to Parlance Photos\" to keep the edited photo in Photos, encrypted.",
             ),
-            leavesPhone = "Nothing. Every preview render and full-resolution export runs 100% locally on your phone's CPU.",
-            neverLeavesPhone = "Your original photo, its metadata/EXIF location, and your edited copies.",
+            leavesPhone = "Only when you tap \"Clean background\" and confirm: that one photo, without its location, goes to Gemini. Every other edit runs on your phone.",
+            neverLeavesPhone = "A photo's location and details, and any photo you don't send.",
             buttons = listOf(
                 HelpButtonRef("studio", "Open photo"),
                 HelpButtonRef("studio", "Auto enhance"),
@@ -402,6 +403,7 @@ internal object HelpGuide {
                 HelpButtonRef("studio", "Undo"),
                 HelpButtonRef("studio", "Save a copy"),
                 HelpButtonRef("studio", "Add to Parlance Photos"),
+                HelpButtonRef("studio", "Clean background"),
             ),
         ),
         HelpFeaturePage(

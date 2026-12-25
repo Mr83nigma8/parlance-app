@@ -16,6 +16,7 @@ package app.parlance.core.gateway
  * @property customTone the tone in the owner's own words, on one line, for [ReplyTone.CUSTOM].
  * @property draft a message the owner wrote, to be rewritten instead of answering the chat.
  * @property seenIdeas ideas he's already seen for this chat, so new ones are different.
+ * @property freeTimes when he's free, in words. Never what's in his calendar.
  * @property fromProfile some of [profileFacts] are what the other person's own profile says.
  */
 class PreparedReplyRequest internal constructor(
@@ -34,6 +35,7 @@ class PreparedReplyRequest internal constructor(
     val draft: String? = null,
     val seenIdeas: List<String> = emptyList(),
     val fromProfile: Boolean = false,
+    val freeTimes: List<String> = emptyList(),
 ) {
     override fun toString(): String =
         "PreparedReplyRequest(${messages.size} messages, ${names.size} names, ${profileFacts.size} profileFacts, " +
@@ -102,6 +104,7 @@ object ReplyRequestBuilder {
         draft: String? = null,
         seenIdeas: List<String> = emptyList(),
         fromProfile: Boolean = false,
+        freeTimes: List<String> = emptyList(),
     ): PreparedReplyRequest? {
         require(count in 1..ReplyLimits.MAX_SUGGESTIONS) {
             "Ask for 1 to ${ReplyLimits.MAX_SUGGESTIONS} suggestions."
@@ -155,6 +158,7 @@ object ReplyRequestBuilder {
             seenIdeas = seenIdeas.map { it.trimForGateway().take(ReplyLimits.MAX_SUGGESTION_LENGTH) }
                 .filter { it.isNotEmpty() }.takeLast(ReplyLimits.MAX_SEEN_IDEAS),
             fromProfile = fromProfile && cleanedProfile.isNotEmpty(),
+            freeTimes = freeTimes.take(ReplyLimits.MAX_FREE_TIMES).mapNotNull(::oneLine),
         )
     }
 

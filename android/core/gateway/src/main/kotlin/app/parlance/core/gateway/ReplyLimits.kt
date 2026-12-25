@@ -32,6 +32,9 @@ object ReplyLimits {
     /** Characters of a tone in the owner's own words. */
     const val MAX_CUSTOM_TONE_LENGTH = 100
 
+    /** Times he's free, for making plans. */
+    const val MAX_FREE_TIMES = 8
+
     /** Ideas he's already seen that go along, so new ones are different. */
     const val MAX_SEEN_IDEAS = 5
 

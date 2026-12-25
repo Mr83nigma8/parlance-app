@@ -73,6 +73,7 @@ internal object VoiceTags {
     const val SUMMARY_TEXT = "voice_summary_text"
     const val RESTORE_TRAITS = "voice_restore_traits"
     const val PAUSE_SWITCH = "voice_pause_switch"
+    const val LEARN_SWITCH = "voice_learn_switch"
     const val DELETE_STYLE = "voice_delete_style"
     const val DELETE_ALL = "voice_delete_all"
     const val CONFIRM_DELETE_BUTTON = "voice_confirm_delete_button"
@@ -679,6 +680,27 @@ private fun ResultPane(viewModel: VoiceViewModel) {
                         checked = viewModel.paused,
                         onCheckedChange = viewModel::togglePaused,
                         modifier = Modifier.testTag(VoiceTags.PAUSE_SWITCH).semantics { contentDescription = label },
+                    )
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    val label = stringResource(R.string.voice_learn_label)
+                    Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                        Text(text = label, style = MaterialTheme.typography.bodyLarge)
+                        Text(
+                            text = stringResource(R.string.voice_learn_hint),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Switch(
+                        checked = viewModel.learnFromUse,
+                        onCheckedChange = viewModel::toggleLearnFromUse,
+                        modifier = Modifier.testTag(VoiceTags.LEARN_SWITCH).semantics { contentDescription = label },
                     )
                 }
 

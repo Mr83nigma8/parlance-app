@@ -26,6 +26,14 @@
     <string name="home_section_photos">Your profile</string>
     <string name="home_section_app">Parlance</string>
 
+    <!-- One-tap updates. -->
+    <string name="update_title">New Parlance ready</string>
+    <string name="update_ready">Build %1$d. You have build %2$d.</string>
+    <string name="update_button">Update</string>
+    <string name="update_downloading">Downloading… %1$d%%</string>
+    <string name="update_installing">Your phone asks before it installs. Everything in Parlance stays.</string>
+    <string name="update_failed">It wasn\'t installed. You can try again.</string>
+
     <!-- Buttons under Coming up on the home screen. -->
     <string name="home_note_write">Write to them</string>
     <string name="home_note_get_ready">Things to ask</string>

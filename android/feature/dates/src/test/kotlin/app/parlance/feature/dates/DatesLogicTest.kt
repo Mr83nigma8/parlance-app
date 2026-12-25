@@ -47,8 +47,9 @@ class DatesLogicTest {
     fun noLogsNetworkTestVaultOrPersonalStatePersistenceInTheScreen() {
         val sources = File("src/main/kotlin").walkTopDown().filter { it.isFile && it.extension == "kt" }.toList()
         assertTrue(sources.any { it.name == "DatesScreen.kt" })
-        val disallowed = Regex("""\b(Log\.|Timber|println\(|printStackTrace|rememberSaveable|SavedStateHandle|unencryptedVaultForTests|okhttp3|java\.net|app\.parlance\.core\.gateway)""")
+        val disallowed = Regex("""\b(Log\.|Timber|println\(|printStackTrace|rememberSaveable|SavedStateHandle|unencryptedVaultForTests|okhttp3|java\.net|GeminiService|GeminiKey)""")
         sources.forEach { assertFalse(it.name, disallowed.containsMatchIn(it.readText())) }
-        assertFalse(File("build.gradle.kts").readText().contains(":core:gateway"))
+        // Gemini is asked in one place, only from the button (owner request, 2026-12-24).
+        assertEquals(listOf("DatesViewModel.kt"), sources.filter { "makeDateIdeas(" in it.readText() }.map { it.name })
     }
 }

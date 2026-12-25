@@ -60,6 +60,10 @@ internal data class StoredVoiceLibrary(
     val paused: Boolean = false,
     val activeStyleKey: String? = null,
     val styles: List<StoredVoiceStyle> = emptyList(),
+    /** He lets Parlance learn from the replies he uses. */
+    val learnFromUse: Boolean = false,
+    /** How often he used an idea in each tone. */
+    val usedTones: Map<String, Int> = emptyMap(),
 ) {
     override fun toString(): String =
         "StoredVoiceLibrary(v=$schemaVersion, paused=$paused, styles=${styles.size})"

@@ -12,10 +12,14 @@ import app.parlance.core.common.CapturedConversation
 import app.parlance.core.common.ChatAreaFrames
 import app.parlance.core.common.ChatSource
 import app.parlance.core.common.ConversationHandoff
+import app.parlance.core.common.FreeTime
 import app.parlance.core.common.MyUsernames
+import app.parlance.core.common.NoUseLearning
 import app.parlance.core.common.OwnUsername
 import app.parlance.core.common.ReplyHandoff
+import app.parlance.core.common.UseLearning
 import app.parlance.core.common.Usernames
+import app.parlance.core.common.freeTimes
 import app.parlance.core.gateway.ChatLine
 import app.parlance.core.gateway.ChatReadLimits
 import app.parlance.core.gateway.ChatReadOutcome
@@ -58,6 +62,9 @@ import app.parlance.feature.keyboard.KeyboardSetup
 import app.parlance.feature.keyboard.readiness
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.security.SecureRandom
+import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import javax.crypto.spec.SecretKeySpec
 import javax.inject.Inject
 import kotlin.coroutines.cancellation.CancellationException
@@ -195,6 +202,10 @@ data class ReplyUiState(
     val profile: List<String> = emptyList(),
     /** The text he added is being used as a profile, and can be a chat again. */
     val textIsProfile: Boolean = false,
+    /** When he's free this week, once he asked for it; null before. */
+    val freeTimes: List<FreeTime>? = null,
+    /** The calendar couldn't be read, or he didn't allow it. */
+    val calendarFailed: Boolean = false,
 ) {
     /** Nothing in the chat is from him, so it could be someone's profile instead. */
     val couldBeProfile: Boolean get() = messages.isNotEmpty() && messages.none { it.speaker == Speaker.ME }
@@ -249,6 +260,8 @@ class ReplyViewModel @Inject constructor(
     private val vault: ConnectionVault,
     private val writingStyle: WritingStyle = WritingStyle { null },
     private val profileReader: ProfileReader = ProfileReader { ProfileReadOutcome.NothingFound },
+    private val calendar: PhoneCalendar = PhoneCalendar { _, _ -> null },
+    private val learning: UseLearning = NoUseLearning,
 ) : ViewModel() {
 
     /** The chat read from the screen or from screenshots. */
@@ -315,6 +328,16 @@ class ReplyViewModel @Inject constructor(
 
     /** The text he added is their profile rather than a chat. */
     private var textIsProfile by mutableStateOf(false)
+
+    /** When he's free, only while this chat is open. */
+    private var freeTimes by mutableStateOf<List<FreeTime>?>(null)
+    private var calendarFailed by mutableStateOf(false)
+
+    /** He chose a tone himself, so his usual one doesn't replace it. */
+    private var toneChosen = false
+
+    /** The rewrite in the box, which is Gemini's wording and not his. */
+    private var takenRewrite: String? = null
 
     /** Lines of the profile he took out. */
     private var leftOutOfProfile by mutableStateOf<Set<String>>(emptySet())
@@ -389,8 +412,12 @@ class ReplyViewModel @Inject constructor(
             topic = topic,
             customTone = customTone.takeIf { tone == ReplyTone.CUSTOM },
             profile = profile,
+            freeTimes = timesToOffer,
         )
     }
+
+    /** Only a message about meeting has use for them. */
+    private val timesToOffer: List<FreeTime> get() = if (goal in PLANNING_GOALS) freeTimes.orEmpty() else emptyList()
 
     private val isOpenerMode by derivedStateOf {
         messages.isEmpty() && (selectedPerson != null || topic != null || profile.isNotEmpty())
@@ -487,6 +514,8 @@ class ReplyViewModel @Inject constructor(
             canRewrite = work == null && draftCheckText.isNotBlank() && draftCheckText.trim().length <= ReplyLimits.MAX_MESSAGE_LENGTH,
             profile = profile.map { it.text },
             textIsProfile = textIsProfile,
+            freeTimes = freeTimes,
+            calendarFailed = calendarFailed,
         )
     }
 
@@ -502,6 +531,10 @@ class ReplyViewModel @Inject constructor(
         val sharedScreenshots = sharedConversations.takeScreenshots()
         val captured = capturedConversations.take()
         val start = sharedConversations.takeStart()
+        viewModelScope.launch {
+            val usual = learning.favoriteTone()?.let { name -> ReplyTone.entries.firstOrNull { it.name == name } }
+            if (usual != null && usual != ReplyTone.CUSTOM && !toneChosen) tone = usual
+        }
         when {
             shared != null -> conversationText = shared
             // Screenshots shared from another app (issue #57) are read into memory now, exactly as
@@ -997,7 +1030,26 @@ class ReplyViewModel @Inject constructor(
     }
 
     fun onToneChange(tone: ReplyTone) {
+        toneChosen = true
         this.tone = tone
+    }
+
+    /** He allowed the calendar: work out when he's free this week, on the phone. */
+    fun onUseFreeTimes() {
+        calendarFailed = false
+        viewModelScope.launch {
+            val now = ZonedDateTime.now()
+            val busy = calendar.busy(now.toInstant(), now.plusDays(FREE_DAYS + 1L).toInstant())
+            if (busy == null) calendarFailed = true else freeTimes = freeTimes(busy, now, FREE_DAYS).take(ReplyLimits.MAX_FREE_TIMES)
+        }
+    }
+
+    fun onCalendarDenied() {
+        calendarFailed = true
+    }
+
+    fun onRemoveFreeTime(index: Int) {
+        freeTimes = freeTimes?.filterIndexed { i, _ -> i != index }
     }
 
     /** How he'd like it to sound, in his own words. Memory only. */
@@ -1409,6 +1461,7 @@ class ReplyViewModel @Inject constructor(
             customTone = customTone,
             seenIdeas = seen,
             fromProfile = profile.isNotEmpty(),
+            freeTimes = timesToOffer.map { it.inWords() },
         )
 
     /** Ideas still come without his style if it can't be read. */
@@ -1488,6 +1541,7 @@ class ReplyViewModel @Inject constructor(
                 topic = topic,
                 customTone = customTone.takeIf { tone == ReplyTone.CUSTOM },
                 profile = profile,
+                freeTimes = timesToOffer,
             )
             val prepared = buildRequestFor(verifiedPerson, targetMask, style, seen)
             if (prepared == null) {
@@ -1523,6 +1577,12 @@ class ReplyViewModel @Inject constructor(
 
     fun onCopied(index: Int) {
         copiedIndex = index
+        learnTone()
+    }
+
+    private fun learnTone() {
+        val used = tone.takeIf { it != ReplyTone.CUSTOM } ?: return
+        viewModelScope.launch { learning.ideaUsed(used.name) }
     }
 
     /**
@@ -1532,6 +1592,7 @@ class ReplyViewModel @Inject constructor(
     fun onUseWithKeyboard(index: Int) {
         val suggestion = (outcome as? ReplyOutcome.Suggestions)?.suggestions?.getOrNull(index) ?: return
         keyboardHandoff.offer(suggestion.text)
+        learnTone()
         savedForKeyboardIndex = index
         keyboardReadiness = keyboardSetup.readiness()
     }
@@ -1601,6 +1662,8 @@ class ReplyViewModel @Inject constructor(
 
     fun onDraftCheckCopied() {
         draftCheckCopied = true
+        val his = draftCheckText
+        if (his.isNotBlank() && his != takenRewrite) viewModelScope.launch { learning.ownMessageUsed(his) }
     }
 
     /**
@@ -1635,6 +1698,7 @@ class ReplyViewModel @Inject constructor(
     /** Puts rewrite [index] in the box, where it's checked like anything he types. */
     fun onUseRewrite(index: Int) {
         val chosen = draftRewrites.getOrNull(index) ?: return
+        takenRewrite = chosen.text
         onDraftCheckChange(chosen.text)
     }
 
@@ -1683,6 +1747,9 @@ class ReplyViewModel @Inject constructor(
         selectedPerson = null
         topic = null
         readProfile = emptyList()
+        freeTimes = null
+        calendarFailed = false
+        takenRewrite = null
         textIsProfile = false
         leftOutOfProfile = emptySet()
         maskPersonName = true
@@ -1710,6 +1777,8 @@ class ReplyViewModel @Inject constructor(
         private const val MAX_PICKER_QUERY_LENGTH = 100
         private const val MAX_SEEN = ReplyLimits.MAX_SEEN_IDEAS
         private const val REWRITES = 3
+        private const val FREE_DAYS = 7
+        private val PLANNING_GOALS = setOf(ReplyGoal.ASK_THEM_OUT, ReplyGoal.MAKE_PLANS)
     }
 }
 
@@ -1730,6 +1799,12 @@ private val similarity by lazy {
     ReplySimilarity(SecretKeySpec(ByteArray(32).also(SecureRandom()::nextBytes), "HmacSHA256"))
 }
 
+/** "Saturday, December 26, 1:00 PM to 5:00 PM", in English like the rest of the request. */
+internal fun FreeTime.inWords(): String {
+    val clock = DateTimeFormatter.ofPattern("h:mm a", Locale.US)
+    return "${day.format(DateTimeFormatter.ofPattern("EEEE, MMMM d", Locale.US))}, ${from.format(clock)} to ${until.format(clock)}"
+}
+
 private fun ChatBubble.switched(): ChatBubble = copy(speaker = speaker?.other ?: Speaker.ME)
 
 /**
@@ -1747,6 +1822,7 @@ private data class RequestSignature(
     val topic: String?,
     val customTone: String? = null,
     val profile: List<ProfileFact> = emptyList(),
+    val freeTimes: List<FreeTime> = emptyList(),
 ) {
     override fun toString(): String =
         "RequestSignature(${messages.size} messages, goal=$goal, tone=$tone, person=${personId?.value}, mask=$maskPersonName)"
