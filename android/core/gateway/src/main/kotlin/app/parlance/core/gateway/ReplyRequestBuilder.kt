@@ -158,7 +158,7 @@ object ReplyRequestBuilder {
         )
     }
 
-    private fun cleanProfileFacts(facts: List<ProfileFact>): List<ProfileFact> {
+    internal fun cleanProfileFacts(facts: List<ProfileFact>): List<ProfileFact> {
         val kept = ArrayList<ProfileFact>()
         var bytes = 2 // JSON list brackets
         for (fact in facts) {

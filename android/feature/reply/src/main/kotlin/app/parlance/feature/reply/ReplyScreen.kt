@@ -105,6 +105,7 @@ object ReplyScreenTags {
     const val CUSTOM_TONE = "reply_custom_tone"
     const val TOPIC = "reply_topic"
     const val FIND_PLAN = "reply_find_plan"
+    const val FIND_DATES = "reply_find_dates"
     const val OPENER_HINT = "reply_opener_hint"
     const val PROBLEM = "reply_problem"
 
@@ -274,6 +275,7 @@ fun ReplyScreen(
     onReadScreenshotInstead: (() -> Unit)? = null,
     onAddRecording: (() -> Unit)? = null,
     onFindPlan: ((chat: String, person: ConnectionId?) -> Unit)? = null,
+    onFindDates: ((profile: String, person: ConnectionId?) -> Unit)? = null,
     viewModel: ReplyViewModel = hiltViewModel(),
 ) {
     val context = LocalContext.current
@@ -307,6 +309,7 @@ fun ReplyScreen(
         },
         onAddRecording = onAddRecording,
         onFindPlan = onFindPlan,
+        onFindDates = onFindDates,
         onRemoveScreenshot = viewModel::onRemoveScreenshot,
         onReadScreenshots = viewModel::onReadScreenshots,
         onReadProfile = viewModel::onReadProfile,
@@ -380,6 +383,7 @@ private fun ReplyContent(
     onAddScreenshots: () -> Unit,
     onAddRecording: (() -> Unit)?,
     onFindPlan: ((String, ConnectionId?) -> Unit)?,
+    onFindDates: ((String, ConnectionId?) -> Unit)?,
     onRemoveScreenshot: (Int) -> Unit,
     onReadScreenshots: () -> Unit,
     onReadProfile: () -> Unit,
@@ -600,6 +604,14 @@ private fun ReplyContent(
                         onRewrite = onRewriteDraft,
                         onUseRewrite = onUseRewrite,
                     )
+                    if (onFindDates != null && (state.profile.isNotEmpty() || state.selectedPerson != null)) {
+                        TextButton(
+                            onClick = { onFindDates(state.profile.joinToString("\n"), state.selectedPerson?.id) },
+                            modifier = Modifier.testTag(ReplyScreenTags.FIND_DATES),
+                        ) {
+                            Text(stringResource(R.string.reply_find_dates))
+                        }
+                    }
                     if (onFindPlan != null && state.messages.isNotEmpty()) {
                         TextButton(
                             onClick = { onFindPlan(state.messages.joinToString("\n") { it.text }, state.selectedPerson?.id) },

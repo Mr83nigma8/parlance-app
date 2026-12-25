@@ -47,11 +47,19 @@ import app.parlance.core.designsystem.adaptive.AdaptivePanes
 import app.parlance.core.designsystem.adaptive.PaneLayout
 import app.parlance.core.designsystem.adaptive.currentPaneLayout
 import app.parlance.core.designsystem.header.ScreenHeader
+import app.parlance.core.model.ConnectionId
 
 /** Entry point for the coordinator. The navigation entry owns the ViewModel across folds. */
 @Composable
-fun DatesScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
-    DatesContent(onBack, hiltViewModel(), modifier)
+fun DatesScreen(
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+    start: DatesStart? = null,
+    onSuggest: ((idea: String, person: ConnectionId?) -> Unit)? = null,
+) {
+    val model = hiltViewModel<DatesViewModel>()
+    if (start != null) LaunchedEffect(model.people, model.peopleFailed) { model.start(start) }
+    DatesContent(onBack, model, modifier, onSuggest = onSuggest?.let { suggest -> { idea -> suggest(idea, model.person?.id) } })
 }
 
 @Composable
@@ -60,6 +68,7 @@ internal fun DatesContent(
     model: DatesViewModel,
     modifier: Modifier = Modifier,
     layout: PaneLayout = currentPaneLayout(),
+    onSuggest: ((String) -> Unit)? = null,
 ) {
     val wide = layout == PaneLayout.TWO_PANE
     val plan = model.plan
@@ -102,7 +111,7 @@ internal fun DatesContent(
                         Modifier.weight(1f).testTag("dates_results").verticalScroll(results).padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        Ideas(model)
+                        Ideas(model, onSuggest)
                     }
                 }
             }
@@ -118,7 +127,7 @@ internal fun DatesContent(
 }
 
 @Composable
-private fun Ideas(model: DatesViewModel) {
+private fun Ideas(model: DatesViewModel, onSuggest: ((String) -> Unit)?) {
     model.person?.let { Text(stringResource(R.string.dates_for, it.label()), style = MaterialTheme.typography.titleMedium) }
     if (model.loading) {
         Hint(stringResource(R.string.dates_loading))
@@ -144,6 +153,7 @@ private fun Ideas(model: DatesViewModel) {
             IdeaCard(model, idea, if (list == Mark.SAVED) model.match(idea) else null, index)
         }
     } else {
+        PersonalIdeas(model, onSuggest)
         Hint(stringResource(R.string.dates_local_note))
         when {
             model.ideas.isEmpty() && !model.refreshed -> Hint(stringResource(R.string.dates_empty))
@@ -174,16 +184,7 @@ private fun IdeaCard(model: DatesViewModel, idea: DateIdea, match: Suggestion?, 
             } else if (mark == Mark.SAVED) {
                 Hint(stringResource(R.string.dates_mismatch))
             }
-            val search = idea.placeSearch()
-            if (search != null) {
-                val context = LocalContext.current
-                var failed by remember(idea) { mutableStateOf(false) }
-                OutlinedButton(
-                    onClick = { failed = !context.findPlaces(search) },
-                    modifier = Modifier.testTag("dates_places_$index"),
-                ) { Text(stringResource(R.string.dates_find_places)) }
-                if (failed) ErrorText(stringResource(R.string.dates_no_maps))
-            }
+            idea.placeSearch()?.let { FindPlacesButton(it, "dates_places_$index") }
             if (model.marks != null) {
                 HorizontalDivider()
                 val enabled = !model.marking
@@ -209,6 +210,18 @@ private fun IdeaCard(model: DatesViewModel, idea: DateIdea, match: Suggestion?, 
                 }
             }
         }
+    }
+}
+
+@Composable
+internal fun FindPlacesButton(search: String, tag: String) {
+    val context = LocalContext.current
+    var failed by remember(search) { mutableStateOf(false) }
+    Column {
+        OutlinedButton(onClick = { failed = !context.findPlaces(search) }, modifier = Modifier.testTag(tag)) {
+            Text(stringResource(R.string.dates_find_places))
+        }
+        if (failed) ErrorText(stringResource(R.string.dates_no_maps))
     }
 }
 

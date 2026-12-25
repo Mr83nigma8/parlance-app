@@ -102,6 +102,7 @@
     <!-- Profile-before-chat openers (issue #62). -->
     <string name="reply_start_conversation">Start the conversation</string>
     <string name="reply_topic">Bring up: %1$s</string>
+    <string name="reply_find_dates">Date ideas made for them</string>
     <string name="reply_find_plan">Find a plan in this chat</string>
     <string name="reply_topic_remove">Leave out</string>
     <string name="reply_loading_openers">Getting opener ideas…</string>

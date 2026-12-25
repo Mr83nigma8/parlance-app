@@ -38,6 +38,8 @@ import app.parlance.feature.dashboard.DashboardRoute
 import app.parlance.feature.dashboard.DashboardScreen
 import app.parlance.feature.dates.DatesRoute
 import app.parlance.feature.dates.DatesScreen
+import app.parlance.feature.dates.DatesStart
+import app.parlance.feature.dates.PersonalDatesRoute
 import app.parlance.feature.faceoff.FaceOffRoute
 import app.parlance.feature.faceoff.FaceOffScreen
 import app.parlance.feature.help.HelpRoute
@@ -105,6 +107,7 @@ fun ParlanceNavHost(
     val planChat = remember { PlanChatHandoff() }
     // Who the date on the home screen is with: in memory only, like the chat.
     var dateWith by remember { mutableStateOf<ConnectionId?>(null) }
+    var datesStart by remember { mutableStateOf<DatesStart?>(null) }
     val goBack: () -> Unit = { popParlanceBackStack(backStack, planChat, onExit) }
     val openSettings: () -> Unit = {
         if (backStack.lastOrNull() != SettingsRoute) backStack.add(SettingsRoute)
@@ -213,6 +216,10 @@ fun ParlanceNavHost(
                         onOpenSettings = openSettings,
                         onReadScreenshotInstead = onReadScreenshotInstead,
                         onAddRecording = { openRecording(RecordingRoute()) },
+                        onFindDates = { profile, person ->
+                            datesStart = DatesStart(person, profile)
+                            open(PersonalDatesRoute)
+                        },
                         onFindPlan = { chat, person ->
                             planChat.offer(chat, person)
                             open(PlanFinderRoute)
@@ -237,8 +244,18 @@ fun ParlanceNavHost(
                     PhotosScreen(onBack = goBack, onOpenSettings = openSettings, onEdit = { open(StudioEditRoute(it)) })
                 }
                 // Date ideas (issue #141).
-                DatesRoute -> NavEntry(key) {
-                    DatesScreen(onBack = goBack)
+                DatesRoute, PersonalDatesRoute -> NavEntry(key) {
+                    val context = LocalContext.current
+                    DatesScreen(
+                        onBack = goBack,
+                        start = datesStart.takeIf { key == PersonalDatesRoute },
+                        onSuggest = { idea, person ->
+                            context.deliverReplyStart(ReplyStart(person, idea))
+                            // A new Reply ideas with the idea ready, in place of the one he came from.
+                            backStack.removeAll { it == ReplyRoute || it == PersonalDatesRoute }
+                            open(ReplyRoute)
+                        },
+                    )
                 }
                 // How he writes (issue #142).
                 VoiceRoute -> NavEntry(key) {

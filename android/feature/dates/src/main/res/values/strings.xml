@@ -112,6 +112,21 @@
     <string name="dates_weather_fit">Works in this weather</string>
     <string name="dates_recent">Tried recently</string>
     <string name="dates_local_note">These are activities. Find places opens Google Maps to show real ones near you, with opening hours. Maps gets only the kind of place, never who it’s for.</string>
+    <!-- Ideas Gemini makes for one person. -->
+    <string name="dates_personal_title">Made for them</string>
+    <string name="dates_personal_note">Gemini thinks of dates from the details you confirmed about them in People, likes and dislikes alike, and from their bio if you add it. Names are hidden. This counts as one request.</string>
+    <string name="dates_about">Their bio or anything they like (optional)</string>
+    <string name="dates_ask">Ask Gemini for ideas</string>
+    <string name="dates_ask_again">Get different ones</string>
+    <string name="dates_thinking">Gemini is thinking of dates…</string>
+    <string name="dates_suggest">Suggest it to them</string>
+    <string name="dates_nothing_known">There’s nothing about them to go on yet. Add their bio here, or confirm some details on their page in People.</string>
+    <string name="dates_problem_key">Check your Gemini key in Parlance’s Settings.</string>
+    <string name="dates_problem_limit">You’ve reached your limit of %1$d requests for today. You can change it in Settings.</string>
+    <string name="dates_problem_credit">Your Gemini credit or limit has run out for now.</string>
+    <string name="dates_problem_offline">There’s no internet connection.</string>
+    <string name="dates_problem_blocked">Gemini’s safety filters wouldn’t answer this.</string>
+    <string name="dates_problem">Gemini couldn’t answer right now. Try again in a moment.</string>
     <string name="dates_find_places">Find places</string>
     <string name="dates_no_maps">Couldn’t open Google Maps or a browser.</string>
 

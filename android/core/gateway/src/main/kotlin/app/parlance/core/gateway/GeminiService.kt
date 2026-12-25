@@ -43,7 +43,7 @@ class GeminiService internal constructor(
     clientFactory: () -> OkHttpClient,
     private val nonce: () -> String = ReplyPrompt::newNonce,
     pause: suspend (Long) -> Unit = { delay(it) },
-) : ReplyRepository, GeminiKeyTester, ChatReader, ProfileReader, PhotoRater, ProfileWriter {
+) : ReplyRepository, GeminiKeyTester, ChatReader, ProfileReader, PhotoRater, ProfileWriter, DateIdeaMaker {
 
     private val http = GeminiHttp(config, clientFactory, pause)
 
@@ -200,6 +200,32 @@ class GeminiService internal constructor(
         }
     }
 
+    override suspend fun makeDateIdeas(request: DateIdeaRequest): DateIdeaOutcome {
+        return try {
+            val key = when (val stored = keys.storedKey()) {
+                is StoredKey.Present -> stored.key
+                StoredKey.Missing -> return DateIdeaOutcome.Failed(GeminiProblem.NoKey)
+                StoredKey.Unreadable -> return DateIdeaOutcome.Failed(GeminiProblem.KeyUnreadable)
+            }
+            if (!cap.tryUse()) return DateIdeaOutcome.Failed(GeminiProblem.DailyLimitReached(cap.status().limit))
+            val masker = Masker(request.names)
+            val prompt = DateIdeaPrompt.build(
+                details = request.details.map { it.copy(text = masker.mask(it.text)) },
+                wishes = request.wishes,
+                seen = request.seen.map(masker::mask),
+                nonce = nonce(),
+            )
+            when (val result = http.generateContent(key, profileWritingRequestBody(prompt, DateIdeaPrompt.schema))) {
+                is CallResult.Answered -> readDateIdeas(result.body, masker)
+                is CallResult.Failed -> DateIdeaOutcome.Failed(result.failure.toProblem())
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (unexpected: Exception) {
+            DateIdeaOutcome.Failed(GeminiProblem.Unavailable)
+        }
+    }
+
     override suspend fun testKey(): KeyTestResult {
         return try {
             val key = when (val stored = keys.storedKey()) {
@@ -287,8 +313,11 @@ class GeminiService internal constructor(
         ),
     )
 
-    /** Text only: masked bio or prompt draft quoted as JSON data. */
-    private fun profileWritingRequestBody(prompt: ProfileWritingBuiltPrompt): String = GeminiJson.encodeToString(
+    /** Text only: masked text quoted as JSON data. */
+    private fun profileWritingRequestBody(
+        prompt: ProfileWritingBuiltPrompt,
+        schema: JsonObject = ProfileWritingPrompt.schema,
+    ): String = GeminiJson.encodeToString(
         GenerateContentRequestDto.serializer(),
         GenerateContentRequestDto(
             systemInstruction = ContentDto(listOf(textPart(prompt.systemInstruction))),
@@ -297,7 +326,7 @@ class GeminiService internal constructor(
                 maxOutputTokens = config.maxOutputTokens,
                 thinkingConfig = ThinkingConfigDto(config.thinkingLevel),
                 responseFormat = ResponseFormatDto(
-                    TextFormatDto(JSON_MIME_TYPE, ProfileWritingPrompt.schema),
+                    TextFormatDto(JSON_MIME_TYPE, schema),
                 ),
             ),
             store = false,
@@ -468,6 +497,16 @@ private fun readRatings(body: String, photos: List<PhotoToRate>): PhotoRatingOut
     val ratings = PhotoRatingPrompt.read(answer.text, photos)
         ?: return PhotoRatingOutcome.Failed(if (answer.safetyStop) GeminiProblem.Blocked else GeminiProblem.Unavailable)
     return PhotoRatingOutcome.Rated(ratings)
+}
+
+private fun readDateIdeas(body: String, masker: Masker): DateIdeaOutcome {
+    val answer = when (val read = modelAnswer(body)) {
+        is ModelAnswer.Written -> read
+        ModelAnswer.Blocked -> return DateIdeaOutcome.Failed(GeminiProblem.Blocked)
+        ModelAnswer.Unreadable -> return DateIdeaOutcome.Failed(GeminiProblem.Unavailable)
+    }
+    return DateIdeaPrompt.read(answer.text, masker)?.let { DateIdeaOutcome.Suggested(it) }
+        ?: DateIdeaOutcome.Failed(if (answer.safetyStop) GeminiProblem.Blocked else GeminiProblem.Unavailable)
 }
 
 /** Profile wording options and/or clarifying questions, parsed strictly and unmasked. */
