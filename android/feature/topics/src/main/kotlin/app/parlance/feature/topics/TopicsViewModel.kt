@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.parlance.core.model.ConnectionId
 import app.parlance.core.topics.TopicBank
 import app.parlance.core.topics.TopicPrompt
 import app.parlance.core.topics.TopicSelectionRequest
@@ -149,6 +150,16 @@ internal class TopicsViewModel @Inject constructor(
             loaded = true
             busy = false
         }
+    }
+
+    private var gotReady = false
+
+    /** Questions for a date, about what [person] likes. Only once, so folding the phone keeps what he chose since. */
+    fun getReady(person: ConnectionId?) {
+        if (gotReady || !loaded) return
+        gotReady = true
+        selectStage(TopicStage.DATE_PREP)
+        people.firstOrNull { it.id == person }?.let(::selectPerson)
     }
 
     fun dismissNotice() {

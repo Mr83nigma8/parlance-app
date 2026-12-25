@@ -108,7 +108,13 @@ class TopicsViewModelTest {
         val firstPerson = vm.people.first { it.id == firstId }
         val secondPerson = vm.people.first { it.id == secondId }
 
-        vm.selectPerson(firstPerson)
+        // Opened from the home screen for a date with them, and shown again after a fold.
+        vm.getReady(firstId)
+        assertEquals(TopicStage.DATE_PREP, vm.selectedStage)
+        vm.selectStage(null)
+        vm.getReady(secondId)
+        assertEquals("Only once", null, vm.selectedStage)
+        assertEquals(firstPerson, vm.selectedPerson)
         settle { !vm.loadingPersonInterests && vm.matchedInterests.isNotEmpty() }
         // Only confirmed Hiking (outdoors) matched — never unconfirmed Chess or second person's Concerts!
         assertEquals(listOf("outdoors"), vm.matchedInterests.map { it.tag })

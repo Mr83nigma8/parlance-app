@@ -21,6 +21,7 @@ import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import app.parlance.R
+import app.parlance.core.model.ConnectionId
 import app.parlance.di.deliverReplyStart
 import app.parlance.di.openNotificationSettings
 import app.parlance.di.quickReminder
@@ -72,6 +73,7 @@ import app.parlance.feature.setup.SetupScreen
 import app.parlance.feature.studio.StudioEditRoute
 import app.parlance.feature.studio.StudioRoute
 import app.parlance.feature.studio.StudioScreen
+import app.parlance.feature.topics.DatePrepRoute
 import app.parlance.feature.topics.TopicsRoute
 import app.parlance.feature.topics.TopicsScreen
 import app.parlance.feature.voice.VoiceRoute
@@ -101,6 +103,8 @@ fun ParlanceNavHost(
     val backStack = rememberNavBackStack(startRoute)
     // A chat on its way to Plan finder: in memory only, dropped on any Back (including system Back).
     val planChat = remember { PlanChatHandoff() }
+    // Who the date on the home screen is with: in memory only, like the chat.
+    var dateWith by remember { mutableStateOf<ConnectionId?>(null) }
     val goBack: () -> Unit = { popParlanceBackStack(backStack, planChat, onExit) }
     val openSettings: () -> Unit = {
         if (backStack.lastOrNull() != SettingsRoute) backStack.add(SettingsRoute)
@@ -134,8 +138,15 @@ fun ParlanceNavHost(
         entryProvider = { key ->
             when (key) {
                 WelcomeRoute -> NavEntry(key) {
-                    // The welcome screen is a placeholder until onboarding, so Settings' gear sits
-                    // in its top corner here rather than inside it.
+                    val notes = rememberHomeNotes(
+                        onOpen = { open(DashboardRoute) },
+                        onReply = { open(ReplyRoute) },
+                        onGetReady = { person ->
+                            dateWith = person
+                            open(DatePrepRoute)
+                        },
+                    )
+                    // Settings' gear sits in its top corner here, so the welcome screen needs nothing from Settings.
                     Box(modifier = Modifier.fillMaxSize()) {
                         WelcomeScreen(
                             appName = stringResource(R.string.app_name),
@@ -144,6 +155,7 @@ fun ParlanceNavHost(
                                 if (backStack.lastOrNull() != ReplyRoute) backStack.add(ReplyRoute)
                             },
                             onOpenPeople = { open(PeopleRoute) },
+                            notes = notes,
                             sections = listOf(
                                 HomeSection(
                                     stringResource(R.string.home_section_chats),
@@ -201,8 +213,8 @@ fun ParlanceNavHost(
                         onOpenSettings = openSettings,
                         onReadScreenshotInstead = onReadScreenshotInstead,
                         onAddRecording = { openRecording(RecordingRoute()) },
-                        onFindPlan = { chat ->
-                            planChat.offer(chat)
+                        onFindPlan = { chat, person ->
+                            planChat.offer(chat, person)
                             open(PlanFinderRoute)
                         },
                     )
@@ -245,10 +257,12 @@ fun ParlanceNavHost(
                     BackupScreen(onBack = goBack)
                 }
                 // Something to ask about, and who to message next (issues #166 and #163).
-                TopicsRoute -> NavEntry(key) {
+                TopicsRoute, DatePrepRoute -> NavEntry(key) {
                     val context = LocalContext.current
                     TopicsScreen(
                         onBack = goBack,
+                        forDate = key == DatePrepRoute,
+                        dateWith = dateWith,
                         onUseInReply = { text, person ->
                             context.deliverReplyStart(ReplyStart(person, text))
                             open(ReplyRoute)
@@ -271,7 +285,7 @@ fun ParlanceNavHost(
                     PlanFinderScreen(
                         onBack = goBack,
                         initialText = planChat.text,
-                        onAddReminder = { title, startMillis -> context.quickReminder().add(title, startMillis) },
+                        onAddReminder = { title, startMillis -> context.quickReminder().add(title, startMillis, planChat.person?.value) },
                     )
                 }
                 // The better of two photos, and the whole profile (issues #164 and #158).
@@ -375,12 +389,18 @@ internal class PlanChatHandoff {
     var text by mutableStateOf<String?>(null)
         private set
 
-    fun offer(chat: String) {
+    /** Who he'd chosen for that chat, so the plan is known to be with them. */
+    var person: ConnectionId? = null
+        private set
+
+    fun offer(chat: String, with: ConnectionId? = null) {
         text = chat
+        person = with
     }
 
     fun clear() {
         text = null
+        person = null
     }
 
     override fun toString(): String = "PlanChatHandoff(waiting=${text != null})"

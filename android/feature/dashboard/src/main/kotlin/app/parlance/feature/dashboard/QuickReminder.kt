@@ -12,9 +12,12 @@ class QuickReminder @Inject internal constructor(private val center: ReminderCen
 
     /**
      * Reminds him two hours before the plan at [startMillis], or closer to it when that's past. It's
-     * shown only if he turned the dashboard's notifications on. False if nothing was added.
+     * shown only if he turned the dashboard's notifications on. The home screen shows the plan on its day,
+     * and asks how it went afterward. False if nothing was added.
+     *
+     * @param personId who it's with, when he'd chosen them in the chat it came from.
      */
-    suspend fun add(title: String, startMillis: Long): Boolean {
+    suspend fun add(title: String, startMillis: Long, personId: String? = null): Boolean {
         if (title.isBlank()) return false
         var added = false
         val update = center.update { state, now ->
@@ -24,19 +27,20 @@ class QuickReminder @Inject internal constructor(private val center: ReminderCen
                 state
             } else {
                 added = true
-                state.copy(reminders = state.reminders + reminder(title, start, at))
+                state.copy(reminders = state.reminders + reminder(title, start, at, personId))
             }
         }
         return added && update.saved
     }
 
-    private fun reminder(title: String, start: ZonedDateTime, at: ZonedDateTime): StoredReminder {
+    private fun reminder(title: String, start: ZonedDateTime, at: ZonedDateTime, personId: String?): StoredReminder {
         val time = start.format(DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT))
         return StoredReminder(
             id = UUID.randomUUID().toString(),
-            personId = null,
+            personId = personId,
             text = formatReminderText(title, ", $time"),
             at = at.toLocalDateTime().withSecond(0).withNano(0).toString(),
+            plan = StoredPlan(formatReminderText(title, ""), start.toInstant().toEpochMilli()),
         )
     }
 

@@ -131,6 +131,8 @@ internal class DashboardViewModel @Inject constructor(private val center: Remind
 
     fun onShowDetails(show: Boolean) = change { state, _ -> state.copy(showDetails = show) }
 
+    fun onShowOnHome(show: Boolean) = change { state, _ -> state.copy(showOnHome = show) }
+
     fun onQuietHours(on: Boolean) = change { state, _ -> state.copy(quietHoursOn = on) }
 
     fun onQuietStart(time: LocalTime) = change { state, _ -> state.copy(quietStartMinute = time.toSecondOfDay() / 60) }

@@ -3,6 +3,7 @@ package app.parlance.feature.settings
 import android.os.Bundle
 import android.os.Parcel
 import android.util.SparseArray
+import app.parlance.core.common.AppLock
 import app.parlance.core.common.MyUsernames
 import app.parlance.core.common.OwnUsername
 import app.parlance.core.common.Usernames
@@ -127,6 +128,16 @@ class FakeAssistSetup(
     override fun showBubbleIfWanted() {
         showRequests++
         if (wantsBubble && canAppearOnTop) showing = true
+    }
+}
+
+/** TEST FAKE of the lock on the whole app. */
+class FakeAppLock(override var canTurnOn: Boolean = true) : AppLock {
+    override var isOn = false
+        private set
+
+    override fun setOn(on: Boolean) {
+        isOn = on
     }
 }
 

@@ -80,6 +80,13 @@
     <string name="dashboard_settings_title">Reminder settings</string>
     <string name="dashboard_notifications">Notifications</string>
     <string name="dashboard_notifications_note">They usually come within an hour of their time, and later when your phone is saving battery.</string>
+    <!-- The home screen's short list. -->
+    <string name="dashboard_home_when">%1$s, %2$s</string>
+    <string name="dashboard_home_how_was_it">How did it go?</string>
+    <string name="dashboard_home_follow_up_topic">“%1$s”, now that it\'s happened</string>
+    <string name="dashboard_home_wish_topic">their birthday, which is today</string>
+    <string name="dashboard_show_on_home">Show on the home screen</string>
+    <string name="dashboard_show_on_home_note">The next few things show under People when you open Parlance, with names.</string>
     <string name="dashboard_show_details">Show details</string>
     <string name="dashboard_show_details_note">Off: “You have a reminder in Parlance”. On: names and what it\'s about, never on a locked screen.</string>
     <string name="dashboard_quiet_hours">Quiet hours</string>

@@ -81,6 +81,11 @@
     <string name="settings_assist_top_not_allowed">Appear on top isn\'t allowed yet. The bubble needs it to float over your other apps. On its own, the bubble can\'t see anything.</string>
     <string name="settings_assist_top_steps">Tap Allow Appear on top, turn on the switch for Parlance, then come back.</string>
     <string name="settings_assist_open_top">Allow Appear on top</string>
+    <!-- The optional lock on the whole app. -->
+    <string name="settings_lock_title">Lock Parlance</string>
+    <string name="settings_lock_switch">Ask for my fingerprint</string>
+    <string name="settings_lock_note">Parlance asks when it opens and after 5 minutes away. Your phone\'s PIN, pattern or password works too. Android checks it, and Parlance never sees it.</string>
+    <string name="settings_lock_impossible">Set a screen lock in your phone\'s Settings first. Then you can lock Parlance here.</string>
     <string name="settings_privacy_title">Privacy</string>
     <string name="settings_privacy_sending">Text or pictures leave this phone only when you ask for reply ideas or a rewrite, ask who said what, have screenshots or a screen recording read, have photos rated, or ask for better wording in Profile makeover. They go only to Google\'s Gemini, over an encrypted connection. In typed or pasted text, names you list, handles, email addresses, phone numbers and links are swapped for placeholders first. Parlance doesn\'t store or log your conversations or screenshots, and it asks Google not to keep them in your AI Studio logs.</string>
     <!-- Screenshots read by Gemini (issue #51). -->

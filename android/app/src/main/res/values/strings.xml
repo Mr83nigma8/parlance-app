@@ -25,4 +25,14 @@
     <string name="home_section_dates">Dates</string>
     <string name="home_section_photos">Your profile</string>
     <string name="home_section_app">Parlance</string>
+
+    <!-- Buttons under Coming up on the home screen. -->
+    <string name="home_note_write">Write to them</string>
+    <string name="home_note_get_ready">Things to ask</string>
+
+    <!-- The optional lock on the whole app. -->
+    <string name="lock_title">Parlance is locked</string>
+    <string name="lock_note">Use your fingerprint or your phone\'s screen lock.</string>
+    <string name="lock_unlock">Unlock</string>
+    <string name="lock_prompt">Unlock Parlance</string>
 </resources>

@@ -48,6 +48,9 @@ internal class ReminderCenter(
     /** Reading a backup must not deliver reminders or change scheduling. */
     suspend fun backupReminders(): List<StoredReminder>? = lock.withLock { store.load()?.reminders }
 
+    /** How things stand, without showing or scheduling anything. */
+    suspend fun look(): DashboardSnapshot = lock.withLock { DashboardSnapshot(store.load(), people.load(), !notifier.canShow(), now()) }
+
     /** Shows anything due, sets the next alarm and says how things stand. It finishes even if the screen closes. */
     suspend fun refresh(): DashboardSnapshot = withContext(NonCancellable) { lock.withLock { settle(store.load()) } }
 

@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.parlance.core.common.AppLock
 import app.parlance.core.common.MyUsernames
 import app.parlance.core.common.OwnUsername
 import app.parlance.core.common.Usernames
@@ -46,7 +47,16 @@ data class KeyboardSettings(
     val mainKeyboardTurnedOff: Boolean,
 )
 
-/** What the Settings screen shows. [toString] never shows the key or what's typed. */
+/** The lock on the whole app. [possible] is false on a phone with no screen lock to ask for. */
+data class LockSettings(val on: Boolean, val possible: Boolean)
+
+/** Stands in where there's no lock, such as in a preview. */
+private object NoAppLock : AppLock {
+    override val isOn = false
+    override val canTurnOn = false
+    override fun setOn(on: Boolean) = Unit
+}
+
 /** Parlance Assist's part of Settings: the bubble, and the two permissions it needs. */
 data class AssistSettings(
     /** Screen reading (the accessibility service) is turned on. */
@@ -97,6 +107,7 @@ data class SettingsUiState(
     val limitSaved: Boolean,
     val keyboard: KeyboardSettings,
     val assist: AssistSettings,
+    val lock: LockSettings,
     val usernames: UsernamesSettings,
 ) {
     val canSaveKey: Boolean get() = keyInput.isNotBlank()
@@ -117,6 +128,7 @@ class SettingsViewModel @Inject constructor(
     private val keyboardSetup: KeyboardSetup,
     private val assistSetup: AssistSetup,
     private val myUsernames: MyUsernames,
+    private val appLock: AppLock = NoAppLock,
 ) : ViewModel() {
 
     private var key by mutableStateOf<KeyStatus>(KeyStatus.Loading)
@@ -133,6 +145,7 @@ class SettingsViewModel @Inject constructor(
     private var limitSaved by mutableStateOf(false)
     private var keyboard by mutableStateOf(readKeyboards())
     private var assist by mutableStateOf(readAssist())
+    private var lock by mutableStateOf(readLock())
     private var savedUsernames by mutableStateOf<List<OwnUsername>?>(null)
     private var usernamesUnreadable by mutableStateOf(false)
     private var platformInput by mutableStateOf("")
@@ -158,6 +171,7 @@ class SettingsViewModel @Inject constructor(
             limitSaved = limitSaved,
             keyboard = keyboard,
             assist = assist,
+            lock = lock,
             usernames = UsernamesSettings(
                 saved = savedUsernames,
                 unreadable = usernamesUnreadable,
@@ -354,6 +368,14 @@ class SettingsViewModel @Inject constructor(
     fun onRefreshAssist() {
         assistSetup.showBubbleIfWanted()
         assist = readAssist()
+        // He may have set or removed the phone's screen lock meanwhile.
+        lock = readLock()
+    }
+
+    /** Turns the lock on the whole app on or off. Only that choice is stored. */
+    fun onLockChange(on: Boolean) {
+        appLock.setOn(on)
+        lock = readLock()
     }
 
     /** Opens Reply ideas beside the chat, or full screen. Only that choice is stored. */
@@ -384,6 +406,8 @@ class SettingsViewModel @Inject constructor(
             mainKeyboardTurnedOff = chosen != null && usable == null,
         )
     }
+
+    private fun readLock() = LockSettings(on = appLock.isOn, possible = appLock.canTurnOn)
 
     private fun readAssist(): AssistSettings = AssistSettings(
         screenReadingOn = assistSetup.isScreenReadingOn(),

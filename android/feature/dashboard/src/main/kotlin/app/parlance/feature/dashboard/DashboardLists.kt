@@ -4,7 +4,6 @@ import app.parlance.core.occasions.OccasionKind
 import app.parlance.core.occasions.Occasions
 import java.time.LocalDate
 import java.time.LocalDateTime
-import java.time.ZoneOffset
 import java.time.ZonedDateTime
 
 /** Something in Coming up. Its text and name are personal, so [toString] leaves them out. */
@@ -91,9 +90,7 @@ internal class DashboardLists(val upcoming: List<UpcomingItem>, val reminders: L
             }
             val events = people.flatMap { person ->
                 person.events.map { event ->
-                    // Without a year, it's the first such day after the event was written down.
-                    val day = event.date.onOrAfter(event.writtenAt.atZone(ZoneOffset.UTC).toLocalDate().minusDays(1))
-                    UpcomingItem("event:${event.id}", day, person.id, person.name, eventText = event.text)
+                    UpcomingItem("event:${event.id}", event.dayFor(), person.id, person.name, eventText = event.text)
                 }
             }
             val holidays = Occasions().upcoming(today, UPCOMING_DAYS + 1, state.holidayKinds)

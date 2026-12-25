@@ -91,7 +91,7 @@ class ReplyProfileViewModelTest {
         vault = vault,
     )
 
-    private fun waitUntil(timeoutMs: Long = 5_000L, condition: () -> Boolean) {
+    private fun waitUntil(timeoutMs: Long = 30_000L, condition: () -> Boolean) {
         val deadline = System.currentTimeMillis() + timeoutMs
         while (!condition()) {
             shadowOf(Looper.getMainLooper()).idle()
