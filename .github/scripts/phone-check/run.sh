@@ -83,5 +83,6 @@ grep -E "^INSTRUMENTATION_STATUS: (test|stack)=|^OK|^FAILURES|Tests run|Exceptio
 grep -E "FATAL EXCEPTION" -A 25 "$out/logcat.txt" | head -80 || true
 grep -q "^OK (" "$out/results.txt" || status=1
 cat "$out/start-times.txt" || true
+grep -aE "app.parlance|AndroidRuntime|chromium|ActivityTaskManager: START" "$out/logcat.txt" | grep -avE " (D|V) " | cut -c1-260 | tail -120 || true
 python3 -I "$here/sheets.py" "$out" || true
 exit "$status"

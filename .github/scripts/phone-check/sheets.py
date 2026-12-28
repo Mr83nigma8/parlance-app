@@ -5,7 +5,7 @@ import os
 import subprocess
 import sys
 
-subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", "--break-system-packages", "pillow"], check=True)
+subprocess.run(["sudo", sys.executable, "-m", "pip", "install", "--quiet", "--break-system-packages", "pillow"], check=True)
 from PIL import Image, ImageDraw  # noqa: E402
 
 out = sys.argv[1]

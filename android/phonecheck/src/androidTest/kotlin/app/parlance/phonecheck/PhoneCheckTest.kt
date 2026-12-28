@@ -63,7 +63,9 @@ class PhoneCheckTest {
         shot("home-inner")
         size("475", "751")
         see(By.pkg(APP).desc("Settings")).click()
-        see(By.text("Gemini API key"))
+        Thread.sleep(2_000)
+        shot("settings")
+        see(By.text("Gemini API key"), 20_000)
         see(By.clazz("android.widget.EditText")).text = "PHONE-CHECK-NOT-A-REAL-KEY-0001"
         device.waitForIdle()
         tapText("Save key")
@@ -117,6 +119,8 @@ class PhoneCheckTest {
 
     private fun openSite(page: String) {
         shell("am start -W -a android.intent.action.VIEW -d http://10.0.2.2:8080/$page com.android.chrome")
+        Thread.sleep(8_000)
+        shot("browser")
         see(By.textContains("CanyonSage42"), 60_000)
         // Chrome's own first-time tips, if any, are left alone: the page is behind them.
         Thread.sleep(3_000)
