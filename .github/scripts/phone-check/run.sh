@@ -22,10 +22,30 @@ config="$HOME/.android/avd/phone.avd/config.ini"
 sed -i -E '/^(hw.lcd.width|hw.lcd.height|hw.lcd.density|hw.ramSize|hw.keyboard|disk.dataPartition.size)=/d' "$config"
 printf 'hw.lcd.width=1940\nhw.lcd.height=2570\nhw.lcd.density=420\nhw.ramSize=4096\nhw.keyboard=yes\ndisk.dataPartition.size=6G\n' >> "$config"
 
-nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -gpu swiftshader_indirect -no-snapshot \
-  -noaudio -no-boot-anim -camera-back none -camera-front none -no-metrics > "$out/emulator.log" 2>&1 &
-timeout 300 adb wait-for-device
-timeout 420 bash -c 'until [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d "\r")" = 1 ]; do sleep 2; done'
+"$ANDROID_HOME/emulator/emulator" -version | head -1 || true
+"$ANDROID_HOME/emulator/emulator" -accel-check || true
+ls -l /dev/kvm || true
+df -h "$HOME" | tail -1
+
+# Starts it, and starts it again another way if it stops or never answers.
+booted=0
+for gpu in swiftshader_indirect swiftshader auto; do
+  nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -gpu "$gpu" -no-snapshot \
+    -noaudio -no-boot-anim -camera-back none -camera-front none > "$out/emulator.log" 2>&1 &
+  emulator=$!
+  for _ in $(seq 150); do
+    kill -0 "$emulator" 2>/dev/null || break
+    if [ "$(timeout 5 adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]; then booted=1; break; fi
+    sleep 2
+  done
+  [ "$booted" = 1 ] && { echo "Started with $gpu graphics"; break; }
+  echo "== It didn't start with $gpu graphics"
+  tail -40 "$out/emulator.log"
+  kill -9 "$emulator" 2>/dev/null || true
+  adb kill-server || true
+  sleep 3
+done
+[ "$booted" = 1 ]
 adb root > /dev/null || true
 timeout 60 adb wait-for-device
 adb shell getprop ro.build.version.release
@@ -60,4 +80,6 @@ adb logcat -d > "$out/logcat.txt" || true
 grep -E "^INSTRUMENTATION_STATUS: (test|stack)=|^OK|^FAILURES|Tests run|Exception|Error" "$out/results.txt" | sort | uniq -c | head -80 || true
 grep -E "FATAL EXCEPTION" -A 25 "$out/logcat.txt" | head -80 || true
 grep -q "^OK (" "$out/results.txt" || status=1
+cat "$out/start-times.txt" || true
+python3 -I "$here/sheets.py" "$out" || true
 exit "$status"

@@ -62,7 +62,7 @@ class PhoneCheckTest {
         size("739", "979")
         shot("home-inner")
         size("475", "751")
-        tapText("Settings")
+        see(By.pkg(APP).desc("Settings")).click()
         see(By.text("Gemini API key"))
         see(By.clazz("android.widget.EditText")).text = "PHONE-CHECK-NOT-A-REAL-KEY-0001"
         device.waitForIdle()
@@ -111,7 +111,7 @@ class PhoneCheckTest {
 
     private fun openParlance() {
         shell("am start -W -n $APP/app.parlance.MainActivity")
-        see(By.pkg(APP).text("Settings"), 30_000)
+        see(By.pkg(APP).desc("Settings"), 30_000)
         Thread.sleep(1_000)
     }
 
