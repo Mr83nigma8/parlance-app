@@ -154,7 +154,7 @@ fun RecordingScreen(
             RecordingStep.READING -> Page {
                 val (done, all) = viewModel.reading
                 Working(
-                    text = stringResource(R.string.recording_reading, done + 1, all),
+                    text = stringResource(R.string.recording_reading, minOf(done + 1, all), all),
                     note = null,
                     progress = done.toFloat() / maxOf(1, all),
                     onCancel = { viewModel.onBack() },

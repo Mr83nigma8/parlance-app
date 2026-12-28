@@ -57,7 +57,11 @@ import java.util.Locale
 import javax.inject.Inject
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 
 /** Which part of the recording screen shows. */
 internal enum class RecordingStep { PICK, FINDING_FRAMES, REVIEW, READING, CHAT_READY, CHOOSE_PERSON, NEW_PERSON, DETAILS }
@@ -325,6 +329,46 @@ class RecordingViewModel @Inject constructor(
     private fun readingOf(request: List<Int>): ScreenshotReading =
         checkNotNull(ScreenshotReading.of(request.map { listOf(frames[it].picture) })) { "The request doesn't fit." }
 
+    /** What came of one request. */
+    private sealed interface Part<out T> {
+        class Read<T>(val what: T) : Part<T>
+
+        class Failed(val problem: GeminiProblem) : Part<Nothing>
+    }
+
+    /**
+     * Has Gemini read [requests], up to [AT_ONCE] together: a long chat takes several, and each can take
+     * many seconds. Every answer goes into [kept], so trying again after a problem pays only for the rest.
+     * After a problem nothing new is sent, but what's on its way is waited for, because it's paid for.
+     */
+    private suspend fun <T> readAll(
+        requests: List<List<Int>>,
+        kept: MutableMap<List<Int>, T>,
+        read: suspend (List<Int>) -> Part<T>,
+    ): GeminiProblem? = coroutineScope {
+        var problem: GeminiProblem? = null
+        val places = Semaphore(AT_ONCE)
+        fun showProgress() {
+            reading = requests.count { it in kept } to requests.size
+        }
+        showProgress()
+        requests.filter { it !in kept }.map { request ->
+            launch {
+                places.withPermit {
+                    if (problem != null) return@withPermit
+                    val part = read(request)
+                    if (part is Part.Read) {
+                        kept[request] = part.what
+                        showProgress()
+                    } else if (part is Part.Failed) {
+                        problem = problem ?: part.problem
+                    }
+                }
+            }
+        }.joinAll()
+        problem
+    }
+
     // A chat
 
     internal fun onReadChat() {
@@ -332,15 +376,14 @@ class RecordingViewModel @Inject constructor(
         if (step != RecordingStep.REVIEW || requests.isEmpty()) return
         startReading(requests.size)
         job = viewModelScope.launch {
-            for ((done, request) in requests.withIndex()) {
-                reading = done to requests.size
-                if (request in chatRead) continue
+            val problem = readAll(requests, chatRead) { request ->
                 when (val outcome = chatReader.readScreenshots(readingOf(request))) {
-                    is ChatReadOutcome.Read -> chatRead[request] = outcome
-                    ChatReadOutcome.NothingFound -> chatRead[request] = ChatReadOutcome.Read(emptyList())
-                    is ChatReadOutcome.Failed -> return@launch backToReview(RecordingNotice.Gemini(outcome.problem))
+                    is ChatReadOutcome.Read -> Part.Read(outcome)
+                    ChatReadOutcome.NothingFound -> Part.Read(ChatReadOutcome.Read(emptyList()))
+                    is ChatReadOutcome.Failed -> Part.Failed(outcome.problem)
                 }
             }
+            if (problem != null) return@launch backToReview(RecordingNotice.Gemini(problem))
             val joined = ConversationStitcher.stitch(requests.map { toBatch(chatRead.getValue(it).messages) })
             if (joined.messages.isEmpty() && unchecked) {
                 // Not a chat, so it's someone's profile.
@@ -559,15 +602,14 @@ class RecordingViewModel @Inject constructor(
         val requests = requests(repeatLast = false)
         startReading(requests.size)
         job = viewModelScope.launch {
-            for ((done, request) in requests.withIndex()) {
-                reading = done to requests.size
-                if (request in profileRead) continue
+            val problem = readAll(requests, profileRead) { request ->
                 when (val outcome = profileReader.readProfile(readingOf(request))) {
-                    is ProfileReadOutcome.Read -> profileRead[request] = outcome.details
-                    ProfileReadOutcome.NothingFound -> profileRead[request] = emptyList()
-                    is ProfileReadOutcome.Failed -> return@launch backToReview(RecordingNotice.Gemini(outcome.problem))
+                    is ProfileReadOutcome.Read -> Part.Read(outcome.details)
+                    ProfileReadOutcome.NothingFound -> Part.Read(emptyList())
+                    is ProfileReadOutcome.Failed -> Part.Failed(outcome.problem)
                 }
             }
+            if (problem != null) return@launch backToReview(RecordingNotice.Gemini(problem))
             // Each detail with the frame that shows it, rather than its place in a request.
             val read = requests.flatMap { request ->
                 profileRead.getValue(request).map { it.copy(screenshot = request[it.screenshot]) }
@@ -780,6 +822,9 @@ class RecordingViewModel @Inject constructor(
 
     internal companion object {
         private const val MAX_QUOTE = 60
+
+        /** Requests on their way to Gemini at once. */
+        private const val AT_ONCE = 3
         private const val SHORT_MESSAGE = 12
         private const val STYLE_EXAMPLES = 6
         private const val MAX_PLATFORM_LENGTH = 60
