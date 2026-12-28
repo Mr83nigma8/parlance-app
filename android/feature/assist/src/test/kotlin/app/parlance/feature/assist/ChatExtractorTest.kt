@@ -155,6 +155,20 @@ class ChatExtractorTest {
         assertEquals(LineKind.LABEL, result.lines.first { it.text == "Today" }.kind)
     }
 
+    /** A browser gives the page's title as the text of the whole page. It came in as a message (2026-12-28). */
+    @Test
+    fun aPagesTitleIsNotAMessageButABubbleWithPartsIs() {
+        val bubbles = List(5) { node(0, 200 + it * 100, 600, 280 + it * 100, text = "TEST message $it") }
+        val page = node(0, 100, 1000, 1900, text = "TEST Riverdate messages", children = bubbles)
+        assertEquals(List(5) { "TEST message $it" }, ChatExtractor.extract(page, chatArea = Box(0, 100, 1000, 1900)).messageTexts())
+
+        val bubble = node(
+            0, 200, 600, 320, text = "TEST See you at eight",
+            children = listOf(node(0, 290, 100, 320, text = "TEST heart"), node(100, 290, 200, 320, text = "TEST edited")),
+        )
+        assertTrue("TEST See you at eight" in ChatExtractor.extract(bubble, chatArea = Box(0, 100, 1000, 1900)).messageTexts())
+    }
+
     @Test
     fun usesADescriptionOnlyWhenNothingInsideHasText() {
         val conversation = node(

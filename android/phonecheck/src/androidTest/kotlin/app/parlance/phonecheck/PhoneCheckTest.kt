@@ -12,6 +12,7 @@ import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
 import java.util.regex.Pattern
+import kotlin.concurrent.thread
 import org.junit.Before
 import org.junit.FixMethodOrder
 import org.junit.Rule
@@ -276,8 +277,11 @@ class PhoneCheckTest {
         see(By.pkg(APP).textStartsWith("Drag the frame"), 40_000)
         shot("words-frame")
         see(By.pkg(APP).text("Done")).click()
-        see(By.pkg(APP).textContains("best chili in Austin"), 40_000)
+        see(By.pkg(APP).textStartsWith("Read from your screen"), 40_000)
+        checkNotNull(find("Okay your profile says")) { "The first message wasn't read." }
+        check(!device.hasObject(By.pkg(APP).textContains("test site"))) { "The page's title came in as a message." }
         shot("words")
+        repeat(3) { device.swipe(device.displayWidth / 2, device.displayHeight * 3 / 10, device.displayWidth / 2, device.displayHeight * 9 / 10, 15) }
         tapText("Wrong or missing?")
         // Android asks first whether Parlance may see the screen.
         val yes = By.pkg("com.android.systemui").clazz("android.widget.Button").text(Pattern.compile("(?i)(share|start|next).*"))
@@ -290,8 +294,30 @@ class PhoneCheckTest {
         shot("words-android-asks")
         device.wait(Until.findObject(yes), 10_000)?.let(::tap)
         see(By.pkg(APP).textStartsWith("Read from a screenshot"), 60_000)
-        see(By.pkg(APP).textContains("chili in Austin"))
+        checkNotNull(find("Self-awarded ribbons")) { "The words in the screenshot weren't read." }
         shot("words-from-a-screenshot")
+    }
+
+    /** His own screen recording of a chat, chosen in Android's picker: Parlance takes the clear pictures from it. */
+    @Test
+    fun i_readsARecording() {
+        openSite("chat.html")
+        val film = thread { shell("screenrecord --time-limit 14 --bit-rate 6000000 /sdcard/Movies/parlance-check.mp4") }
+        Thread.sleep(1_500)
+        scrollThrough(4)
+        film.join()
+        shell("content call --uri content://media --method scan_volume --arg external_primary")
+        Thread.sleep(2_000)
+        openParlance()
+        tapText("Screen recording")
+        tapText("Choose a recording")
+        val video = see(By.desc(Pattern.compile("(?i).*video.*")).clickable(true), 30_000)
+        shot("recording-picker")
+        tap(video)
+        // Some versions of the picker ask once more.
+        device.wait(Until.findObject(By.text(Pattern.compile("(?i)(add|done|select).*")).clickable(true)), 4_000)?.let(::tap)
+        see(By.pkg(APP).textContains("pictures ticked"), 180_000)
+        shot("recording-pictures")
     }
 
     /** The owner's way to a new build: this copy is older than the published one, so Parlance offers that. */

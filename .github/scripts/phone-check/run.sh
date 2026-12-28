@@ -29,10 +29,14 @@ printf 'hw.lcd.width=1940\nhw.lcd.height=2570\nhw.lcd.density=420\nhw.ramSize=40
 ls -l /dev/kvm || true
 df -h "$HOME" | tail -1
 
+# This computer's own name server, which the emulator can't find by itself.
+dns="$(awk '/^nameserver/ {print $2}' /run/systemd/resolve/resolv.conf /etc/resolv.conf 2>/dev/null | grep -v '^127\.' | grep -v : | sort -u | paste -sd, || true)"
+echo "Name server: ${dns:=8.8.8.8}"
+
 # Starts it, and starts it again another way if it stops or never answers.
 booted=0
 for gpu in swiftshader_indirect swiftshader auto; do
-  nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -gpu "$gpu" -no-snapshot \
+  nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -gpu "$gpu" -dns-server "$dns" -no-snapshot \
     -noaudio -no-boot-anim -camera-back none -camera-front none > "$out/emulator.log" 2>&1 &
   emulator=$!
   for _ in $(seq 150); do
@@ -90,6 +94,7 @@ runner=app.parlance.phonecheck.test/androidx.test.runner.AndroidJUnitRunner
 # Not the ones that time a real computer, or that look at a computer's folder of compiled code.
 not=app.parlance.core.framepick.FramePickerSpeedTest,app.parlance.core.studio.StudioEngineTest#renders1024pxImageUnder150Ms
 not=$not,app.parlance.core.model.NoPersonalTextInToStringTest#everyModelClassIsChecked
+not=$not,app.parlance.core.imports.ChatImportTest#largeExportUnderTwoSeconds
 timeout 900 adb shell am instrument -w -e package app.parlance.core -e notClass "$not" "$runner" > "$out/logic.txt" 2>&1 || status=1
 echo "== Worked out on Android itself"
 grep -E "^OK|^FAILURES|Tests run|^[0-9]+\) |Process crashed" "$out/logic.txt" | head -60 || true
