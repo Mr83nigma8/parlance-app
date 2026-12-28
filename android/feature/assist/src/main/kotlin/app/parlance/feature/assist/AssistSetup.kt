@@ -51,6 +51,9 @@ class AndroidAssistSetup(context: Context) : AssistSetup {
 
     override fun isScreenReadingOn(): Boolean {
         if (AssistAccessibilityService.current != null) return true
+        // He turned it on, and Android is still starting it, such as right after an update or a restart.
+        val turnedOn = Settings.Secure.getString(context.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
+        if (turnedOn.orEmpty().split(':').any { isOwnService(it, context.packageName) }) return true
         val enabled = context.getSystemService(AccessibilityManager::class.java)
             ?.getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK)
             .orEmpty()
