@@ -53,29 +53,43 @@ class PhoneCheckTest {
         shell("settings put secure accessibility_enabled 1")
     }
 
+    /** Settings opens, and takes a key that Gemini's stand-in accepts. */
     @Test
-    fun a_opensAndTakesAKey() {
+    fun a_takesAKey() {
         openParlance()
         shot("home-cover")
+        tap(see(By.pkg(APP).desc("Settings")))
+        see(By.text("Gemini API key"), 20_000)
+        shot("settings")
+        if (device.findObject(By.textStartsWith("Saved key ending")) == null) {
+            see(By.clazz("android.widget.EditText")).text = "PHONE-CHECK-NOT-A-REAL-KEY-0001"
+            device.waitForIdle()
+            tapText("Save key")
+        }
+        tapText("Test the key")
+        see(By.textStartsWith("The key works"), 20_000)
+        shot("key-works")
+        find("Parlance bubble")
+        shot("bubble-settings")
+        device.pressBack()
+    }
+
+    /** Folding and unfolding while Parlance is open: every screen still answers a tap. */
+    @Test
+    fun a_worksAfterFolding() {
+        openParlance()
         size("751", "475")
         shot("home-sideways")
         size("739", "979")
         shot("home-inner")
         size("475", "751")
-        see(By.pkg(APP).desc("Settings")).click()
-        Thread.sleep(2_000)
-        shot("settings")
+        shot("home-cover-again")
+        tap(see(By.pkg(APP).desc("Settings")))
         see(By.text("Gemini API key"), 20_000)
-        see(By.clazz("android.widget.EditText")).text = "PHONE-CHECK-NOT-A-REAL-KEY-0001"
-        device.waitForIdle()
-        tapText("Save key")
-        tapText("Test the key")
-        see(By.textStartsWith("The key works"), 20_000)
-        shot("key-works")
-        val off = find("The bubble is off")
-        if (off != null) tapText("Show the bubble")
-        shot("bubble-settings")
         device.pressBack()
+        tapText("People")
+        see(By.pkg(APP).text("Add person"), 20_000)
+        shot("people")
     }
 
     @Test
@@ -92,6 +106,7 @@ class PhoneCheckTest {
         shot("profile-pictures")
         tapText("Write first messages")
         see(By.textContains("harshest scorecard"), 60_000)
+        Thread.sleep(1_000)
         shot("profile-ideas")
     }
 
@@ -107,8 +122,21 @@ class PhoneCheckTest {
         see(By.pkg(APP).textContains("pictures ticked"), 90_000)
         shot("chat-pictures")
         tapText("Read the chat")
-        see(By.pkg(APP).text(Pattern.compile("(Get reply ideas|Get different ideas).*")), 60_000)
-        shot("chat-read")
+        see(By.textContains("harshest scorecard"), 60_000)
+        Thread.sleep(1_000)
+        shot("chat-ideas")
+        tapText("Copy and go back")
+        see(By.textContains("CanyonSage42").pkg("com.android.chrome"), 20_000)
+        Thread.sleep(1_500)
+        shot("chat-back")
+        // He pastes it himself: the message box, then Paste.
+        val box = see(By.clazz("android.widget.EditText").pkg("com.android.chrome").hint("Write a message"))
+        box.longClick()
+        Thread.sleep(1_500)
+        shot("chat-paste")
+        device.findObject(By.text("Paste"))?.click()
+        Thread.sleep(1_500)
+        shot("chat-pasted")
     }
 
     private fun openParlance() {
@@ -119,8 +147,9 @@ class PhoneCheckTest {
 
     private fun openSite(page: String) {
         shell("am start -W -a android.intent.action.VIEW -d http://10.0.2.2:8080/$page com.android.chrome")
-        Thread.sleep(8_000)
-        shot("browser")
+        Thread.sleep(6_000)
+        // Chrome's own first-time question, when it asks.
+        device.findObject(By.text("No thanks"))?.click()
         see(By.textContains("CanyonSage42"), 60_000)
         // Chrome's own first-time tips, if any, are left alone: the page is behind them.
         Thread.sleep(3_000)
@@ -157,9 +186,17 @@ class PhoneCheckTest {
         return null
     }
 
+    private fun tap(what: UiObject2) {
+        val at = what.visibleCenter
+        say("Tapping ${what.text ?: what.contentDescription} at $at of ${device.displayWidth}x${device.displayHeight}")
+        device.click(at.x, at.y)
+    }
+
+    private fun say(what: String) =
+        InstrumentationRegistry.getInstrumentation().sendStatus(0, android.os.Bundle().apply { putString("said", what) })
+
     private fun tapText(text: String) {
-        val found = checkNotNull(find(text)) { "Couldn't find “$text” to tap." }
-        found.click()
+        tap(checkNotNull(find(text)) { "Couldn't find “$text” to tap." })
         device.waitForIdle()
         Thread.sleep(700)
     }

@@ -61,6 +61,7 @@ adb shell svc power stayon true
 adb shell "echo 'chrome --disable-fre --no-default-browser-check --no-first-run' > /data/local/tmp/chrome-command-line"
 adb shell "mkdir -p /data/local/tmp/check && chmod 777 /data/local/tmp/check"
 
+adb shell pm grant com.android.chrome android.permission.POST_NOTIFICATIONS || true
 adb install -r -g android/app/build/outputs/apk/debug/app-debug.apk
 adb install -r -t android/phonecheck/build/outputs/apk/androidTest/debug/phonecheck-debug-androidTest.apk
 adb shell settings put secure enabled_accessibility_services "$app/app.parlance.feature.assist.AssistAccessibilityService"
@@ -79,10 +80,10 @@ status=0
 timeout 1500 adb shell am instrument -w -r app.parlance.phonecheck.test/androidx.test.runner.AndroidJUnitRunner > "$out/results.txt" 2>&1 || status=1
 adb pull /data/local/tmp/check "$out/pictures" > /dev/null 2>&1 || true
 adb logcat -d > "$out/logcat.txt" || true
-grep -E "^INSTRUMENTATION_STATUS: (test|stack)=|^OK|^FAILURES|Tests run|Exception|Error" "$out/results.txt" | sort | uniq -c | head -80 || true
+grep -E "^INSTRUMENTATION_STATUS: (test|stack|said)=|^OK|^FAILURES|Tests run|Exception|Error" "$out/results.txt" | uniq | head -120 || true
 grep -E "FATAL EXCEPTION" -A 25 "$out/logcat.txt" | head -80 || true
 grep -q "^OK (" "$out/results.txt" || status=1
 cat "$out/start-times.txt" || true
-grep -aE "app.parlance|AndroidRuntime|chromium|ActivityTaskManager: START" "$out/logcat.txt" | grep -avE " (D|V) " | cut -c1-260 | tail -120 || true
+grep -aE "AndroidRuntime|ActivityTaskManager: START|parlance.*(E|W) |ANR in" "$out/logcat.txt" | grep -avE "chrome" | cut -c1-260 | tail -60 || true
 python3 -I "$here/sheets.py" "$out" || true
 exit "$status"
