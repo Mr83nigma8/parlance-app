@@ -67,6 +67,8 @@ object BubbleController {
     private var configCallbacks: ComponentCallbacks? = null
     private var spot = BubblePlacement.Spot(BubblePlacement.Side.RIGHT, 0.35)
     private var dragging = false
+    private var hiddenForCapture = false
+    private var parlanceInFront = false
 
     val isShowing: Boolean get() = bubble != null
 
@@ -83,6 +85,7 @@ object BubbleController {
         windowManager = wm
         bubble = view
         bubbleParams = params
+        updateVisibility()
         placeBubble()
         try {
             wm.addView(view, params)
@@ -143,7 +146,21 @@ object BubbleController {
 
     /** Hides the bubble while a screenshot is taken, so it isn't in the picture. */
     fun setHiddenForCapture(hidden: Boolean) {
-        bubble?.visibility = if (hidden) View.INVISIBLE else View.VISIBLE
+        hiddenForCapture = hidden
+        updateVisibility()
+    }
+
+    /** Parlance itself fills the screen: there's nothing to read there, and the bubble would only cover its buttons. */
+    fun setParlanceInFront(inFront: Boolean) {
+        parlanceInFront = inFront
+        updateVisibility()
+    }
+
+    /** The bubble is there, but out of sight for now. */
+    val isOutOfTheWay: Boolean get() = hiddenForCapture || parlanceInFront
+
+    private fun updateVisibility() {
+        bubble?.visibility = if (isOutOfTheWay) View.INVISIBLE else View.VISIBLE
     }
 
     private fun remove() {
