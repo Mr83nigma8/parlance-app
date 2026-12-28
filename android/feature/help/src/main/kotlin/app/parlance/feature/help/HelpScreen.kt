@@ -54,6 +54,7 @@ internal object HelpTags {
     const val NEVER_LEAVES_PHONE = "help_never_leaves_phone"
     const val OPEN_FEATURE = "help_open_feature"
     const val OFFLINE_NOTE = "help_offline_note"
+    const val WHATS_NEW = "help_whats_new"
 
     fun featureItem(target: HelpTarget): String = "help_feature_${target.name}"
     fun troubleshootingItem(id: String): String = "help_trouble_$id"
@@ -82,6 +83,7 @@ fun HelpScreen(
     onBack: () -> Unit,
     onOpen: (HelpTarget) -> Unit = {},
     modifier: Modifier = Modifier,
+    onWhatsNew: (() -> Unit)? = null,
 ) {
     var searchQuery by remember { mutableStateOf("") }
     var activeTab by remember { mutableStateOf(HelpSectionTab.FEATURES) }
@@ -126,6 +128,7 @@ fun HelpScreen(
                         onSelectProblem = { id ->
                             selection = HelpSelection.Problem(id)
                         },
+                        onWhatsNew = onWhatsNew,
                     )
                 },
                 second = {
@@ -169,6 +172,7 @@ private fun HelpBrowsePane(
     selection: HelpSelection,
     onSelectFeature: (HelpTarget) -> Unit,
     onSelectProblem: (String) -> Unit,
+    onWhatsNew: (() -> Unit)?,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Card(
@@ -215,6 +219,11 @@ private fun HelpBrowsePane(
                         label = { Text(stringResource(R.string.help_tab_troubleshooting)) },
                         modifier = Modifier.testTag(HelpTags.TAB_TROUBLESHOOTING),
                     )
+                }
+                if (onWhatsNew != null) {
+                    TextButton(onClick = onWhatsNew, contentPadding = PaddingValues(0.dp), modifier = Modifier.testTag(HelpTags.WHATS_NEW)) {
+                        Text(stringResource(R.string.help_news_title))
+                    }
                 }
             }
         }

@@ -309,9 +309,14 @@ class ScreenPicturesTest {
             reminders.add("TEST DATA Confirm dinner spot", now + 26 * 3_600_000L)
         }
 
-        // 30: Home, with what's coming up. It's read again each time Home shows.
+        // 34: What's new. 30: Home, with what's coming up, which is read again each time Home shows.
         openHome("Help")
         await(hasText("Help"))
+        tap(hasText("What's new"))
+        await(hasText("Ideas come by themselves"))
+        draw("$size-34-state-whats-new")
+        backOnce()
+        await(hasText("Search help"))
         backToHome(version)
         await(hasTestTag(WelcomeScreenTags.COMING_UP))
         scrollToIfNeeded(hasTestTag(WelcomeScreenTags.COMING_UP))

@@ -47,6 +47,9 @@
     <string name="update_failed">It wasn\'t installed. You can try again.</string>
 
     <!-- Buttons under Coming up on the home screen. -->
+    <string name="home_news_title">What\'s new in Parlance</string>
+    <string name="home_news_text">Ideas come by themselves, and one tap takes you back to the chat.</string>
+    <string name="home_news_open">Have a look</string>
     <string name="home_note_write">Write to them</string>
     <string name="home_note_your_turn">Your turn with %1$s</string>
     <string name="home_note_your_turn_since">They wrote last · %1$s</string>

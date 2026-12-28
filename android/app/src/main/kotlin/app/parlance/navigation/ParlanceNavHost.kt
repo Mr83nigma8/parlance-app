@@ -47,6 +47,8 @@ import app.parlance.feature.faceoff.FaceOffScreen
 import app.parlance.feature.help.HelpRoute
 import app.parlance.feature.help.HelpScreen
 import app.parlance.feature.help.HelpTarget
+import app.parlance.feature.help.WhatsNewRoute
+import app.parlance.feature.help.WhatsNewScreen
 import app.parlance.feature.insights.InsightsRoute
 import app.parlance.feature.insights.InsightsScreen
 import app.parlance.feature.keepintouch.KeepInTouchRoute
@@ -157,6 +159,7 @@ fun ParlanceNavHost(
                             dateWith = person
                             open(DatePrepRoute)
                         },
+                        onWhatsNew = { open(WhatsNewRoute) },
                     )
                     // Settings' gear sits in its top corner here, so the welcome screen needs nothing from Settings.
                     Box(modifier = Modifier.fillMaxSize()) {
@@ -332,6 +335,16 @@ fun ParlanceNavHost(
                 // How everything works (issue #191).
                 HelpRoute -> NavEntry(key) {
                     HelpScreen(
+                        onBack = goBack,
+                        onOpen = { target ->
+                            planChat.clear()
+                            open(target.route())
+                        },
+                        onWhatsNew = { open(WhatsNewRoute) },
+                    )
+                }
+                WhatsNewRoute -> NavEntry(key) {
+                    WhatsNewScreen(
                         onBack = goBack,
                         onOpen = { target ->
                             planChat.clear()

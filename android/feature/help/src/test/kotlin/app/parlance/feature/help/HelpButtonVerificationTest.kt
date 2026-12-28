@@ -69,6 +69,14 @@ class HelpButtonVerificationTest {
             )
         }
 
+        // What's new names buttons too.
+        for (item in WhatsNew.items) {
+            val missing = verifyButtonRefs(item.buttons, ::stringsFor)
+            assertTrue("Missing button strings for “${item.title}”: $missing", missing.isEmpty())
+            val quoted = quotedLabelRegex.findAll(item.text).map { it.groupValues[1] }.toSet()
+            assertEquals("Quoted and declared in “${item.title}”", item.buttons.map { it.label }.toSet(), quoted)
+        }
+
         // 2. Check every troubleshooting topic the same way.
         for (topic in HelpGuide.troubleshooting) {
             val declaredLabels = topic.buttons.map { it.label }.toSet()

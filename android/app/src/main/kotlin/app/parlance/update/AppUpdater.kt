@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.pm.PackageInstaller
 import android.net.Uri
 import android.os.Build
+import android.os.SystemClock
 import android.provider.Settings
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -14,14 +15,18 @@ import app.parlance.BuildConfig
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import java.io.IOException
+import java.io.InputStream
 import java.net.URL
 import java.security.MessageDigest
 import javax.inject.Inject
 import javax.inject.Singleton
 import javax.net.ssl.HttpsURLConnection
 import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 sealed interface UpdateState {
@@ -35,41 +40,75 @@ sealed interface UpdateState {
 }
 
 /**
- * One-tap updates (owner approved, 2026-12-24). It looks at the project's release page at most every six
- * hours while the home screen shows, and sends nothing about him or the app. The download must match the
+ * One-tap updates (owner approved, 2026-12-24). It looks at the project's release page when the home screen
+ * shows, at most every ten minutes, and sends nothing about him or the app. The download must match the
  * fingerprint GitHub lists, be Parlance, and be newer. Android then asks him, and installs it only if it's
  * signed with the same key. It needs the project to be public. Main thread only.
+ *
+ * The bubble keeps Parlance running for days. So a look that failed doesn't count, a build that came out
+ * since the last look takes the place of the one on offer, and leaving the home screen stops nothing.
  */
 @Singleton
 class AppUpdater @Inject constructor(@param:ApplicationContext private val context: Context) {
     var state by mutableStateOf<UpdateState>(UpdateState.None)
         private set
     private var lookedAt: Long? = null
+    private var askedToInstallAt = 0L
 
-    /** Stands in for GitHub in tests. */
+    /** He tapped Update, and is on Android's page that lets Parlance install it. */
+    private var waitsToBeAllowed: NewBuild? = null
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val isBusy get() = state is UpdateState.Downloading || state is UpdateState.Installing
+
+    /** These two stand in for GitHub in tests. */
     internal var fetch: suspend (String) -> String = { url -> withContext(Dispatchers.IO) { open(url).inputStream.use { it.reader().readText() } } }
 
-    suspend fun look() {
-        val now = android.os.SystemClock.elapsedRealtime()
-        if (BuildConfig.DEBUG || state != UpdateState.None || lookedAt?.let { now - it < LOOK_AGAIN_MILLIS } == true) return
-        lookedAt = now
-        check(BuildConfig.VERSION_CODE)
+    internal var openFile: (String) -> InputStream = { url -> open(url).inputStream }
+
+    fun onHomeShown() {
+        if (!BuildConfig.DEBUG) scope.launch { look(BuildConfig.VERSION_CODE) }
     }
 
-    internal suspend fun check(installed: Int) {
-        val build = quietly { newestBuild(fetch(RELEASE_URL)) } ?: return
-        if (build.number > installed) state = UpdateState.Ready(build)
+    fun onUpdateTapped(build: NewBuild) {
+        scope.launch { update(build) }
     }
+
+    internal suspend fun look(installed: Int) {
+        val allowed = waitsToBeAllowed?.takeIf { context.packageManager.canRequestPackageInstalls() }
+        waitsToBeAllowed = null
+        if (allowed != null) {
+            update(allowed)
+            return
+        }
+        val now = SystemClock.elapsedRealtime()
+        // Installing it restarts Parlance, so by now he has put Android's question away.
+        (state as? UpdateState.Installing)?.let { if (now - askedToInstallAt > STILL_ASKING_MILLIS) state = UpdateState.Ready(it.build) }
+        if (isBusy || lookedAt?.let { now - it < LOOK_AGAIN_MILLIS } == true) return
+        if (check(installed)) lookedAt = now
+    }
+
+    /** True when the release page answered. */
+    internal suspend fun check(installed: Int): Boolean {
+        val build = newest() ?: return false
+        if (!isBusy) state = if (build.number > installed) UpdateState.Ready(build) else UpdateState.None
+        return true
+    }
+
+    private suspend fun newest(): NewBuild? =
+        quietly { publishedBuild(fetch(BUILD_FILE_URL)) } ?: quietly { newestBuild(fetch(RELEASE_URL)) }
 
     /** False when Android first wants him to allow installs from Parlance. Its settings page is open then. */
-    suspend fun update(build: NewBuild): Boolean {
-        if (state is UpdateState.Downloading) return true
+    suspend fun update(offered: NewBuild): Boolean {
+        if (isBusy) return true
         if (!context.packageManager.canRequestPackageInstalls()) {
+            waitsToBeAllowed = offered
             val page = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.fromParts("package", context.packageName, null))
             quietly { context.startActivity(page.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
             return false
         }
-        state = UpdateState.Downloading(build, 0)
+        state = UpdateState.Downloading(offered, 0)
+        // A build that came out since then has taken its place, at the same address.
+        val build = newest()?.takeIf { it.number > offered.number } ?: offered
         val file = File(context.cacheDir, "update.apk")
         val started = try {
             quietly {
@@ -84,6 +123,7 @@ class AppUpdater @Inject constructor(@param:ApplicationContext private val conte
         } finally {
             file.delete()
         }
+        askedToInstallAt = SystemClock.elapsedRealtime()
         state = if (started == true) UpdateState.Installing(build) else UpdateState.Failed(build)
         return true
     }
@@ -104,7 +144,7 @@ class AppUpdater @Inject constructor(@param:ApplicationContext private val conte
     private suspend fun download(build: NewBuild, file: File) = withContext(Dispatchers.IO) {
         val digest = MessageDigest.getInstance("SHA-256")
         var done = 0L
-        open(build.url).inputStream.use { input ->
+        openFile(build.url).use { input ->
             file.outputStream().use { output ->
                 val buffer = ByteArray(256 * 1024)
                 while (true) {
@@ -155,6 +195,7 @@ class AppUpdater @Inject constructor(@param:ApplicationContext private val conte
     }
 
     private companion object {
-        const val LOOK_AGAIN_MILLIS = 6 * 3_600_000L
+        const val LOOK_AGAIN_MILLIS = 10 * 60_000L
+        const val STILL_ASKING_MILLIS = 60_000L
     }
 }

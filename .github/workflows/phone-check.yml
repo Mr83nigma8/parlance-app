@@ -1,0 +1,84 @@
+name: Phone check
+
+# Runs Parlance on a real Android system in the cloud, at the size of the Galaxy Z Fold8's screens,
+# with an invented dating site and a stand-in for Gemini. It checks what ordinary tests can't: the
+# bubble's pictures, scrolling, and putting a message in another app's box. Started by hand, or by
+# pushing to a branch named check/..., so it doesn't use up build minutes on every change.
+
+on:
+  push:
+    branches: ["check/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: phone-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  phone:
+    name: Check on Android
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Java 27
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          # Not Temurin: its maker was broken into on 2026-12-24 (docs/DECISIONS.md).
+          distribution: corretto
+          java-version: "27"
+
+      - name: Set up Gradle 9.9.2
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          gradle-version: "9.9.2"
+          # The two caches below replace its own, which starts from nothing whenever a
+          # build file changes, so every library was downloaded again.
+          cache-disabled: true
+
+      - name: Restore libraries
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.m2/repository/org/robolectric
+          key: android-libraries-${{ hashFiles('android/gradle/libs.versions.toml') }}
+          restore-keys: android-libraries-
+
+      - name: Restore earlier build results
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.gradle/caches/build-cache-1
+          key: android-results-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: android-results-
+
+      - name: Let the emulator use the processor directly
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Prepare the test copy
+        run: .github/scripts/phone-check/prepare.sh "$RUNNER_TEMP/phone"
+
+      - name: Build the test copy
+        working-directory: android
+        run: gradle :app:assembleRelease :phonecheck:assembleDebugAndroidTest
+
+      - name: Run the check
+        run: .github/scripts/phone-check/run.sh "$RUNNER_TEMP/phone"
+
+      - name: Upload what it saw
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: phone-check
+          path: ${{ runner.temp }}/phone/out
+          retention-days: 14
