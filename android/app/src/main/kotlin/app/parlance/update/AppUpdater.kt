@@ -182,6 +182,7 @@ class AppUpdater @Inject constructor(@param:ApplicationContext private val conte
             // Android adds its own answer to this Intent, which only Parlance's own receiver gets.
             val mutable = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0
             val answer = Intent(context, UpdateReceiver::class.java)
+            UpdatedReceiver.openAfterwards(context)
             session.commit(PendingIntent.getBroadcast(context, id, answer, PendingIntent.FLAG_UPDATE_CURRENT or mutable).intentSender)
         }
     }

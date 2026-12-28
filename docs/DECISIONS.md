@@ -4,6 +4,8 @@ Newest first. "Owner" means the product owner decided. "Technical" means Claude 
 
 | Date | Area | Decision | Decided by |
 | --- | --- | --- | --- |
+| 2026-12-28 | Parlance opens again after its own update | Installing an update closes Parlance. After an update he started with its own **Update** button, it opens again, so he sees that it worked and what's new. Installed any other way, it stays closed. | Owner-delegated |
+| 2026-12-28 | The camera's picture stays in its place | It lay over the title, the Back arrow and the buttons. Seen on Android 17 in the cloud with a pretend camera. | Technical |
 | 2026-12-28 | Keep what ML Kit and CameraX make by name | R8 dropped the empty constructors of ML Kit's parts, so **Read a screenshot instead** closed Parlance in build 265. The phone check found it, and the rules now keep them and CameraX's. The phone check also takes a photo and reads a real screen recording. | Technical |
 | 2026-12-28 | A web page's title isn't a message | With pictures off, the bubble reads the words on the screen, and a browser gives a page's title as the text of the whole page, so it came in as the first message. Something that holds five or more other texts is now the page around them. Seen on Android 17 in the cloud. | Technical |
 | 2026-12-28 | What's new after an update | Builds come often and change things he hasn't asked for by name, so after an update the home screen points to a short list of what's new, each with **Show me**. It goes once he opens it or puts it away, and stays in Help. Only the number of the last list he saw is stored. | Owner-delegated |

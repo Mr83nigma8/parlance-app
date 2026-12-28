@@ -321,7 +321,7 @@ class PhoneCheckTest {
         checkNotNull(video) { "No video in Android's picker." }
         device.click(video.centerX(), video.centerY())
         // Some versions of the picker ask once more.
-        device.wait(Until.findObject(By.text(Pattern.compile("(?i)(add|done|select).*")).clickable(true)), 4_000)?.let(::tap)
+        device.wait(Until.findObject(By.pkg(PICKER).text(Pattern.compile("(?i)(add|done|select).*"))), 5_000)?.let(::tap)
         see(By.pkg(APP).textContains("pictures ticked"), 180_000)
         shot("recording-pictures")
     }
@@ -369,7 +369,18 @@ class PhoneCheckTest {
         say("Updated from $before to $after")
         shot("update-done")
         // The published app is for the phone's own processor, which not every emulator has.
-        if ("arm64-v8a" in shell("getprop ro.product.cpu.abilist")) check(after != before) { "It's still $before." }
+        if ("arm64-v8a" !in shell("getprop ro.product.cpu.abilist")) return
+        check(after != before) { "It's still $before." }
+        // It opens again by itself.
+        see(By.pkg(APP), 30_000)
+        Thread.sleep(3_000)
+        shot("updated-by-itself")
+        openParlance()
+        shot("updated-home")
+        tapText("Have a look")
+        see(By.pkg(APP).text("What's new"), 20_000)
+        Thread.sleep(1_000)
+        shot("updated-news")
     }
 
     private fun installedVersion(): String =
