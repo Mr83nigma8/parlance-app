@@ -83,7 +83,15 @@ for _ in 1 2 3 4 5 6 7 8; do
 done
 
 status=0
-timeout 1500 adb shell am instrument -w -r app.parlance.phonecheck.test/androidx.test.runner.AndroidJUnitRunner > "$out/results.txt" 2>&1 || status=1
+runner=app.parlance.phonecheck.test/androidx.test.runner.AndroidJUnitRunner
+# What Parlance works out on the phone itself, with Android's own text, date and XML code.
+timeout 900 adb shell am instrument -w -e package app.parlance.core "$runner" > "$out/logic.txt" 2>&1 || status=1
+echo "== Worked out on Android itself"
+grep -E "^OK|^FAILURES|Tests run|^[0-9]+\) |Process crashed" "$out/logic.txt" | head -60 || true
+grep -E -A 6 "^[0-9]+\) " "$out/logic.txt" | cut -c1-240 | head -200 || true
+grep -q "^OK (" "$out/logic.txt" || status=1
+
+timeout 1500 adb shell am instrument -w -r -e class app.parlance.phonecheck.PhoneCheckTest "$runner" > "$out/results.txt" 2>&1 || status=1
 adb pull /data/local/tmp/check "$out/pictures" > /dev/null 2>&1 || true
 adb logcat -d > "$out/logcat.txt" || true
 grep -E "^INSTRUMENTATION_STATUS: (test|stack|said)=|^OK|^FAILURES|Tests run|Exception|Error" "$out/results.txt" | uniq | head -120 || true
