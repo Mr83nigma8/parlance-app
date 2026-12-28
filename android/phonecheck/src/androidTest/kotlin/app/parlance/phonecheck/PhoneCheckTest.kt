@@ -369,7 +369,14 @@ class PhoneCheckTest {
         say("Updated from $before to $after")
         shot("update-done")
         // The published app is for the phone's own processor, which not every emulator has.
-        if ("arm64-v8a" in shell("getprop ro.product.cpu.abilist")) check(after != before) { "It's still $before." }
+        if ("arm64-v8a" !in shell("getprop ro.product.cpu.abilist")) return
+        check(after != before) { "It's still $before." }
+        openParlance()
+        shot("updated-home")
+        tapText("Have a look")
+        see(By.pkg(APP).text("What's new"), 20_000)
+        Thread.sleep(1_000)
+        shot("updated-news")
     }
 
     private fun installedVersion(): String =
