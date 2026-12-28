@@ -30,6 +30,7 @@ internal fun Context.offerShortcuts() {
     val offered = Shortcut.entries.map { shortcut ->
         ShortcutInfoCompat.Builder(this, shortcut.name.lowercase())
             .setShortLabel(getString(shortcut.label))
+            .setRank(shortcut.ordinal)
             .setIcon(IconCompat.createWithResource(this, shortcut.icon))
             .setIntent(
                 Intent(this, MainActivity::class.java)
