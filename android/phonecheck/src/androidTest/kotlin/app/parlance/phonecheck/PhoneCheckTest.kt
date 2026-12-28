@@ -347,6 +347,33 @@ class PhoneCheckTest {
         tapExact("Delete")
     }
 
+    /** Unfolded, the ideas open beside the chat, so both are on the screen, and the bubble stays for the chat. */
+    @Test
+    fun k_unfoldedBesideTheChat() {
+        openParlance()
+        tap(see(By.pkg(APP).desc("Settings")))
+        see(By.text("Gemini API key"), 20_000)
+        // Off since the words were read.
+        tapText("Take pictures while you scroll")
+        size("739", "979")
+        try {
+            openSite("chat.html")
+            bubble().click()
+            Thread.sleep(1_500)
+            scrollThrough(3)
+            done()
+            see(By.pkg(APP).textContains("harshest scorecard"), 120_000)
+            Thread.sleep(2_000)
+            shot("unfolded-ideas")
+            say("The chat is beside it: ${device.hasObject(By.pkg(BROWSER).textContains("CanyonSage42"))}")
+            tap(see(By.pkg(APP).text(Pattern.compile("Copy|Copy and go back"))))
+            Thread.sleep(2_000)
+            shot("unfolded-copied")
+        } finally {
+            size("475", "751")
+        }
+    }
+
     /** The owner's way to a new build: this copy is older than the published one, so Parlance offers that. */
     @Test
     fun z_updatesItself() {
