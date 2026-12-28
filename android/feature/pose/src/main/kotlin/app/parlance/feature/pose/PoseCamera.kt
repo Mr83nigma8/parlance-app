@@ -8,6 +8,7 @@ import androidx.camera.view.LifecycleCameraController
 import androidx.camera.view.PreviewView
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
@@ -88,7 +89,8 @@ internal fun LiveCamera(
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
     val preview = remember(context) { PreviewView(context).apply { implementationMode = PreviewView.ImplementationMode.COMPATIBLE } }
-    AndroidView(factory = { preview }, modifier = modifier)
+    // The picture is larger than its place, to fill it, and would lie over the title and the buttons.
+    AndroidView(factory = { preview }, modifier = modifier.clipToBounds())
     val front = model.front
     DisposableEffect(owner, model.binding, finder) {
         val worker = Executors.newSingleThreadExecutor()

@@ -1,7 +1,9 @@
 package app.parlance
 
+import android.content.Intent
 import app.parlance.update.AppUpdater
 import app.parlance.update.UpdateState
+import app.parlance.update.UpdatedReceiver
 import app.parlance.update.newestBuild
 import app.parlance.update.publishedBuild
 import java.io.IOException
@@ -76,6 +78,20 @@ class AppUpdateTest {
         ShadowSystemClock.advanceBy(Duration.ofMinutes(11))
         updater.look(installed = 301)
         assertEquals("Installed since", UpdateState.None, updater.state)
+    }
+
+    @Test
+    fun parlanceOpensAgainOnlyAfterItsOwnUpdate() {
+        val app = RuntimeEnvironment.getApplication()
+        val replaced = Intent(Intent.ACTION_MY_PACKAGE_REPLACED)
+        UpdatedReceiver().onReceive(app, replaced)
+        assertNull("Installed another way", shadowOf(app).nextStartedActivity)
+
+        UpdatedReceiver.openAfterwards(app)
+        UpdatedReceiver().onReceive(app, replaced)
+        assertEquals(MainActivity::class.java.name, shadowOf(app).nextStartedActivity.component?.className)
+        UpdatedReceiver().onReceive(app, replaced)
+        assertNull("Only once", shadowOf(app).nextStartedActivity)
     }
 
     @Test
