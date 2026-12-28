@@ -115,7 +115,12 @@ internal data class DetailOffer(
 }
 
 /** The chat read from a recording. [gapsAfter] quotes the message before each place that may miss or repeat some. */
-internal class RecordedChat(val messages: List<CapturedMessage>, val gapsAfter: List<String>, val unsureSenders: Int) {
+internal class RecordedChat(
+    val messages: List<CapturedMessage>,
+    val gapsAfter: List<String>,
+    val unsureSenders: Int,
+    val person: String? = null,
+) {
     override fun toString(): String = "RecordedChat(${messages.size} messages, ${gapsAfter.size} gaps)"
 }
 
@@ -216,7 +221,7 @@ class RecordingViewModel @Inject constructor(
     private var job: Job? = null
 
     /** What Gemini already read for the frames ticked now, by request, so trying again after a problem pays only for the rest. */
-    private val chatRead = HashMap<List<Int>, List<ConversationMessage>>()
+    private val chatRead = HashMap<List<Int>, ChatReadOutcome.Read>()
     private val profileRead = HashMap<List<Int>, List<ProfileDetail>>()
 
     /** The first time the screen shows: whose page it was opened from, and any video shared in. */
@@ -318,14 +323,14 @@ class RecordingViewModel @Inject constructor(
                 reading = done to requests.size
                 if (request in chatRead) continue
                 when (val outcome = chatReader.readScreenshots(readingOf(request))) {
-                    is ChatReadOutcome.Read -> chatRead[request] = outcome.messages
-                    ChatReadOutcome.NothingFound -> chatRead[request] = emptyList()
+                    is ChatReadOutcome.Read -> chatRead[request] = outcome
+                    ChatReadOutcome.NothingFound -> chatRead[request] = ChatReadOutcome.Read(emptyList())
                     is ChatReadOutcome.Failed -> return@launch backToReview(RecordingNotice.Gemini(outcome.problem))
                 }
             }
-            val joined = ConversationStitcher.stitch(requests.map { toBatch(chatRead.getValue(it)) })
+            val joined = ConversationStitcher.stitch(requests.map { toBatch(chatRead.getValue(it).messages) })
             if (joined.messages.isEmpty()) return@launch backToReview(if (forStyle) RecordingNotice.NoMessagesForStyle else RecordingNotice.NoMessages)
-            val read = toChat(joined)
+            val read = toChat(joined, requests.firstNotNullOfOrNull { chatRead.getValue(it).person })
             // With nothing to point out, it opens in Reply ideas at once.
             if (!forStyle && read.gapsAfter.isEmpty() && read.unsureSenders == 0) {
                 offer(read)
@@ -338,7 +343,8 @@ class RecordingViewModel @Inject constructor(
         }
     }
 
-    private fun offer(read: RecordedChat) = conversations.offer(CapturedConversation(read.messages, CaptureMethod.RECORDING))
+    private fun offer(read: RecordedChat) =
+        conversations.offer(CapturedConversation(read.messages, CaptureMethod.RECORDING, source = source, person = read.person))
 
     /** The first and last message of a request may be cut off by the screen's edge: a fuller reading of them wins. */
     private fun toBatch(messages: List<ConversationMessage>) = ReadBatch(
@@ -352,7 +358,7 @@ class RecordingViewModel @Inject constructor(
         },
     )
 
-    private fun toChat(joined: StitchResult) = RecordedChat(
+    private fun toChat(joined: StitchResult, person: String?) = RecordedChat(
         messages = joined.messages.map { message ->
             val sender = when (message.sender) {
                 StitchSender.ME -> CapturedSender.ME
@@ -363,6 +369,7 @@ class RecordingViewModel @Inject constructor(
         },
         gapsAfter = joined.gaps.map { joined.messages[it - 1].text.take(MAX_QUOTE) },
         unsureSenders = joined.conflicts.size,
+        person = person,
     )
 
     /** Hands the chat to the reply screen and forgets it here. False when there's none. */
@@ -426,6 +433,7 @@ class RecordingViewModel @Inject constructor(
                     personId = person?.id?.value,
                     username = username?.text,
                     platform = username?.platform ?: takenIn,
+                    source = source,
                 ),
             )
             forgetFrames()

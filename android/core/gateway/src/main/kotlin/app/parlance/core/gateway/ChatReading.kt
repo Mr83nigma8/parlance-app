@@ -134,6 +134,19 @@ internal fun String.cutTo(max: Int): String {
     return substring(0, end)
 }
 
+/** Titles of a chat screen, which aren't anyone's name. */
+private val NOT_A_NAME = setOf(
+    "me", "them", "you", "unknown", "none", "n/a", "chat", "chats", "conversation", "message", "messages", "messenger", "inbox", "matches",
+    "active", "active now", "online", "offline", "typing", "today", "yesterday", "back", "menu", "home", "search", "profile", "new message", "sdc", "blk",
+)
+
+/** The name Gemini saw at the top of a chat, or null when it's empty, too long to be one, or only the screen's title. */
+internal fun personFrom(written: String?): String? =
+    written?.trimForGateway()?.takeIf { name ->
+        name.length in 2..ReplyLimits.MAX_NAME_LENGTH && name.lines().size == 1 && name.any { it.isLetterOrDigit() } &&
+            name.lowercase() !in NOT_A_NAME
+    }
+
 /** The speaker Gemini named in its answer ("me" or "them"), or null for anything else. */
 internal fun speakerFromWire(value: String): Speaker? = Speaker.entries.firstOrNull { it.wireName == value }
 
@@ -169,8 +182,13 @@ sealed interface GeminiProblem {
 
 /** What came back from reading screenshots. */
 sealed interface ChatReadOutcome {
-    /** The chat, oldest first, with who sent each message. Their text stays out of [toString]. */
-    data class Read(val messages: List<ConversationMessage>) : ChatReadOutcome
+    /**
+     * The chat, oldest first, with who sent each message, and the name or username it shows for the
+     * [person] he's chatting with, when there is one. [toString] shows none of it.
+     */
+    data class Read(val messages: List<ConversationMessage>, val person: String? = null) : ChatReadOutcome {
+        override fun toString(): String = "Read(${messages.size} messages, named=${person != null})"
+    }
 
     /** Gemini found no chat messages in the screenshots. */
     data object NothingFound : ChatReadOutcome

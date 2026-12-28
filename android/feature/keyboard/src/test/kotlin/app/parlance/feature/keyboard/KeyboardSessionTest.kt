@@ -90,6 +90,31 @@ class KeyboardSessionTest {
     }
 
     @Test
+    fun severalIdeasAreShownOneAtATimeAndOnlyTheShownOneGoesIn() {
+        handoff.offer(listOf(reply, "TEST Second idea"))
+        val panel = openKeyboard()
+        val next = panel.findViewById<Button>(R.id.keyboard_next)
+        assertEquals(View.VISIBLE, next.visibility)
+        assertEquals("Next idea (this is 1 of 2)", next.text.toString())
+        assertEquals("Your reply ideas. Nothing is sent until you send it.", panel.message())
+
+        next.performClick()
+        assertEquals("TEST Second idea", panel.shownReply().text.toString())
+        assertTrue("Looking inserts nothing", target.box!!.committed.isEmpty())
+        panel.insertButton().performClick()
+
+        assertEquals(listOf("TEST Second idea"), target.box!!.committed)
+        assertEquals(View.GONE, next.visibility)
+        assertEquals(0, handoff.count)
+    }
+
+    @Test
+    fun oneReplyHasNoNext() {
+        handoff.offer(reply)
+        assertEquals(View.GONE, openKeyboard().findViewById<Button>(R.id.keyboard_next).visibility)
+    }
+
+    @Test
     fun ifTheMainKeyboardDoesNotComeBackThePreviousOneThenTheKeyboardListAreTried() {
         handoff.offer(reply)
         switcher.stillShowing = true
