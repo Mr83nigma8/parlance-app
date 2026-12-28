@@ -18,6 +18,7 @@ package app.parlance.core.gateway
  * @property seenIdeas ideas he's already seen for this chat, so new ones are different.
  * @property freeTimes when he's free, in words. Never what's in his calendar.
  * @property fromProfile some of [profileFacts] are what the other person's own profile says.
+ * @property spice how much heat, never more than fits: see [ReplyRequestBuilder.spiceThatFits].
  */
 class PreparedReplyRequest internal constructor(
     val messages: List<ConversationMessage>,
@@ -36,10 +37,17 @@ class PreparedReplyRequest internal constructor(
     val seenIdeas: List<String> = emptyList(),
     val fromProfile: Boolean = false,
     val freeTimes: List<String> = emptyList(),
+    val spice: ReplySpice = ReplySpice.OFF,
 ) {
+    /** The other person says they're under 18, in the chat or on their profile. */
+    val showsUnder18: Boolean by lazy {
+        messages.any { it.speaker == Speaker.THEM && saysUnder18(it.text) } ||
+            profileFacts.any { saysUnder18(it.text) || (fromProfile && profileLineSaysUnder18(it.text)) }
+    }
+
     override fun toString(): String =
         "PreparedReplyRequest(${messages.size} messages, ${names.size} names, ${profileFacts.size} profileFacts, " +
-            "goal=$goal, tone=$tone, count=$count, leftOut=$leftOutMessages, opener=$isOpener, learn=$askForLearnedFacts, styled=${writingStyle != null}, topic=${topic != null}, draft=${draft != null}, seen=${seenIdeas.size})"
+            "goal=$goal, tone=$tone, count=$count, leftOut=$leftOutMessages, opener=$isOpener, learn=$askForLearnedFacts, styled=${writingStyle != null}, topic=${topic != null}, draft=${draft != null}, seen=${seenIdeas.size}, spice=$spice)"
 }
 
 /**
@@ -105,6 +113,7 @@ object ReplyRequestBuilder {
         seenIdeas: List<String> = emptyList(),
         fromProfile: Boolean = false,
         freeTimes: List<String> = emptyList(),
+        spice: ReplySpice = ReplySpice.OFF,
     ): PreparedReplyRequest? {
         require(count in 1..ReplyLimits.MAX_SUGGESTIONS) {
             "Ask for 1 to ${ReplyLimits.MAX_SUGGESTIONS} suggestions."
@@ -159,7 +168,18 @@ object ReplyRequestBuilder {
                 .filter { it.isNotEmpty() }.takeLast(ReplyLimits.MAX_SEEN_IDEAS),
             fromProfile = fromProfile && cleanedProfile.isNotEmpty(),
             freeTimes = freeTimes.take(ReplyLimits.MAX_FREE_TIMES).mapNotNull(::oneLine),
+            spice = spiceThatFits(spice, goal, theyWrote = ownDraft != null || keptMessages.any { it.speaker == Speaker.THEM }),
         )
+    }
+
+    /**
+     * [chosen], or less where that much doesn't fit: none for goals that calm or end things, and at most
+     * [ReplySpice.WARM_UP] until the other person has written, because nobody asked for a hot first message.
+     */
+    fun spiceThatFits(chosen: ReplySpice, goal: ReplyGoal, theyWrote: Boolean): ReplySpice = when {
+        !goal.takesSpice -> ReplySpice.OFF
+        theyWrote -> chosen
+        else -> minOf(chosen, ReplySpice.WARM_UP)
     }
 
     internal fun cleanProfileFacts(facts: List<ProfileFact>): List<ProfileFact> {

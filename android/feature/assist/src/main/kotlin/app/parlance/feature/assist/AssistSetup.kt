@@ -31,6 +31,11 @@ interface AssistSetup {
 
     fun setOpensBesideChat(beside: Boolean)
 
+    /** Whether a tap on the bubble takes pictures while he scrolls: yes, until he wants only the words on screen. */
+    fun takesPictures(): Boolean
+
+    fun setTakesPictures(pictures: Boolean)
+
     /** Shows the bubble if the owner wants it and it's allowed, such as just after "Appear on top" was allowed. */
     fun showBubbleIfWanted()
 }
@@ -65,6 +70,13 @@ class AndroidAssistSetup(context: Context) : AssistSetup {
     override fun opensBesideChat(): Boolean = BubblePrefs.opensBeside(context)
 
     override fun setOpensBesideChat(beside: Boolean) = BubblePrefs.setOpensBeside(context, beside)
+
+    override fun takesPictures(): Boolean = BubblePrefs.takesPictures(context)
+
+    override fun setTakesPictures(pictures: Boolean) {
+        BubblePrefs.setTakesPictures(context, pictures)
+        if (!pictures) BubblePictures.cancel()
+    }
 
     override fun showBubbleIfWanted() {
         BubbleController.showIfWanted(context)

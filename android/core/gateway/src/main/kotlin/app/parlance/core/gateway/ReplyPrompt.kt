@@ -45,6 +45,7 @@ internal object ReplyPrompt {
      * @param freeTimes when the user is free, in Parlance's own words.
      * @param fromProfile some of [profileFacts] are what the other person's own profile says.
      * @param askForLearnedFacts true to ask Gemini to list new details mentioned in the chat.
+     * @param spice how much heat, on top of the goal and tone.
      */
     fun build(
         messages: List<ConversationMessage>,
@@ -61,6 +62,7 @@ internal object ReplyPrompt {
         seenIdeas: List<String> = emptyList(),
         fromProfile: Boolean = false,
         freeTimes: List<String> = emptyList(),
+        spice: ReplySpice = ReplySpice.OFF,
     ): ModelPrompt {
         val chatTag = "chat-$nonce"
         val profileTag = "profile-$nonce"
@@ -100,6 +102,7 @@ internal object ReplyPrompt {
             rules += "Build each one on one specific thing you're told about the other person, and make it easy to answer. With " +
                 "nothing specific to go on, ask something light. Never comment on how they look, use a stock line, or say the " +
                 "user shares an interest or an experience unless that's stated."
+            if (fromProfile) rules += "If the profile belongs to a couple, write to both of them."
         } else {
             rules += "You help the user write their next message in a dating or social chat."
             rules += "Write $count different reply suggestions the user could send next, written as the user (\"me\")."
@@ -107,7 +110,12 @@ internal object ReplyPrompt {
         // A rewrite keeps the user's own purpose, so the goal doesn't apply.
         if (draft == null) {
             // There's nothing to keep going yet.
-            val purpose = if (isOpener && goal == ReplyGoal.KEEP_IT_GOING) "start a conversation they'd enjoy" else goal.promptText
+            val purpose = when {
+                isOpener && goal == ReplyGoal.KEEP_IT_GOING -> "start a conversation they'd enjoy"
+                // How strong the flirting is comes from the spice instead.
+                goal == ReplyGoal.FLIRT && spice != ReplySpice.OFF -> "flirt"
+                else -> goal.promptText
+            }
             rules += "Goal: $purpose."
         }
         rules += if (customTone != null) {
@@ -116,6 +124,7 @@ internal object ReplyPrompt {
         } else {
             "Tone: ${tone.promptText}."
         }
+        rules += spiceRules(spice, isOpener = isOpener, isDraft = draft != null)
         if (freeTimes.isNotEmpty() && draft == null) {
             rules += "The user is free at these times: ${freeTimes.joinToString("; ")}. When a message suggests meeting, offer one or " +
                 "two of them, and never a time outside them. Don't list them all, and don't say or guess what the user does the rest of the time."
@@ -159,6 +168,9 @@ internal object ReplyPrompt {
                 "short facts in \"learnedFacts\" using only those category keys. Leave \"learnedFacts\" empty when " +
                 "nothing new is mentioned, and never guess sensitive traits."
         }
+        if (goal != ReplyGoal.END_KINDLY) {
+            rules += "If anything shows that the other person is under 18, write nothing: answer with an empty list."
+        }
         rules += "Answer only with JSON that matches the response schema."
 
         return ModelPrompt(
@@ -166,6 +178,40 @@ internal object ReplyPrompt {
             conversation = conversation,
             count = count,
             includeLearnedFacts = askLearn,
+        )
+    }
+
+    /**
+     * What [spice] asks for. Every level is for two adults, follows the other person's lead, and stays
+     * suggestive: Google's rules for Gemini don't allow sexually explicit messages.
+     */
+    private fun spiceRules(spice: ReplySpice, isOpener: Boolean, isDraft: Boolean): List<String> {
+        val level = when (spice) {
+            ReplySpice.OFF -> return emptyList()
+            ReplySpice.WARM_UP -> when {
+                isDraft -> "Spice: make it flirtier and more charged, with the same meaning."
+                isOpener ->
+                    "Spice: add a confident, flirty spark. They haven't written yet, so keep it light and say nothing sexual."
+                else ->
+                    "Spice: the user would like this chat to turn flirtier and more charged. Go one step further than it has so " +
+                        "far, such as a bolder compliment, a teasing line or a hint of what's on the user's mind, and make it " +
+                        "easy for the other person to play along or let it pass."
+            }
+            ReplySpice.HOT ->
+                if (isDraft) {
+                    "Spice: turn up the heat in how it's said, so it's bold, sensual and steamy with the same meaning."
+                } else {
+                    "Spice: this chat has turned hot and the user wants to keep it there. Write bold, sensual, steamy messages " +
+                        "that answer what the other person just said and build desire, tension and anticipation."
+                }
+        }
+        return listOf(
+            "$level This comes before the tone where the two disagree.",
+            "Stay suggestive, never graphic: hint at things rather than describe them, with no explicit sex acts, no names for " +
+                "intimate body parts and nothing crude.",
+            "Follow the other person's lead. If they've said no or not yet, changed the subject, or seem unsure or uncomfortable, " +
+                "drop the heat and write something warm that gives them room. Never pressure, guilt or demean them, and never " +
+                "write as if they've agreed to something they haven't.",
         )
     }
 

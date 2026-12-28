@@ -38,6 +38,27 @@ enum class ReplyTone(internal val promptText: String) {
     CUSTOM("natural"),
 }
 
+/**
+ * How much heat a reply carries, on top of its goal and tone (owner request, 2026-12-27). It stays
+ * suggestive at every level: Google doesn't allow Gemini to write sexually explicit messages.
+ */
+enum class ReplySpice {
+    OFF,
+
+    /** He'd like the chat to go that way: one step further than it has, easy to pick up or let pass. */
+    WARM_UP,
+
+    /** The chat is already there: bold and steamy. Needs something from the other person to answer. */
+    HOT,
+}
+
+/** Heat fits these goals. Clearing something up, calming things down and ending it kindly never get any. */
+val ReplyGoal.takesSpice: Boolean
+    get() = when (this) {
+        ReplyGoal.KEEP_IT_GOING, ReplyGoal.ASK_THEM_OUT, ReplyGoal.MAKE_PLANS, ReplyGoal.FLIRT -> true
+        ReplyGoal.CLARIFY, ReplyGoal.SMOOTH_THINGS_OVER, ReplyGoal.END_KINDLY -> false
+    }
+
 /** One message of the conversation. [toString] leaves the text out, so a conversation can't reach logs. */
 data class ConversationMessage(val speaker: Speaker, val text: String) {
     override fun toString(): String = "ConversationMessage(speaker=$speaker, ${text.length} characters)"
@@ -89,8 +110,11 @@ sealed interface ReplyOutcome {
     /** Gemini refused Parlance's request itself, or the model is gone: Parlance needs an update. */
     data object NeedsUpdate : ReplyOutcome
 
-    /** Gemini's safety filters declined this conversation. */
+    /** Gemini's safety filters declined this conversation, or Gemini wrote nothing for it. */
     data object Blocked : ReplyOutcome
+
+    /** The other person seems to be under 18, so only ending it kindly gets any ideas. Nothing was sent. */
+    data object Under18 : ReplyOutcome
 
     /** Gemini failed, or its answer couldn't be read or held no usable suggestion. */
     data object Unavailable : ReplyOutcome

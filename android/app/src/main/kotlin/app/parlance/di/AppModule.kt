@@ -1,8 +1,11 @@
 package app.parlance.di
 
 import android.content.Context
+import android.graphics.Bitmap
 import app.parlance.MainActivity
+import app.parlance.core.common.ChatSource
 import app.parlance.core.common.ConversationHandoff
+import app.parlance.core.common.ProfileHandoff
 import app.parlance.core.common.ReplyHandoff
 import app.parlance.core.common.StyleHandoff
 import app.parlance.core.gateway.WritingStyle
@@ -11,13 +14,17 @@ import app.parlance.core.keyboardprefs.KeyboardDecision
 import app.parlance.core.makeover.PhotoCategory
 import app.parlance.core.makeover.PhotoGap
 import app.parlance.feature.assist.BubblePrefs
+import app.parlance.feature.assist.PictureStack
 import app.parlance.feature.assist.ReplyScreenLauncher
+import app.parlance.feature.assist.ScreenPictures
 import app.parlance.feature.keyboard.KeyboardAppRules
 import app.parlance.feature.keyboardrules.KeyboardRules
 import app.parlance.feature.makeover.ProfilePhotoLineup
 import app.parlance.feature.makeover.ProfilePhotoSummary
 import app.parlance.feature.makeover.ProfilePhotos
 import app.parlance.feature.photos.LineupReader
+import app.parlance.feature.recording.LiveRecording
+import app.parlance.feature.recording.LiveStack
 import app.parlance.feature.voice.VoiceStyleSource
 import dagger.Module
 import dagger.Provides
@@ -39,6 +46,31 @@ object AppModule {
     @Provides
     @Singleton
     fun provideConversationHandoff(): ConversationHandoff = ConversationHandoff()
+
+    /** A profile read from a screen recording, for first messages on the reply screen: in memory only. */
+    @Provides
+    @Singleton
+    fun provideProfileHandoff(): ProfileHandoff = ProfileHandoff()
+
+    /** The bubble's pictures are checked on the recording screen, which opens beside the app like replies do. */
+    @Provides
+    fun provideScreenPictures(live: LiveRecording): ScreenPictures = object : ScreenPictures {
+        override fun begin(source: ChatSource): PictureStack = BubbleStack(live.begin(source))
+
+        override fun open(context: Context) = context.startActivity(MainActivity.checkPicturesIntent(context, beside = opensBeside(context)))
+    }
+
+    /** The recording screen's set of pictures, as the bubble knows it: neither module needs the other. */
+    private class BubbleStack(private val stack: LiveStack) : PictureStack {
+        override val count: Int get() = stack.count
+        override val isFull: Boolean get() = stack.isFull
+
+        override fun add(picture: Bitmap) = stack.add(picture)
+
+        override fun finish(): Boolean = stack.finish()
+
+        override fun cancel() = stack.cancel()
+    }
 
     /** His own messages from a screen recording, for Your style: in memory only. */
     @Provides

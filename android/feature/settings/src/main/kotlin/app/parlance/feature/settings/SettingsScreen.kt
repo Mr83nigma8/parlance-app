@@ -4,10 +4,11 @@ package app.parlance.feature.settings
 
 import android.content.ClipboardManager
 import android.content.Context
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -39,9 +40,9 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -103,6 +104,7 @@ object SettingsScreenTags {
     const val ASSIST = "settings_assist"
     const val BUBBLE_SWITCH = "settings_bubble_switch"
     const val BESIDE_SWITCH = "settings_beside_switch"
+    const val PICTURES_SWITCH = "settings_pictures_switch"
     const val LOCK_SWITCH = "settings_lock_switch"
     const val BUBBLE_STATUS = "settings_bubble_status"
     const val SCREEN_READING_STATUS = "settings_screen_reading_status"
@@ -180,6 +182,7 @@ fun SettingsScreen(
             onChooseMainKeyboard = viewModel::onChooseMainKeyboard,
             onBubbleOnChange = viewModel::onBubbleOnChange,
             onOpensBesideChange = viewModel::onOpensBesideChange,
+            onTakesPicturesChange = viewModel::onTakesPicturesChange,
             onOpenScreenReading = { openScreenReadingSettings(context) },
             onLockChange = viewModel::onLockChange,
             onOpenAppInfo = { openAppInfo(context) },
@@ -214,6 +217,7 @@ private class SettingsActions(
     val onChooseMainKeyboard: (String) -> Unit,
     val onBubbleOnChange: (Boolean) -> Unit,
     val onOpensBesideChange: (Boolean) -> Unit,
+    val onTakesPicturesChange: (Boolean) -> Unit,
     val onOpenScreenReading: () -> Unit,
     val onLockChange: (Boolean) -> Unit,
     val onOpenAppInfo: () -> Unit,
@@ -505,22 +509,7 @@ private fun AssistSection(assist: AssistSettings, actions: SettingsActions) {
     ) {
         Text(stringResource(R.string.settings_assist_title), style = MaterialTheme.typography.titleMedium)
         Text(stringResource(R.string.settings_assist_explainer), style = MaterialTheme.typography.bodyMedium)
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .toggleable(value = assist.bubbleOn, role = Role.Switch, onValueChange = actions.onBubbleOnChange)
-                .heightIn(min = 48.dp)
-                .padding(vertical = 4.dp)
-                .testTag(SettingsScreenTags.BUBBLE_SWITCH),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = stringResource(R.string.settings_assist_bubble_switch),
-                style = MaterialTheme.typography.bodyLarge,
-                modifier = Modifier.weight(1f),
-            )
-            Switch(checked = assist.bubbleOn, onCheckedChange = null)
-        }
+        SwitchRow(R.string.settings_assist_bubble_switch, assist.bubbleOn, actions.onBubbleOnChange, SettingsScreenTags.BUBBLE_SWITCH)
         Text(
             text = stringResource(
                 when {
@@ -532,22 +521,12 @@ private fun AssistSection(assist: AssistSettings, actions: SettingsActions) {
             style = MaterialTheme.typography.bodyMedium,
             modifier = Modifier.testTag(SettingsScreenTags.BUBBLE_STATUS),
         )
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .toggleable(value = assist.opensBesideChat, role = Role.Switch, onValueChange = actions.onOpensBesideChange)
-                .heightIn(min = 48.dp)
-                .padding(vertical = 4.dp)
-                .testTag(SettingsScreenTags.BESIDE_SWITCH),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = stringResource(R.string.settings_assist_beside_switch),
-                style = MaterialTheme.typography.bodyLarge,
-                modifier = Modifier.weight(1f),
-            )
-            Switch(checked = assist.opensBesideChat, onCheckedChange = null)
-        }
+        SwitchRow(R.string.settings_assist_pictures_switch, assist.takesPictures, actions.onTakesPicturesChange, SettingsScreenTags.PICTURES_SWITCH)
+        Text(
+            text = stringResource(if (assist.takesPictures) R.string.settings_assist_pictures_on else R.string.settings_assist_pictures_off),
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        SwitchRow(R.string.settings_assist_beside_switch, assist.opensBesideChat, actions.onOpensBesideChange, SettingsScreenTags.BESIDE_SWITCH)
         Text(stringResource(R.string.settings_assist_beside_note), style = MaterialTheme.typography.bodyMedium)
 
         Text(stringResource(R.string.settings_assist_reading_title), style = MaterialTheme.typography.titleSmall)
@@ -579,6 +558,22 @@ private fun AssistSection(assist: AssistSettings, actions: SettingsActions) {
                 Text(stringResource(R.string.settings_assist_open_top))
             }
         }
+    }
+}
+
+@Composable
+private fun SwitchRow(@StringRes text: Int, on: Boolean, onChange: (Boolean) -> Unit, tag: String) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .toggleable(value = on, role = Role.Switch, onValueChange = onChange)
+            .heightIn(min = 48.dp)
+            .padding(vertical = 4.dp)
+            .testTag(tag),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(text = stringResource(text), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+        Switch(checked = on, onCheckedChange = null)
     }
 }
 

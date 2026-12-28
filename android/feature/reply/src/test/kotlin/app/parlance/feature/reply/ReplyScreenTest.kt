@@ -204,7 +204,7 @@ class ReplyScreenTest {
                 "Gemini says your key is out of quota or credit, or billing isn't set up for it. Check aistudio.google.com/billing, or try again later.",
             ReplyOutcome.NoConnection to "Couldn't reach Gemini. Check your internet connection and try again.",
             ReplyOutcome.NeedsUpdate to "Gemini refused Parlance's request, so Parlance needs an update. Tell Claude what happened.",
-            ReplyOutcome.Blocked to "Gemini's safety filters wouldn't suggest replies for this conversation.",
+            ReplyOutcome.Blocked to "Gemini wouldn't suggest replies for this conversation.",
             ReplyOutcome.Unavailable to "Reply ideas aren't available right now. Try again in a moment.",
         )
 

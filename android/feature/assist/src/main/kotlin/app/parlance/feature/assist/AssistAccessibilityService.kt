@@ -14,8 +14,9 @@ import java.lang.ref.WeakReference
 /**
  * Parlance Assist's screen reader, ported from the prototype (`prototypes/assist-capture`). It asks
  * Android for no events at all (res/xml/assist_accessibility_service.xml), so nothing reaches it in
- * the background: it reads the screen only when the bubble is tapped, through [readFocusedScreen]. It
- * never logs or stores what it reads.
+ * the background: it reads the screen only when the bubble is tapped, through [readFocusedScreen], and
+ * [AccessibilityCamera] takes pictures only from one tap to the next. It never logs or stores what it
+ * reads.
  */
 class AssistAccessibilityService : AccessibilityService() {
 
@@ -41,6 +42,7 @@ class AssistAccessibilityService : AccessibilityService() {
     }
 
     private fun disconnect() {
+        BubblePictures.cancel()
         if (connected?.get() === this) connected = null
     }
 
@@ -53,10 +55,39 @@ class AssistAccessibilityService : AccessibilityService() {
         // Start from fresh nodes: the service gets no events, so a cached tree could be stale.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) clearCache()
         val root = focusedAppRoot() ?: return null
+        return ScreenRead(sourceOf(root), NodeSnapshot.of(root))
+    }
+
+    private fun sourceOf(root: AccessibilityNodeInfo): ChatSource {
         val app = root.packageName?.toString().orEmpty()
         val site = if (BrowserSites.isBrowser(app)) siteIn(root, app) else null
-        return ScreenRead(ChatSource(app, site, appName(app)), NodeSnapshot.of(root))
+        return ChatSource(app, site, appName(app))
     }
+
+    /** The window of the app in use, for pictures of it, and which app (and website) it is. Off the main thread. */
+    internal fun appInFront(): Pair<AppWindow, ChatSource>? {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) clearCache()
+        val root = focusedAppRoot() ?: return null
+        val source = sourceOf(root)
+        val bounds = Rect().also(root::getBoundsInScreen)
+        return AppWindow(root.windowId, source.app, bounds.toBox(), inFront = true) to source
+    }
+
+    /**
+     * Where [known]'s app is now: the window he's using when that's another one of the same app, such as a
+     * photo he opened, or else [known] itself. Null when it's no longer on screen. Off the main thread.
+     */
+    internal fun windowNow(known: AppWindow): AppWindow? {
+        val apps = windows.filter { it.type == AccessibilityWindowInfo.TYPE_APPLICATION }
+        val used = apps.firstOrNull { it.isFocused } ?: apps.firstOrNull { it.isActive }
+        val window = used?.takeIf { it.id == known.id || it.root?.packageName?.toString() == known.app }
+            ?: apps.firstOrNull { it.id == known.id }
+            ?: return null
+        val bounds = Rect().also(window::getBoundsInScreen)
+        return AppWindow(window.id, known.app, bounds.toBox(), inFront = window == used)
+    }
+
+    private fun Rect.toBox() = Box(left, top, right, bottom)
 
     /**
      * The website open in browser [app]: the domain in its address bar, read only while nobody is

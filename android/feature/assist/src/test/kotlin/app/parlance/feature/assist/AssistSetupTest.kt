@@ -70,6 +70,17 @@ class AssistSetupTest {
     }
 
     @Test
+    fun theBubbleTakesPicturesUntilHeWantsOnlyTheWords() {
+        assertTrue(setup.takesPictures())
+
+        setup.setTakesPictures(false)
+
+        assertFalse(setup.takesPictures())
+        assertEquals(mapOf("words_only" to true), app.getSharedPreferences("assist_bubble", Context.MODE_PRIVATE).all)
+        assertFalse("Without screen reading there's nothing to take them with", BubblePictures.canTake(app))
+    }
+
+    @Test
     fun theSettingsButtonsOpenThePhonesScreens() {
         assertTrue(openScreenReadingSettings(app))
         assertEquals(Settings.ACTION_ACCESSIBILITY_SETTINGS, shadowOf(app).nextStartedActivity.action)

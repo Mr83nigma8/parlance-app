@@ -69,7 +69,11 @@ object RecordingTags {
     const val CANCEL = "recording_cancel"
     const val FRAMES = "recording_frames"
     const val READ_CHAT = "recording_read_chat"
+    const val FIRST_MESSAGES = "recording_first_messages"
     const val BUILD_PROFILE = "recording_build_profile"
+    const val SOMEONE_NEW = "recording_someone_new"
+    const val NEW_NAME = "recording_new_name"
+    const val ADD_PERSON = "recording_add_person"
     const val SAVE_TO_GALLERY = "recording_save_to_gallery"
     const val START_OVER = "recording_start_over"
     const val USE_CHAT = "recording_use_chat"
@@ -92,12 +96,14 @@ object RecordingTags {
 
 /**
  * Adds a screen recording (issue #118): choose a video, check the frames the phone picked, then read
- * the chat in it, get suggested details for one person, or save the frames to the gallery. Every
+ * the chat in it, get first messages about a profile, get suggested details for one person, or save
+ * the frames to the gallery. The pictures Parlance's bubble took open here too, ready to check. Every
  * step scrolls as a whole, so it works on the Galaxy Z Fold8's cover screen, upright or sideways,
  * and the frames spread over more columns on the inner screen.
  *
  * @param personId the person whose page it was opened from, or null.
- * @param onChatReady the chat is waiting in the hand-off: open the reply screen, or go back to Your style.
+ * @param onChatReady the chat or profile is waiting in its hand-off: open the reply screen, or go back
+ *   to Your style.
  * @param forStyle opened from Your style, to learn from his side of a whole conversation.
  */
 @Composable
@@ -111,6 +117,7 @@ fun RecordingScreen(
     viewModel: RecordingViewModel = hiltViewModel(),
 ) {
     LaunchedEffect(viewModel) { viewModel.open(personId, forStyle) }
+    LaunchedEffect(viewModel.handedOver) { if (viewModel.handedOver) onChatReady() }
     // Android's photo picker, showing videos only: Parlance gets the chosen one and nothing else.
     val picker = rememberLauncherForActivityResult(remember { ActivityResultContracts.PickVisualMedia() }) { viewModel.onPicked(it) }
     val choose = {
@@ -161,6 +168,7 @@ fun RecordingScreen(
                 }
             }
             RecordingStep.CHOOSE_PERSON -> Page { ChoosePersonStep(viewModel) }
+            RecordingStep.NEW_PERSON -> Page { NewPersonStep(viewModel) }
             RecordingStep.DETAILS -> Page { DetailsStep(viewModel, onDone = onBack) }
         }
     }
@@ -252,8 +260,9 @@ private fun ReviewStep(viewModel: RecordingViewModel, onOpenSettings: () -> Unit
                 val name = viewModel.person?.name
                 val requests = if (viewModel.forPerson) viewModel.profileRequests else viewModel.chatRequests
                 if (requests > 0) {
+                    val uses = pluralStringResource(R.plurals.recording_requests, requests, requests, viewModel.requestsLeft)
                     Text(
-                        text = pluralStringResource(R.plurals.recording_requests, requests, requests, viewModel.requestsLeft),
+                        text = if (viewModel.forStyle) uses else "$uses ${stringResource(R.string.recording_requests_more)}",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -264,6 +273,7 @@ private fun ReviewStep(viewModel: RecordingViewModel, onOpenSettings: () -> Unit
                             Text(stringResource(R.string.recording_read_chat))
                         }
                         if (!viewModel.forStyle) {
+                            FirstMessagesButton(viewModel, enabled = ticked > 0)
                             OutlinedButton(
                                 onClick = viewModel::onBuildProfile,
                                 enabled = ticked > 0,
@@ -286,6 +296,7 @@ private fun ReviewStep(viewModel: RecordingViewModel, onOpenSettings: () -> Unit
                                 },
                             )
                         }
+                        FirstMessagesButton(viewModel, enabled = ticked > 0 && name != null)
                     }
                     OutlinedButton(
                         onClick = viewModel::onSaveToGallery,
@@ -294,8 +305,10 @@ private fun ReviewStep(viewModel: RecordingViewModel, onOpenSettings: () -> Unit
                     ) {
                         Text(stringResource(R.string.recording_save_to_gallery))
                     }
-                    TextButton(onClick = viewModel::onStartOver, modifier = Modifier.testTag(RecordingTags.START_OVER)) {
-                        Text(stringResource(R.string.recording_start_over))
+                    if (!viewModel.fromBubble) {
+                        TextButton(onClick = viewModel::onStartOver, modifier = Modifier.testTag(RecordingTags.START_OVER)) {
+                            Text(stringResource(R.string.recording_start_over))
+                        }
                     }
                 }
                 Text(
@@ -308,6 +321,14 @@ private fun ReviewStep(viewModel: RecordingViewModel, onOpenSettings: () -> Unit
         items(count = viewModel.frames.size) { index ->
             FrameCard(index, viewModel.frames[index], ticked = index in viewModel.ticked, onTick = { viewModel.onTick(index) })
         }
+    }
+}
+
+/** What he'd say first to the person in these pictures, written in Reply ideas. */
+@Composable
+private fun FirstMessagesButton(viewModel: RecordingViewModel, enabled: Boolean) {
+    Button(onClick = viewModel::onWriteFirstMessages, enabled = enabled, modifier = Modifier.testTag(RecordingTags.FIRST_MESSAGES)) {
+        Text(stringResource(R.string.recording_first_messages))
     }
 }
 
@@ -406,10 +427,10 @@ private fun StyleReadyStep(viewModel: RecordingViewModel, onLearn: () -> Unit) {
 
 @Composable
 private fun ChoosePersonStep(viewModel: RecordingViewModel) {
-    Text(
-        text = stringResource(if (viewModel.people.isEmpty()) R.string.recording_no_people else R.string.recording_choose_person),
-        style = MaterialTheme.typography.titleMedium,
-    )
+    Text(text = stringResource(R.string.recording_choose_person), style = MaterialTheme.typography.titleMedium)
+    Button(onClick = viewModel::onSomeoneNew, modifier = Modifier.fillMaxWidth().testTag(RecordingTags.SOMEONE_NEW)) {
+        Text(stringResource(R.string.recording_someone_new))
+    }
     viewModel.people.forEach { person ->
         OutlinedButton(
             onClick = { viewModel.onChoosePerson(person.id) },
@@ -420,10 +441,37 @@ private fun ChoosePersonStep(viewModel: RecordingViewModel) {
     }
 }
 
+/** The pictures have been read, and this is who they're about: check the name before they're added. */
+@Composable
+private fun NewPersonStep(viewModel: RecordingViewModel) {
+    Text(text = stringResource(R.string.recording_new_person), style = MaterialTheme.typography.titleMedium)
+    OutlinedTextField(
+        value = viewModel.newName,
+        onValueChange = viewModel::onNewNameChange,
+        label = { Text(stringResource(R.string.recording_new_name)) },
+        singleLine = true,
+        modifier = Modifier.fillMaxWidth().testTag(RecordingTags.NEW_NAME),
+    )
+    viewModel.notice?.let { NoticeText(it) }
+    Button(
+        onClick = viewModel::onAddPerson,
+        enabled = viewModel.newName.isNotBlank() && !viewModel.addingPerson,
+        modifier = Modifier.testTag(RecordingTags.ADD_PERSON),
+    ) {
+        Text(stringResource(R.string.recording_add_person))
+    }
+    Text(
+        text = stringResource(R.string.recording_new_person_note),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}
+
 @Composable
 private fun DetailsStep(viewModel: RecordingViewModel, onDone: () -> Unit) {
     val name = viewModel.person?.name.orEmpty()
     Text(text = stringResource(R.string.recording_details_title, name), style = MaterialTheme.typography.titleMedium)
+    viewModel.notice?.let { NoticeText(it) }
     Text(text = stringResource(R.string.recording_details_note), style = MaterialTheme.typography.bodyMedium)
     Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.testTag(RecordingTags.DETAILS)) {
         viewModel.details.filter { it.status != DetailStatus.DISMISSED }.forEach { DetailCard(it, name, viewModel) }
@@ -521,7 +569,8 @@ private fun DetailActions(detail: DetailOffer, person: String, viewModel: Record
 
 @Composable
 private fun NoticeText(notice: RecordingNotice) {
-    val good = notice is RecordingNotice.Saved && notice.saved == notice.asked
+    val good = notice is RecordingNotice.Added || notice is RecordingNotice.AlreadyInPeople ||
+        (notice is RecordingNotice.Saved && notice.saved == notice.asked)
     Text(
         text = when (notice) {
             RecordingNotice.TooLong -> stringResource(R.string.recording_too_long)
@@ -530,10 +579,13 @@ private fun NoticeText(notice: RecordingNotice) {
             RecordingNotice.Unreadable -> stringResource(R.string.recording_unreadable)
             RecordingNotice.NoPicker -> stringResource(R.string.recording_no_picker)
             RecordingNotice.NoMessages -> stringResource(R.string.recording_no_messages)
+            RecordingNotice.NoMessagesForStyle -> stringResource(R.string.recording_no_messages_style)
             RecordingNotice.NoDetails -> stringResource(R.string.recording_no_details)
             RecordingNotice.NothingNew -> stringResource(R.string.recording_nothing_new)
             RecordingNotice.Under18 -> stringResource(R.string.recording_under_18)
             RecordingNotice.VaultUnavailable -> stringResource(R.string.recording_vault_unavailable)
+            is RecordingNotice.Added -> stringResource(R.string.recording_added, notice.name)
+            is RecordingNotice.AlreadyInPeople -> stringResource(R.string.recording_already_in_people, notice.name)
             is RecordingNotice.Saved ->
                 if (good) {
                     pluralStringResource(R.plurals.recording_saved, notice.saved, notice.saved)

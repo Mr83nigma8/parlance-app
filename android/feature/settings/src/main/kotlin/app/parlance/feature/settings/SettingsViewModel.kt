@@ -69,6 +69,8 @@ data class AssistSettings(
     val bubbleShowing: Boolean,
     /** While the phone is unfolded, Reply ideas opens beside the chat. */
     val opensBesideChat: Boolean,
+    /** A tap on the bubble takes pictures while he scrolls, rather than reading the words on screen once. */
+    val takesPictures: Boolean,
 )
 
 /**
@@ -384,6 +386,12 @@ class SettingsViewModel @Inject constructor(
         assist = readAssist()
     }
 
+    /** Has the bubble take pictures while he scrolls, or only read the words on screen. Only that choice is stored. */
+    fun onTakesPicturesChange(pictures: Boolean) {
+        assistSetup.setTakesPictures(pictures)
+        assist = readAssist()
+    }
+
     /** Turns the bubble on or off. Only that choice is stored. */
     fun onBubbleOnChange(on: Boolean) {
         assistSetup.setBubbleOn(on)
@@ -415,6 +423,7 @@ class SettingsViewModel @Inject constructor(
         bubbleOn = assistSetup.isBubbleOn(),
         bubbleShowing = assistSetup.isBubbleShowing(),
         opensBesideChat = assistSetup.opensBesideChat(),
+        takesPictures = assistSetup.takesPictures(),
     )
 
     private suspend fun readKey(): KeyStatus = when (val stored = keyStore.storedKey()) {

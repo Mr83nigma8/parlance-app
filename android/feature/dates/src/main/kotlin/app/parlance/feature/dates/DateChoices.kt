@@ -27,6 +27,7 @@ import app.parlance.core.dates.Stage
 import app.parlance.core.dates.TimeWindow
 import app.parlance.core.dates.Weather
 import app.parlance.core.model.FactCategory
+import app.parlance.core.model.ListedApps
 import app.parlance.core.model.Provenance
 import java.time.LocalTime
 
@@ -55,7 +56,7 @@ internal fun Choice(text: String, selected: Boolean, onClick: () -> Unit) {
 internal fun DatePerson.label(): String {
     val name = connection.displayName
     return when {
-        link != null -> stringResource(R.string.dates_handle, name, link.handle, link.channel.key)
+        link != null -> stringResource(R.string.dates_handle, name, link.handle, ListedApps.shortName(link.channel))
         number != null -> stringResource(R.string.dates_duplicate, name, number)
         else -> name
     }

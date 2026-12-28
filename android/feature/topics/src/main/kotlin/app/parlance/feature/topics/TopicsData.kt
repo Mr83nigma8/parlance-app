@@ -5,6 +5,7 @@ import app.parlance.core.model.Connection
 import app.parlance.core.model.ConnectionId
 import app.parlance.core.model.Fact
 import app.parlance.core.model.FactCategory
+import app.parlance.core.model.ListedApps
 import app.parlance.core.model.Provenance
 import app.parlance.core.topics.TopicBank
 import app.parlance.core.vault.ConnectionNotFoundException
@@ -44,7 +45,7 @@ internal data class TopicPerson(
 
     fun displayLabel(): String {
         val name = connection.displayName
-        val handle = confirmedLink?.let { "${it.handle} · ${it.channel}" }
+        val handle = confirmedLink?.let { "${it.handle} · ${ListedApps.shortName(it.channel)}" }
         return when {
             handle != null -> "$name ($handle)"
             duplicateNumber != null -> "$name #$duplicateNumber"

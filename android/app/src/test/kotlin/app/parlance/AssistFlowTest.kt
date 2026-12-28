@@ -4,9 +4,14 @@ import android.app.Application
 import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ActivityScenario
@@ -14,12 +19,15 @@ import app.parlance.core.common.CaptureMethod
 import app.parlance.core.common.CapturedConversation
 import app.parlance.core.common.CapturedMessage
 import app.parlance.core.common.CapturedSender
+import app.parlance.core.common.ChatSource
 import app.parlance.feature.assist.AssistAccessibilityService
 import app.parlance.feature.assist.BubblePrefs
 import app.parlance.feature.assist.ScreenshotConsentActivity
 import app.parlance.feature.assist.di.AssistDependencies
+import app.parlance.feature.recording.RecordingTags
 import app.parlance.feature.reply.ReplyScreenTags
 import dagger.hilt.android.EntryPointAccessors
+import kotlin.random.Random
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -32,6 +40,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.xmlpull.v1.XmlPullParser
 
 /**
  * Parlance Assist in the app (issue #47): the bubble's chat reaches the reply screen through the
@@ -92,6 +101,44 @@ class AssistFlowTest {
         assertNull(opened.data)
     }
 
+    private fun takePictures(count: Int) {
+        val stack = dependencies.screenPictures().begin(ChatSource("com.android.chrome", site = "example.com"))
+        repeat(count) { number ->
+            // TEST DATA: stripes, different in every picture.
+            val picture = Bitmap.createBitmap(270, 600, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(picture)
+            val random = Random(number)
+            for (y in 0 until 600 step 20) {
+                canvas.drawRect(0f, y.toFloat(), 270f, y + 20f, Paint().apply { color = Color.rgb(random.nextInt(256), random.nextInt(256), random.nextInt(256)) })
+            }
+            stack.add(picture)
+        }
+        assertTrue(stack.finish())
+    }
+
+    /** The bubble's pictures open like a recording he adds himself (owner request, 2026-12-27). */
+    @Test
+    fun theBubblesPicturesOpenReadyToCheckAndTheIntentCarriesNone() {
+        takePictures(3)
+        startedActivities()
+
+        dependencies.screenPictures().open(context)
+
+        val opened = startedActivities().single()
+        assertEquals(ComponentName(context, MainActivity::class.java), opened.component)
+        assertEquals(MainActivity.ACTION_CHECK_PICTURES, opened.action)
+        assertNull(opened.extras)
+        assertNull(opened.data)
+        ActivityScenario.launch<MainActivity>(Intent(context, MainActivity::class.java).setAction(MainActivity.ACTION_CHECK_PICTURES)).use {
+            composeRule.waitForIdle()
+            composeRule.onNodeWithText("3 of 3 pictures ticked").assertExists()
+            composeRule.onNodeWithTag(RecordingTags.READ_CHAT).assertExists()
+            composeRule.onNodeWithTag(RecordingTags.FIRST_MESSAGES).assertExists()
+            composeRule.onNodeWithTag(RecordingTags.BUILD_PROFILE).assertExists()
+            composeRule.onNodeWithTag(RecordingTags.SAVE_TO_GALLERY).assertExists()
+        }
+    }
+
     private fun openedBeside(): Boolean {
         startedActivities()
         dependencies.replyScreenLauncher().open(context)
@@ -143,6 +190,10 @@ class AssistFlowTest {
         )
         assertEquals("android.permission.BIND_ACCESSIBILITY_SERVICE", reader.permission)
         assertTrue(reader.metaData.getInt("android.accessibilityservice") != 0)
+        // The bubble's pictures need this, and Android reads it from here.
+        val abilities = context.resources.getXml(reader.metaData.getInt("android.accessibilityservice"))
+        do { val event = abilities.next() } while (event != XmlPullParser.START_TAG)
+        assertTrue(abilities.getAttributeBooleanValue("http://schemas.android.com/apk/res/android", "canTakeScreenshot", false))
 
         @Suppress("DEPRECATION")
         val services = packageManager.getPackageInfo(context.packageName, PackageManager.GET_SERVICES).services.orEmpty()

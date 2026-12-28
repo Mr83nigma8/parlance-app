@@ -62,17 +62,20 @@
     <!-- Privacy. -->
     <!-- Parlance Assist: the bubble (issue #47). -->
     <string name="settings_assist_title">Parlance bubble</string>
-    <string name="settings_assist_explainer">Tap the bubble while a chat is open in another app. Parlance reads the chat on your screen at that moment and opens Reply ideas with it. It never reads in the background, never reads password fields or anything you\'re typing, and never saves what it reads. If it can\'t read the chat, it asks to read one screenshot instead.</string>
+    <string name="settings_assist_explainer">Open a chat or a profile in another app and tap the bubble. It looks at that app only, only when you tap it, and never saves what it sees.</string>
     <string name="settings_assist_bubble_switch">Show the bubble</string>
     <string name="settings_assist_bubble_on">The bubble is on. Drag it anywhere, or drop it on the ✕ at the bottom to turn it off.</string>
     <string name="settings_assist_bubble_needs_top">The bubble is on, but it can\'t show until you allow Appear on top (below).</string>
     <string name="settings_assist_bubble_off">The bubble is off.</string>
+    <string name="settings_assist_pictures_switch">Take pictures while you scroll</string>
+    <string name="settings_assist_pictures_on">Works like a screen recording: tap the bubble, scroll through it slowly, then tap Done on the bubble. Check the pictures, then read the chat, get first messages or save details. The pictures stay on your phone until you choose.</string>
+    <string name="settings_assist_pictures_off">The bubble reads only the words on the screen at that moment, and opens Reply ideas with them.</string>
     <string name="settings_assist_beside_switch">Open beside the chat</string>
-    <string name="settings_assist_beside_note">With the phone unfolded, Reply ideas shares the screen with your chat, so you see both. On the cover screen it always opens full screen.</string>
+    <string name="settings_assist_beside_note">With the phone unfolded, Parlance shares the screen with your chat, so you see both. On the cover screen it always opens full screen.</string>
     <string name="settings_assist_reading_title">Screen reading</string>
     <string name="settings_assist_reading_on">Screen reading is on.</string>
     <string name="settings_assist_reading_off">Screen reading is off. Until it\'s on, the bubble reads a screenshot instead, and Android asks you first every time.</string>
-    <string name="settings_assist_reading_steps">To turn it on, tap Open accessibility settings, then Installed apps, then Parlance Assist, and turn it on. Android warns that the app can see your screen: it shows that warning for every accessibility app. Parlance reads only when you tap the bubble.</string>
+    <string name="settings_assist_reading_steps">To turn it on, tap Open accessibility settings, then Installed apps, then Parlance Assist, and turn it on. Android warns that the app can see your screen: it shows that warning for every accessibility app. Parlance looks only when you tap the bubble.</string>
     <string name="settings_assist_open_reading">Open accessibility settings</string>
     <string name="settings_assist_restricted_steps">If Android says Restricted setting (because Parlance was installed from a file), tap OK, come back here and tap Open App info. Tap ⋮ at the top right, then Allow restricted settings, and confirm with your fingerprint or PIN. Then turn on Parlance Assist again.</string>
     <string name="settings_assist_open_app_info">Open App info</string>

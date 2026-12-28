@@ -37,7 +37,10 @@ class AssistPrivacyTest {
 
     @Test
     fun theAssistCodeIsChecked() {
-        val expected = listOf("AssistAccessibilityService.kt", "AssistReader.kt", "BubbleController.kt", "NodeSnapshot.kt", "ScreenCaptureService.kt")
+        val expected = listOf(
+            "AccessibilityCamera.kt", "AssistAccessibilityService.kt", "AssistReader.kt", "BubbleController.kt", "BubblePictures.kt",
+            "NodeSnapshot.kt", "PictureRun.kt", "ScreenCaptureService.kt",
+        )
         assertTrue(sources.keys.toString(), sources.keys.containsAll(expected))
     }
 
@@ -68,11 +71,11 @@ class AssistPrivacyTest {
     }
 
     @Test
-    fun onlyTheBubblesTwoSwitchesAndChatAreasAreStored() {
+    fun onlyTheBubblesThreeSwitchesAndChatAreasAreStored() {
         val storage = Regex("""getSharedPreferences|FileOutputStream|openFileOutput|\.edit\(|DataStore|openOrCreateDatabase|\bRoom\b""")
         assertEquals(listOf("BubblePrefs.kt", "ChatFrameStore.kt"), filesMentioning(storage))
         fun writes(file: String) = Regex("""\.put\w+\(([^)]*\)?)\)""").findAll(sources.getValue(file)).map { it.groupValues[1] }.toList()
-        assertEquals(listOf("HIDDEN, hidden", "FULL_SCREEN, !beside"), writes("BubblePrefs.kt"))
+        assertEquals(listOf("HIDDEN, hidden", "FULL_SCREEN, !beside", "WORDS_ONLY, !pictures"), writes("BubblePrefs.kt"))
         // A chat area: its key (the screen, and the app's package or the website's domain) and the rectangle (issue #61).
         assertEquals(listOf("key.storageName, frame.encode()"), writes("ChatFrameStore.kt"))
     }
@@ -114,6 +117,22 @@ class AssistPrivacyTest {
         )
     }
 
+    /** Pictures of another app start only with his tap on the bubble, and only one place can take them. */
+    @Test
+    fun picturesAreTakenOnlyFromOneTapToTheNext() {
+        assertEquals(listOf("AccessibilityCamera.kt"), filesMentioning(Regex("""takeScreenshot""")))
+        fun callers(call: String) = sources.filterValues { call in it }.keys.sorted()
+        assertEquals(listOf("BubblePictures.kt"), callers("AccessibilityCamera(service"))
+        assertEquals("Only the bubble's own tap starts them", listOf("AssistReader.kt"), callers("BubblePictures.start("))
+        assertEquals(listOf("BubbleController.kt"), callers("AssistReader.readFromBubble("))
+        assertTrue("setOnClickListener { AssistReader.readFromBubble(ctx) }" in sources.getValue("BubbleController.kt"))
+        // Turning the bubble or screen reading off ends them.
+        assertEquals(
+            listOf("AssistAccessibilityService.kt", "AssistReader.kt", "AssistSetup.kt", "BubbleController.kt"),
+            callers("BubblePictures.cancel()"),
+        )
+    }
+
     @Test
     fun theReaderAsksForNoEventsAndCannotAct() {
         val config = xml("src/main/res/xml/assist_accessibility_service.xml")
@@ -121,8 +140,8 @@ class AssistPrivacyTest {
 
         assertFalse("No events in the background", "accessibilityEventTypes" in attributes)
         assertEquals("true", config.getAttributeNS(ANDROID, "canRetrieveWindowContent"))
-        // canRetrieveWindowContent is the only ability it asks for: no gestures, keys, screenshots or touch exploration.
-        assertEquals(setOf("canRetrieveWindowContent"), attributes.filter { it.startsWith("can") }.toSet())
+        // The only abilities it asks for (pictures: owner request, 2026-12-27): no gestures, keys or touch exploration.
+        assertEquals(setOf("canRetrieveWindowContent", "canTakeScreenshot"), attributes.filter { it.startsWith("can") }.toSet())
     }
 
     @Test

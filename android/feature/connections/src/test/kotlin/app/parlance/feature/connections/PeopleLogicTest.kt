@@ -5,6 +5,7 @@ import app.parlance.core.model.ChannelLink
 import app.parlance.core.model.ChannelLinkId
 import app.parlance.core.model.ConnectionId
 import app.parlance.core.model.FactCategory
+import app.parlance.core.model.ListedApps
 import java.time.Instant
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -73,6 +74,7 @@ class PeopleLogicTest {
     fun linkingOffersTextMessagesFirstThenNamedApps() {
         val choices = Platforms.choices
         assertEquals(Channel.SMS, choices.first())
+        assertEquals("SDC is the first app (owner request, 2026-12-27)", "SDC", Platforms.appName(choices[1]))
         assertEquals("No app is offered twice", choices.size, choices.toSet().size)
         choices.drop(1).forEach { assertNotNull("${it.key} has a name", Platforms.appName(it)) }
         assertEquals("Hinge", Platforms.appName(Channel("co.hinge.app")))
@@ -90,6 +92,9 @@ class PeopleLogicTest {
         assertEquals(Channel("com.whatsapp"), Platforms.channelForName("whatsapp"))
         assertEquals(Channel("com.pof.android"), Platforms.channelForName("Plenty of Fish"))
         assertEquals(Channel.SMS, Platforms.channelForName("SMS"))
+        for (typed in listOf("SDC", "sdc", " sdc.com ")) {
+            assertEquals(typed, ListedApps.SDC, Platforms.channelForName(typed))
+        }
         assertNull(Platforms.channelForName("   "))
         assertNull(Platforms.channelForName("!!!"))
     }

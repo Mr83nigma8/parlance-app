@@ -25,6 +25,23 @@ class ProfileFactsTest {
     }
 
     @Test
+    fun whatTwoPicturesBothShowGoesOnce() {
+        val facts = listOf(
+            detail(ProfileDetailKind.NAME, "TEST Robin"),
+            detail(ProfileDetailKind.BIO, "TEST Robin here. We love salsa nights!"),
+            detail(ProfileDetailKind.BIO, "TEST Robin here. We love salsa nights! Ask about our llama."),
+            detail(ProfileDetailKind.INTEREST, "Salsa nights"),
+            detail(ProfileDetailKind.HOBBY, "Salsa"),
+            detail(ProfileDetailKind.HOBBY, "TEST pottery"),
+        ).toProfileFacts()
+
+        assertEquals(
+            listOf("TEST Robin", "TEST Robin here. We love salsa nights! Ask about our llama.", "TEST pottery"),
+            facts.map { it.text },
+        )
+    }
+
+    @Test
     fun aLongBioGoesAlongWhole() {
         val bio = List(120) { "word$it" }.joinToString(" ")
 

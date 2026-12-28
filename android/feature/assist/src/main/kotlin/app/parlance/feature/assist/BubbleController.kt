@@ -13,6 +13,10 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
+import android.text.SpannableString
+import android.text.Spanned
+import android.text.style.RelativeSizeSpan
+import android.util.TypedValue
 import android.view.Display
 import android.view.Gravity
 import android.view.MotionEvent
@@ -27,9 +31,10 @@ import kotlin.math.roundToInt
 /**
  * The floating bubble over other apps (Android's "Appear on top" permission), ported from the
  * prototype (`prototypes/assist-capture`).
- * Tap it: read the screen. Touch and hold it: choose the chat area (issue #61). Drag it: it
- * settles on the nearer edge. Drop it on the ✕ that appears at the bottom: it hides. Every fold,
- * unfold, rotation or display-size change puts it back fully on screen, on the same edge at the
+ * Tap it: take pictures while he scrolls, until he taps it again (see [BubblePictures]); it's gold and
+ * counts them meanwhile. Touch and hold it: choose the chat area (issue #61), or forget the pictures.
+ * Drag it: it settles on the nearer edge. Drop it on the ✕ that appears at the bottom: it hides. Every
+ * fold, unfold, rotation or display-size change puts it back fully on screen, on the same edge at the
  * same relative height. Main thread only.
  */
 @SuppressLint("StaticFieldLeak") // Holds the app's own overlay window context, never an activity.
@@ -42,6 +47,11 @@ object BubbleController {
     internal const val IDLE_ALPHA = 0.9f
     internal const val BUSY_ALPHA = 0.5f
     private const val TARGET_ALPHA = 0.8f
+    private const val LETTER_SP = 22f
+    private const val DONE_DP = 13f
+
+    /** The number, compared with the word under it. */
+    private const val NUMBER_SIZE = 1.4f
     private const val SETTLE_DELAY_MS = 400L
 
     private val main = Handler(Looper.getMainLooper())
@@ -92,13 +102,43 @@ object BubbleController {
 
     fun hideByUser(context: Context) {
         BubblePrefs.setHidden(context, true)
+        BubblePictures.cancel()
         remove()
     }
 
     fun setBusy(busy: Boolean) {
         val view = bubble ?: return
+        view.showLetter(if (busy) R.string.assist_bubble_busy else R.string.assist_bubble_letter)
         view.alpha = if (busy) BUSY_ALPHA else IDLE_ALPHA
-        view.setText(if (busy) R.string.assist_bubble_busy else R.string.assist_bubble_letter)
+    }
+
+    /** The bubble is taking pictures, [count] so far: gold, with the number above Done. */
+    fun setTaking(count: Int) {
+        bubble?.showTaking(count)
+    }
+
+    private fun TextView.showLetter(letter: Int) {
+        val style = bubbleStyle(context)
+        setText(letter)
+        textSize = LETTER_SP
+        setTextColor(style.letterColor)
+        (background as? GradientDrawable)?.setColor(style.fillColor)
+        contentDescription = context.getString(R.string.assist_bubble_description)
+    }
+
+    internal fun TextView.showTaking(count: Int) {
+        val style = bubbleStyle(context)
+        val number = count.toString()
+        text = SpannableString("$number\n${context.getString(R.string.assist_bubble_done)}").apply {
+            setSpan(RelativeSizeSpan(NUMBER_SIZE), 0, number.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        }
+        // Fixed in size, like the bubble, so it always fits. TalkBack reads the description instead.
+        setTextSize(TypedValue.COMPLEX_UNIT_DIP, DONE_DP)
+        // The other way round from its usual look, so it's clear that it's on.
+        setTextColor(style.fillColor)
+        (background as? GradientDrawable)?.setColor(style.outlineColor)
+        alpha = IDLE_ALPHA
+        contentDescription = context.resources.getQuantityString(R.plurals.assist_bubble_taking, count, count)
     }
 
     /** Hides the bubble while a screenshot is taken, so it isn't in the picture. */
@@ -207,7 +247,8 @@ object BubbleController {
             setText(R.string.assist_bubble_letter)
             gravity = Gravity.CENTER
             setTextColor(style.letterColor)
-            textSize = 22f
+            textSize = LETTER_SP
+            includeFontPadding = false
             typeface = Typeface.DEFAULT_BOLD
             background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL

@@ -114,6 +114,29 @@ class BubbleAppearanceTest {
         }
     }
 
+    @Test
+    @Config(qualifiers = COVER_PORTRAIT)
+    fun whileItTakesPicturesItsGoldAndCountsThem() {
+        val style = BubbleController.bubbleStyle(context)
+        val view = BubbleController.createBubble(context)
+        with(BubbleController) { view.showTaking(12) }
+
+        assertEquals("12\nDone", view.text.toString())
+        assertEquals(style.outlineColor, (view.background as GradientDrawable).color?.defaultColor)
+        assertTrue(contrast(view.currentTextColor, style.outlineColor) >= 4.5)
+        assertTrue(view.contentDescription.toString().contains("12 so far"))
+
+        // Both lines fit inside the circle, whatever the phone's text size.
+        val size = (BubbleController.BUBBLE_DP * context.resources.displayMetrics.density).roundToInt()
+        val exactly = View.MeasureSpec.makeMeasureSpec(size, View.MeasureSpec.EXACTLY)
+        view.measure(exactly, exactly)
+        view.layout(0, 0, size, size)
+        assertEquals(2, view.lineCount)
+        assertTrue("${view.layout.height} of $size", view.layout.height <= size * 0.8)
+        val widest = (0 until 2).maxOf { view.layout.getLineWidth(it) }
+        assertTrue("$widest of $size", widest <= size * 0.8)
+    }
+
     private fun checkRenderedBubbleOnCurrentScreen() {
         val density = context.resources.displayMetrics.density
         val expectedSize = (BubbleController.BUBBLE_DP * density).roundToInt()
