@@ -279,8 +279,18 @@ class PhoneCheckTest {
         see(By.pkg(APP).textContains("best chili in Austin"), 40_000)
         shot("words")
         tapText("Wrong or missing?")
-        // Android may ask first whether Parlance may see the screen.
-        see(By.pkg(APP).textContains("best chili in Austin"), 60_000)
+        // Android asks first whether Parlance may see the screen.
+        val yes = By.pkg("com.android.systemui").clazz("android.widget.Button").text(Pattern.compile("(?i)(share|start|next).*"))
+        device.wait(Until.findObject(By.text(Pattern.compile("(?i)(share )?(one app|a single app)"))), 15_000)?.let { choice ->
+            tap(choice)
+            Thread.sleep(1_500)
+            device.findObject(By.text(Pattern.compile("(?i)(share )?(your )?entire screen")))?.let(::tap)
+            Thread.sleep(1_500)
+        }
+        shot("words-android-asks")
+        device.wait(Until.findObject(yes), 10_000)?.let(::tap)
+        see(By.pkg(APP).textStartsWith("Read from a screenshot"), 60_000)
+        see(By.pkg(APP).textContains("chili in Austin"))
         shot("words-from-a-screenshot")
     }
 
