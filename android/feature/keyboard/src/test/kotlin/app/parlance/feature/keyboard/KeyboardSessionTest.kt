@@ -271,6 +271,6 @@ class KeyboardSessionTest {
 
     @Test
     fun thePanelStateNeverShowsTheReplyInText() {
-        assertEquals("Ready(notTaken=false)", PanelState.Ready(reply).toString())
+        assertEquals("Ready(1 of 1, notTaken=false)", PanelState.Ready(reply).toString())
     }
 }

@@ -32,6 +32,7 @@ import app.parlance.core.gateway.ReplyGoal
 import app.parlance.core.gateway.ReplySpice
 import app.parlance.core.gateway.ReplyTone
 import app.parlance.core.gateway.Speaker
+import app.parlance.core.gateway.takesSpice
 
 /**
  * The chat or profile Parlance just read, folded down to who it's with and the last thing said, so the
