@@ -1,12 +1,15 @@
 package app.parlance.feature.recording
 
 import android.graphics.Bitmap
+import android.graphics.Color
 import android.net.Uri
 import android.os.Looper
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.sqlite.driver.AndroidSQLiteDriver
+import app.parlance.core.common.ChatSource
 import app.parlance.core.common.ConversationHandoff
+import app.parlance.core.common.ProfileHandoff
 import app.parlance.core.common.StyleHandoff
 import app.parlance.core.gateway.CapRecord
 import app.parlance.core.gateway.CapStorage
@@ -27,6 +30,7 @@ import app.parlance.core.vault.UnencryptedVaultForTests
 import app.parlance.core.vault.unencryptedVaultForTests
 import java.time.Clock
 import java.util.UUID
+import kotlin.random.Random
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.runBlocking
 import org.robolectric.RuntimeEnvironment
@@ -38,10 +42,23 @@ internal val TEST_VIDEO: Uri = Uri.parse("content://test.recordings/1")
 internal fun testFrames(count: Int): List<RecordedFrame> =
     List(count) { RecordedFrame(ChatImage("image/jpeg", "TEST-FRAME-$it".toByteArray()), thumbnail(), gapBefore = it == 1) }
 
+/** TEST ONLY: a screen of coloured blocks, different for every [seed]. */
+internal fun madeUpScreen(seed: Int, width: Int = 540, height: Int = 1_200): Bitmap {
+    val random = Random(seed)
+    val picture = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+    val block = 30
+    val pixels = IntArray(width * height)
+    val colors = IntArray((width / block + 1) * (height / block + 1)) { Color.rgb(random.nextInt(256), random.nextInt(256), random.nextInt(256)) }
+    for (y in 0 until height) for (x in 0 until width) pixels[y * width + x] = colors[(y / block) * (width / block + 1) + x / block]
+    picture.setPixels(pixels, 0, width, 0, 0, width, height)
+    return picture
+}
+
 private fun thumbnail(): ImageBitmap = Bitmap.createBitmap(9, 16, Bitmap.Config.ARGB_8888).asImageBitmap()
 
+/** Which frames these are. The bubble's made-up screens don't carry a number, so they count from 0. */
 internal fun ScreenshotReading.frameNumbers(): List<Int> =
-    screenshots.map { String(it.single().bytes).substringAfterLast('-').toInt() }
+    screenshots.mapIndexed { index, frame -> String(frame.single().bytes).substringAfterLast("TEST-FRAME-", "").toIntOrNull() ?: index }
 
 /**
  * TEST FAKES around the recording screen's real logic, with X Vault's real logic on a plain
@@ -61,6 +78,8 @@ internal class RecordingTestWorld : AutoCloseable {
     val style = StyleHandoff()
     var limits: FrameLimits? = null
     val inbox = RecordingInbox()
+    val live = LiveRecording()
+    val profiles = ProfileHandoff()
     private var record: CapRecord? = null
 
     private val context = RuntimeEnvironment.getApplication()
@@ -119,7 +138,16 @@ internal class RecordingTestWorld : AutoCloseable {
             }
         },
         inbox = inbox,
+        live = live,
+        profiles = profiles,
     )
+
+    /** What the bubble leaves behind after a scroll through [source]: [count] different made-up screens. */
+    fun picturesFromTheBubble(count: Int, source: ChatSource = ChatSource("com.android.chrome", site = "sdc.com")) {
+        val stack = live.begin(source)
+        repeat(count) { stack.add(madeUpScreen(it)) }
+        check(stack.finish()) { "There should be pictures" }
+    }
 
     fun person(name: String): ConnectionId = runBlocking { vault.createConnection(name).id }
 

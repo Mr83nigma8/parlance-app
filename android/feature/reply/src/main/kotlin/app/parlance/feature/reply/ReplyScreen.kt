@@ -30,6 +30,8 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -57,6 +59,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -82,9 +85,11 @@ import app.parlance.core.gateway.ChatReadLimits
 import app.parlance.core.gateway.GeminiProblem
 import app.parlance.core.gateway.ReplyGoal
 import app.parlance.core.gateway.ReplyOutcome
+import app.parlance.core.gateway.ReplySpice
 import app.parlance.core.gateway.ReplySuggestion
 import app.parlance.core.gateway.ReplyTone
 import app.parlance.core.gateway.Speaker
+import app.parlance.core.gateway.takesSpice
 import app.parlance.core.model.ConnectionId
 import app.parlance.core.momentum.ChatMessage
 import app.parlance.core.momentum.NextStep
@@ -106,6 +111,8 @@ object ReplyScreenTags {
     const val FREE_TIMES = "reply_free_times"
     const val USE_GOAL = "reply_use_goal"
     const val CUSTOM_TONE = "reply_custom_tone"
+    const val SPICE_NOTE = "reply_spice_note"
+    const val MAKE_SPICIER = "reply_make_spicier"
     const val TOPIC = "reply_topic"
     const val FIND_PLAN = "reply_find_plan"
     const val FIND_DATES = "reply_find_dates"
@@ -203,6 +210,8 @@ object ReplyScreenTags {
     const val TEXT_IS_PROFILE = "reply_text_is_profile"
     const val TEXT_IS_CHAT = "reply_text_is_chat"
     const val PROFILE_SHOW_ALL = "reply_profile_show_all"
+
+    fun spice(spice: ReplySpice): String = "reply_spice_${spice.name}"
 
     fun removeProfileLine(index: Int): String = "reply_profile_remove_$index"
 
@@ -328,6 +337,9 @@ fun ReplyScreen(
         onGoalChange = viewModel::onGoalChange,
         onToneChange = viewModel::onToneChange,
         onCustomToneChange = viewModel::onCustomToneChange,
+        onSpiceChange = viewModel::onSpiceChange,
+        onMakeSpicier = viewModel::onMakeSpicier,
+        onIdeasInView = viewModel::onIdeasInView,
         onUseFreeTimes = viewModel::onUseFreeTimes,
         onCalendarDenied = viewModel::onCalendarDenied,
         onRemoveFreeTime = viewModel::onRemoveFreeTime,
@@ -405,6 +417,9 @@ private fun ReplyContent(
     onGoalChange: (ReplyGoal) -> Unit,
     onToneChange: (ReplyTone) -> Unit,
     onCustomToneChange: (String) -> Unit,
+    onSpiceChange: (ReplySpice) -> Unit,
+    onMakeSpicier: () -> Unit,
+    onIdeasInView: () -> Unit,
     onUseFreeTimes: () -> Unit,
     onCalendarDenied: () -> Unit,
     onRemoveFreeTime: (Int) -> Unit,
@@ -448,6 +463,14 @@ private fun ReplyContent(
     val snackbarHostState = remember { SnackbarHostState() }
     RemovalSnackbar(state.undoableRemoval, snackbarHostState, onUndoRemoval, onRemovalSettled)
     BackHandler(enabled = state.personPicker != null) { onPickerBack() }
+    // Asked for from somewhere else on the screen, or on another one: show the progress, then the ideas.
+    val ideas = remember { BringIntoViewRequester() }
+    LaunchedEffect(state.jumpToIdeas, state.isLoading) {
+        if (!state.jumpToIdeas) return@LaunchedEffect
+        withFrameNanos {}
+        ideas.bringIntoView()
+        if (!state.isLoading) onIdeasInView()
+    }
     // Safe drawing includes the on-screen keyboard, so the panes end above it and the focused
     // conversation field scrolls into view above the keyboard, on the cover and inner screens.
     Column(modifier = modifier.fillMaxSize().safeDrawingPadding()) {
@@ -535,6 +558,7 @@ private fun ReplyContent(
                             modifier = Modifier.fillMaxWidth().testTag(ReplyScreenTags.CUSTOM_TONE),
                         )
                     }
+                    if (state.goal.takesSpice) Spice(state, onSpiceChange)
                     val topic = state.topic
                     if (topic != null) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -591,8 +615,10 @@ private fun ReplyContent(
                     Results(
                         state = state,
                         showEmptyHint = paneLayout == PaneLayout.TWO_PANE,
+                        modifier = Modifier.bringIntoViewRequester(ideas),
                         onOpenSettings = onOpenSettings,
                         onRefreshIdeas = onGetReplies,
+                        onMakeSpicier = onMakeSpicier,
                         onCopy = onCopy,
                         onUseWithKeyboard = onUseWithKeyboard,
                         onOpenKeyboardList = onOpenKeyboardList,
@@ -612,7 +638,7 @@ private fun ReplyContent(
                         canRewrite = state.canRewrite,
                         rewriting = state.work == ChatWork.REWRITING,
                         rewrites = state.draftRewrites,
-                        problem = state.draftProblem?.let { problemText(it) },
+                        problem = state.draftProblem?.let { problemText(it, spicy = state.spiceUsed != ReplySpice.OFF) },
                         onRewrite = onRewriteDraft,
                         onUseRewrite = onUseRewrite,
                     )
@@ -973,6 +999,7 @@ private fun chatProblemText(notice: ChatNotice): String = when (notice) {
     ChatNotice.NothingFound -> stringResource(R.string.reply_read_nothing_found)
     ChatNotice.NoProfile -> stringResource(R.string.reply_read_no_profile)
     ChatNotice.NoMessages -> stringResource(R.string.reply_read_no_messages)
+    ChatNotice.Under18 -> stringResource(R.string.reply_read_under_18)
     is ChatNotice.Failed -> when (val problem = notice.problem) {
         GeminiProblem.NoKey -> stringResource(R.string.reply_read_problem_no_key)
         GeminiProblem.Blocked -> stringResource(R.string.reply_read_problem_blocked)
@@ -1284,6 +1311,26 @@ private fun Bubble(index: Int, message: ChatBubble, canRemove: Boolean, onSwitch
     }
 }
 
+/** How much heat the replies carry (owner request, 2026-12-27), and what each choice does. */
+@Composable
+private fun Spice(state: ReplyUiState, onChange: (ReplySpice) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        ChoiceGroup(R.string.reply_spice_title, ReplySpice.entries, state.spice, { it.labelRes() }, onChange, ReplyScreenTags::spice)
+        val note = when {
+            state.spiceUsed < state.spice -> R.string.reply_spice_note_first
+            state.spice == ReplySpice.WARM_UP -> R.string.reply_spice_note_warm_up
+            state.spice == ReplySpice.HOT -> R.string.reply_spice_note_hot
+            else -> R.string.reply_spice_note_off
+        }
+        Text(
+            text = stringResource(note),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.testTag(ReplyScreenTags.SPICE_NOTE),
+        )
+    }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun <T> ChoiceGroup(
@@ -1292,6 +1339,7 @@ private fun <T> ChoiceGroup(
     selected: T,
     label: (T) -> Int,
     onSelect: (T) -> Unit,
+    tag: ((T) -> String)? = null,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(stringResource(title), style = MaterialTheme.typography.titleMedium)
@@ -1301,6 +1349,7 @@ private fun <T> ChoiceGroup(
                     selected = option == selected,
                     onClick = { onSelect(option) },
                     label = { Text(stringResource(label(option))) },
+                    modifier = if (tag != null) Modifier.testTag(tag(option)) else Modifier,
                 )
             }
         }
@@ -1311,8 +1360,10 @@ private fun <T> ChoiceGroup(
 private fun Results(
     state: ReplyUiState,
     showEmptyHint: Boolean,
+    modifier: Modifier,
     onOpenSettings: () -> Unit,
     onRefreshIdeas: () -> Unit,
+    onMakeSpicier: () -> Unit,
     onCopy: (Int, String) -> Unit,
     onUseWithKeyboard: (Int) -> Unit,
     onOpenKeyboardList: () -> Unit,
@@ -1323,6 +1374,7 @@ private fun Results(
     val outcome = state.outcome
     when {
         state.isLoading -> Row(
+            modifier = modifier,
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -1336,7 +1388,7 @@ private fun Results(
             Text(stringResource(loadingText))
         }
 
-        outcome is ReplyOutcome.Suggestions -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        outcome is ReplyOutcome.Suggestions -> Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (state.ideasAreStale) {
                 StaleIdeasBanner(onRefresh = onRefreshIdeas, canSend = state.canAsk)
             }
@@ -1352,6 +1404,11 @@ private fun Results(
                 onOpenSettings = onOpenSettings,
                 onDismissSuggestionTip = onDismissSuggestionTip,
             )
+            if (state.canMakeSpicier) {
+                OutlinedButton(onClick = onMakeSpicier, modifier = Modifier.fillMaxWidth().testTag(ReplyScreenTags.MAKE_SPICIER)) {
+                    Text(stringResource(R.string.reply_make_spicier))
+                }
+            }
             val person = state.selectedPerson
             if (person != null && state.learnedFacts.isNotEmpty()) {
                 LearnedFactsSection(
@@ -1363,9 +1420,9 @@ private fun Results(
             }
         }
 
-        outcome != null -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        outcome != null -> Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
-                text = problemText(outcome),
+                text = problemText(outcome, spicy = state.spiceUsed != ReplySpice.OFF),
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.error,
                 modifier = Modifier.testTag(ReplyScreenTags.PROBLEM),
@@ -1387,9 +1444,9 @@ private fun Results(
     }
 }
 
-/** What went wrong, in plain words. */
+/** What went wrong, in plain words. [spicy]: some heat was asked for, which may be why Gemini said no. */
 @Composable
-private fun problemText(outcome: ReplyOutcome): String = when (outcome) {
+private fun problemText(outcome: ReplyOutcome, spicy: Boolean = false): String = when (outcome) {
     ReplyOutcome.NoKey -> stringResource(R.string.reply_problem_no_key)
     ReplyOutcome.KeyUnreadable -> stringResource(R.string.reply_problem_key_unreadable)
     ReplyOutcome.KeyRejected -> stringResource(R.string.reply_problem_key_rejected)
@@ -1398,7 +1455,8 @@ private fun problemText(outcome: ReplyOutcome): String = when (outcome) {
     ReplyOutcome.QuotaExhausted -> stringResource(R.string.reply_problem_quota)
     ReplyOutcome.NoConnection -> stringResource(R.string.reply_problem_no_connection)
     ReplyOutcome.NeedsUpdate -> stringResource(R.string.reply_problem_needs_update)
-    ReplyOutcome.Blocked -> stringResource(R.string.reply_problem_blocked)
+    ReplyOutcome.Blocked -> stringResource(if (spicy) R.string.reply_problem_blocked_spicy else R.string.reply_problem_blocked)
+    ReplyOutcome.Under18 -> stringResource(R.string.reply_problem_under_18)
     ReplyOutcome.Unavailable -> stringResource(R.string.reply_problem_unavailable)
     // Suggestions aren't a problem; Results shows them instead.
     is ReplyOutcome.Suggestions -> ""
@@ -1546,6 +1604,13 @@ private fun ReplyGoal.labelRes(): Int = when (this) {
     ReplyGoal.CLARIFY -> R.string.reply_goal_clarify
     ReplyGoal.SMOOTH_THINGS_OVER -> R.string.reply_goal_smooth_things_over
     ReplyGoal.END_KINDLY -> R.string.reply_goal_end_kindly
+}
+
+@StringRes
+private fun ReplySpice.labelRes(): Int = when (this) {
+    ReplySpice.OFF -> R.string.reply_spice_off
+    ReplySpice.WARM_UP -> R.string.reply_spice_warm_up
+    ReplySpice.HOT -> R.string.reply_spice_hot
 }
 
 @StringRes

@@ -15,6 +15,7 @@ import androidx.compose.ui.test.performTextReplacement
 import app.parlance.core.model.Channel
 import app.parlance.core.model.ConnectionId
 import app.parlance.core.model.FactCategory
+import app.parlance.core.model.ListedApps
 import app.parlance.core.model.Provenance
 import app.parlance.feature.connections.TestPeople.FICTIONAL_PHONE
 import app.parlance.feature.connections.TestPeople.HINGE
@@ -183,6 +184,41 @@ class PeopleListTest : PeopleTestBase() {
             "That username is already linked to someone in X Vault, so no one was added. Search the list for it to find them.",
         )
         assertEquals(1, people.everyone().size)
+    }
+
+    @Test
+    @Config(qualifiers = COVER)
+    fun whereHeKnowsThemFromIsKeptWithoutAUsername() {
+        showPeople()
+
+        tap(PeopleTags.ADD_PERSON)
+        waitForTag(PeopleTags.ADD_SCREEN)
+        composeRule.onNodeWithText("Where do you know them from?").performScrollTo().assertIsDisplayed()
+        node(PeopleTags.ADD_NAME).performScrollTo().performTextInput(QUILLARA)
+        tap(PeopleTags.platform(ListedApps.SDC.key))
+        tap(PeopleTags.ADD_CONFIRM)
+
+        waitForOnPage("Know them from SDC")
+        val kept = people.facts(model.selectedId!!).single()
+        assertTrue(kept.confirmed)
+        assertEquals(FactCategory.NOTE, kept.category)
+    }
+
+    @Test
+    @Config(qualifiers = INNER)
+    fun sdcIsOnePlaceHoweverItWasSavedBefore() {
+        val before = people.person(QUILLARA)
+        people.link(before, Channel("sdc-com"), "velvet.quokka")
+        showPeople()
+
+        tap(PeopleTags.ADD_PERSON)
+        waitForTag(PeopleTags.ADD_SCREEN)
+        tap(PeopleTags.platform(ListedApps.SDC.key))
+        node(PeopleTags.ADD_HANDLE).performScrollTo().performTextInput("Velvet.Quokka")
+        tap(PeopleTags.ADD_CONFIRM)
+
+        waitForTag(PeopleTags.LINK_ERROR)
+        assertEquals("No second page for the same person", 1, people.everyone().size)
     }
 
     @Test

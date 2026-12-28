@@ -125,6 +125,14 @@ class FakeAssistSetup(
         this.beside = beside
     }
 
+    var pictures = true
+
+    override fun takesPictures(): Boolean = pictures
+
+    override fun setTakesPictures(pictures: Boolean) {
+        this.pictures = pictures
+    }
+
     override fun showBubbleIfWanted() {
         showRequests++
         if (wantsBubble && canAppearOnTop) showing = true

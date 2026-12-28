@@ -5,7 +5,7 @@
     <string name="recording_cancel">Cancel</string>
 
     <!-- Choosing a video. -->
-    <string name="recording_pick">Add a screen recording of a chat or a profile. Parlance picks the clear pictures in it, and you choose what to do with them.</string>
+    <string name="recording_pick">Add a screen recording of a chat or a profile. Parlance picks the clear pictures in it, and you choose what to do with them: read the chat, get first messages, or save details about the person.</string>
     <string name="recording_pick_person">Add a screen recording of %1$s\'s profile or your chat with them, to suggest details for their page.</string>
     <string name="recording_tips">Record up to 3 minutes. Scroll slowly, and stop for about a second on each screen.</string>
     <string name="recording_choose">Choose a recording</string>
@@ -47,7 +47,9 @@
         <item quantity="one">Reading them uses %1$d Gemini request. You have %2$d left today.</item>
         <item quantity="other">Reading them uses %1$d Gemini requests. You have %2$d left today.</item>
     </plurals>
+    <string name="recording_requests_more">First messages take one more.</string>
     <string name="recording_read_chat">Read the chat</string>
+    <string name="recording_first_messages">Write first messages</string>
     <string name="recording_build_profile">Suggest details for a person</string>
     <string name="recording_suggest_for">Suggest details for %1$s</string>
     <string name="recording_save_to_gallery">Save as screenshots</string>
@@ -71,7 +73,13 @@
 
     <!-- Details for a person. -->
     <string name="recording_choose_person">Who is this about?</string>
-    <string name="recording_no_people">Add the person in People first, then come back to this recording.</string>
+    <string name="recording_someone_new">Someone new</string>
+    <string name="recording_new_person">What should Parlance call them?</string>
+    <string name="recording_new_name">Name</string>
+    <string name="recording_add_person">Add to People</string>
+    <string name="recording_new_person_note">Next, check what the pictures say about them, and save what you want to keep.</string>
+    <string name="recording_added">Added %1$s to People.</string>
+    <string name="recording_already_in_people">That username is already in People, so these are for %1$s.</string>
     <string name="recording_details_title">Details for %1$s</string>
     <string name="recording_details_note">Check each one against its picture. Only what you save is kept.</string>
     <string name="recording_detail_from">From picture %1$s</string>
@@ -103,10 +111,11 @@
     <string name="recording_nothing_clear">No clear pictures in that one. Record it again, stopping for about a second on each screen.</string>
     <string name="recording_unreadable">Parlance couldn\'t open that video.</string>
     <string name="recording_no_picker">This phone has no photo picker. Share the recording to Parlance from Gallery instead.</string>
-    <string name="recording_no_messages">Gemini found no chat messages in those pictures.</string>
+    <string name="recording_no_messages">Gemini found no chat messages in those pictures. For a profile, tap Write first messages or Suggest details for a person.</string>
+    <string name="recording_no_messages_style">Gemini found no chat messages in those pictures.</string>
     <string name="recording_no_details">Gemini found no details about the person in those pictures.</string>
     <string name="recording_nothing_new">Everything in those pictures is already on their page.</string>
-    <string name="recording_under_18">This profile shows an age under 18, so Parlance won\'t suggest details from it.</string>
+    <string name="recording_under_18">This profile shows an age under 18, so Parlance won\'t use it.</string>
     <string name="recording_vault_unavailable">Parlance couldn\'t open People. Try again.</string>
     <plurals name="recording_saved">
         <item quantity="one">Saved %1$d screenshot to your gallery, in Parlance.</item>

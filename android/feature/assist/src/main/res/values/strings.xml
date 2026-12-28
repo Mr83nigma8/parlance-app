@@ -2,16 +2,30 @@
 <resources>
     <!-- Shown in the phone's Settings, under Accessibility, Installed apps. -->
     <string name="assist_accessibility_label">Parlance Assist</string>
-    <string name="assist_accessibility_description">When you tap the Parlance bubble, Parlance Assist reads the chat on your screen at that moment and opens Reply ideas with it. It never reads in the background, never reads password fields or anything you are typing, and never saves what it reads. The chat leaves your phone only if you tap Get reply ideas, and then only to Gemini.</string>
+    <string name="assist_accessibility_description">When you tap the Parlance bubble, Parlance Assist takes pictures of the app you\'re in while you scroll through a chat or a profile, until you tap the bubble again. Then you check the pictures and choose what to do with them. It never looks at your screen at any other time, never pictures another app, and never saves what it sees. The pictures leave your phone only if you have Gemini read them.</string>
 
     <!-- The floating bubble. -->
     <string name="assist_bubble_letter">P</string>
     <string name="assist_bubble_busy">…</string>
-    <string name="assist_bubble_description">Parlance bubble. Tap to read the chat on screen and get reply ideas. Touch and hold to choose the chat area. Drag to move.</string>
+    <string name="assist_bubble_done">Done</string>
+    <string name="assist_bubble_description">Parlance bubble. Tap, scroll through the chat or profile, then tap again. Touch and hold to read only the words in part of the screen. Drag to move.</string>
+    <plurals name="assist_bubble_taking">
+        <item quantity="one">Parlance is taking pictures while you scroll: %1$d so far. Tap when you\'re done. Touch and hold to cancel.</item>
+        <item quantity="other">Parlance is taking pictures while you scroll: %1$d so far. Tap when you\'re done. Touch and hold to cancel.</item>
+    </plurals>
+
+    <!-- Pictures while he scrolls (owner request, 2026-12-27). -->
+    <string name="assist_pictures_started">Scroll through it slowly, then tap Done.</string>
+    <string name="assist_pictures_enough">That\'s as much as fits. Tap Done to use the pictures.</string>
+    <string name="assist_pictures_cancelled">Pictures forgotten.</string>
+    <string name="assist_pictures_none">Parlance has no pictures of that screen. Tap the bubble, scroll, then tap Done.</string>
+    <string name="assist_pictures_protected">This app doesn\'t allow pictures of its screen, so Parlance reads the words on it instead.</string>
+    <string name="assist_pictures_not_allowed">Android isn\'t letting Parlance take pictures yet. Turn Parlance Assist off and on again in Accessibility settings. For now, it reads the words on the screen.</string>
+    <string name="assist_pictures_failed">Parlance couldn\'t take pictures here, so it reads the words on the screen instead.</string>
     <string name="assist_dismiss_target">✕</string>
     <string name="assist_dismiss_target_description">Drop the bubble here to turn it off</string>
     <string name="assist_bubble_hidden_toast">Bubble turned off. Turn it on again in Parlance\'s Settings.</string>
-    <string name="assist_no_chat_on_screen">Open a chat in another app, then tap the bubble.</string>
+    <string name="assist_no_chat_on_screen">Open a chat or a profile in another app, then tap the bubble.</string>
 
     <!-- The chat-area frame (issue #61). -->
     <string name="assist_frame_hint">Drag the frame and its corners so it covers only the messages, then tap Done. Parlance remembers it for this app or website.</string>

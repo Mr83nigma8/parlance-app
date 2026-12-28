@@ -10,7 +10,11 @@ import app.parlance.core.common.CaptureMethod
 import app.parlance.core.common.CapturedConversation
 import app.parlance.core.common.CapturedMessage
 import app.parlance.core.common.CapturedSender
+import app.parlance.core.common.ChatSource
 import app.parlance.core.common.ConversationHandoff
+import app.parlance.core.common.ProfileHandoff
+import app.parlance.core.common.ProfileLine
+import app.parlance.core.common.RecordedProfile
 import app.parlance.core.common.StyleHandoff
 import app.parlance.core.factmerge.ExistingFact
 import app.parlance.core.factmerge.FactCandidate
@@ -26,11 +30,16 @@ import app.parlance.core.gateway.ProfileReadOutcome
 import app.parlance.core.gateway.ProfileReader
 import app.parlance.core.gateway.ScreenshotReading
 import app.parlance.core.gateway.Speaker
+import app.parlance.core.gateway.ageIn
+import app.parlance.core.gateway.showUnder18
+import app.parlance.core.gateway.toProfileFacts
+import app.parlance.core.model.Channel
 import app.parlance.core.model.ChannelLink
 import app.parlance.core.model.Connection
 import app.parlance.core.model.ConnectionId
 import app.parlance.core.model.FactCategory
 import app.parlance.core.model.FactId
+import app.parlance.core.model.ListedApps
 import app.parlance.core.model.Provenance
 import app.parlance.core.stitch.ConversationStitcher
 import app.parlance.core.stitch.ReadBatch
@@ -51,7 +60,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 /** Which part of the recording screen shows. */
-internal enum class RecordingStep { PICK, FINDING_FRAMES, REVIEW, READING, CHAT_READY, CHOOSE_PERSON, DETAILS }
+internal enum class RecordingStep { PICK, FINDING_FRAMES, REVIEW, READING, CHAT_READY, CHOOSE_PERSON, NEW_PERSON, DETAILS }
 
 /** Why something didn't work, or what it did, in words the screen picks. */
 internal sealed interface RecordingNotice {
@@ -61,12 +70,23 @@ internal sealed interface RecordingNotice {
     data object Unreadable : RecordingNotice
     data object NoPicker : RecordingNotice
     data object NoMessages : RecordingNotice
+    data object NoMessagesForStyle : RecordingNotice
     data object NoDetails : RecordingNotice
     data object NothingNew : RecordingNotice
     data object Under18 : RecordingNotice
     data object VaultUnavailable : RecordingNotice
     data class Gemini(val problem: GeminiProblem) : RecordingNotice
     data class Saved(val saved: Int, val asked: Int) : RecordingNotice
+
+    /** Someone new was added, and the pictures say nothing more about them. */
+    data class Added(val name: String) : RecordingNotice {
+        override fun toString(): String = "Added"
+    }
+
+    /** He said it's someone new, but their username is on this person's page already. */
+    data class AlreadyInPeople(val name: String) : RecordingNotice {
+        override fun toString(): String = "AlreadyInPeople"
+    }
 }
 
 internal enum class DetailStatus { OFFERED, SAVING, SAVED, DISMISSED }
@@ -106,10 +126,12 @@ internal data class RecordingPerson(val id: ConnectionId, val name: String) {
 
 /**
  * Screen recordings (issue #118). The phone picks clear frames, the owner checks them, and only the
- * frames he leaves ticked go to Gemini, when he taps. Then either a chat goes to the reply screen or
- * details are offered for one person, each saved only when he accepts it, in a request bound to that
- * person. Everything is in memory: nothing is put in saved state, written to disk or logged, and
- * leaving the screen forgets it all. Folding the phone keeps this ViewModel, so work carries on.
+ * frames he leaves ticked go to Gemini, when he taps. Then a chat goes to the reply screen, or a
+ * profile goes there for first messages, or details are offered for one person, each saved only when
+ * he accepts it, in a request bound to that person. The pictures Parlance's bubble takes while he
+ * scrolls ([LiveRecording]) come here too, already chosen, and work the same way. Everything is in
+ * memory: nothing is put in saved state, written to disk or logged, and leaving the screen forgets it
+ * all. Folding the phone keeps this ViewModel, so work carries on.
  */
 @HiltViewModel
 class RecordingViewModel @Inject constructor(
@@ -122,6 +144,8 @@ class RecordingViewModel @Inject constructor(
     private val style: StyleHandoff,
     private val gallery: GallerySaver,
     private val inbox: RecordingInbox,
+    private val live: LiveRecording,
+    private val profiles: ProfileHandoff,
 ) : ViewModel() {
 
     internal var step by mutableStateOf(RecordingStep.PICK)
@@ -165,6 +189,26 @@ class RecordingViewModel @Inject constructor(
     internal var forStyle by mutableStateOf(false)
         private set
 
+    /** The bubble took these pictures, so there's no recording to choose again. */
+    internal var fromBubble by mutableStateOf(false)
+        private set
+
+    /** What was read is waiting for the reply screen, which should open now. */
+    internal var handedOver by mutableStateOf(false)
+        private set
+
+    /** What someone new will be called: the name in the pictures, until he changes it. */
+    internal var newName by mutableStateOf("")
+        private set
+    internal var addingPerson by mutableStateOf(false)
+        private set
+
+    /** What the pictures say about someone new, until they're added. */
+    private var readAboutNew: List<ProfileDetail> = emptyList()
+
+    /** The app or website the bubble's pictures show. */
+    private var source: ChatSource? = null
+
     /** Gemini had the two sides the wrong way round, and the owner said so. */
     private var sidesSwapped by mutableStateOf(false)
 
@@ -185,7 +229,23 @@ class RecordingViewModel @Inject constructor(
             forPerson = true
             viewModelScope.launch { person = attempt { personNamed(id) }.getOrNull() }
         }
-        inbox.take()?.let(::onPicked)
+        val shared = inbox.take()
+        if (shared != null) return onPicked(shared)
+        if (id == null && !forStyle) live.take()?.let(::showLive)
+    }
+
+    /** The bubble's pictures are chosen already, so he checks them straight away. */
+    private fun showLive(pictures: LivePictures) {
+        fromBubble = true
+        source = pictures.source
+        review(pictures.frames, more = 0)
+    }
+
+    private fun review(found: List<RecordedFrame>, more: Int) {
+        frames = found
+        leftOut = more
+        ticked = found.indices.toSet()
+        step = RecordingStep.REVIEW
     }
 
     /** The video he picked; null when he backed out of the picker. */
@@ -205,12 +265,7 @@ class RecordingViewModel @Inject constructor(
             )
             findingSecondsLeft = null
             when (result) {
-                is FramesResult.Found -> {
-                    frames = result.frames
-                    leftOut = result.leftOut
-                    ticked = result.frames.indices.toSet()
-                    step = RecordingStep.REVIEW
-                }
+                is FramesResult.Found -> review(result.frames, result.leftOut)
                 FramesResult.TooLong -> backToPick(if (forStyle) RecordingNotice.TooLongForStyle else RecordingNotice.TooLong)
                 FramesResult.NothingClear -> backToPick(RecordingNotice.NothingClear)
                 FramesResult.Unreadable -> backToPick(RecordingNotice.Unreadable)
@@ -269,11 +324,21 @@ class RecordingViewModel @Inject constructor(
                 }
             }
             val joined = ConversationStitcher.stitch(requests.map { toBatch(chatRead.getValue(it)) })
-            if (joined.messages.isEmpty()) return@launch backToReview(RecordingNotice.NoMessages)
-            chat = toChat(joined)
-            step = RecordingStep.CHAT_READY
+            if (joined.messages.isEmpty()) return@launch backToReview(if (forStyle) RecordingNotice.NoMessagesForStyle else RecordingNotice.NoMessages)
+            val read = toChat(joined)
+            // With nothing to point out, it opens in Reply ideas at once.
+            if (!forStyle && read.gapsAfter.isEmpty() && read.unsureSenders == 0) {
+                offer(read)
+                forgetFrames()
+                handedOver = true
+            } else {
+                chat = read
+                step = RecordingStep.CHAT_READY
+            }
         }
     }
+
+    private fun offer(read: RecordedChat) = conversations.offer(CapturedConversation(read.messages, CaptureMethod.RECORDING))
 
     /** The first and last message of a request may be cut off by the screen's edge: a fuller reading of them wins. */
     private fun toBatch(messages: List<ConversationMessage>) = ReadBatch(
@@ -302,8 +367,7 @@ class RecordingViewModel @Inject constructor(
 
     /** Hands the chat to the reply screen and forgets it here. False when there's none. */
     internal fun onUseChat(): Boolean {
-        val ready = chat ?: return false
-        conversations.offer(CapturedConversation(ready.messages, CaptureMethod.RECORDING))
+        offer(chat ?: return false)
         backToPick(null)
         return true
     }
@@ -346,6 +410,37 @@ class RecordingViewModel @Inject constructor(
 
     // A profile
 
+    /**
+     * First messages about the profile in the ticked pictures (owner request, 2026-12-27), written in
+     * Reply ideas. Nobody has to be in People for it, and nothing is saved.
+     */
+    internal fun onWriteFirstMessages() {
+        if (step != RecordingStep.REVIEW || ticked.isEmpty() || forStyle) return
+        readDetails { read ->
+            val facts = read.toProfileFacts()
+            if (facts.isEmpty()) return@readDetails backToReview(RecordingNotice.NoDetails)
+            val username = read.firstOrNull { it.kind == ProfileDetailKind.USERNAME }
+            profiles.offer(
+                RecordedProfile(
+                    lines = facts.map { ProfileLine(it.category, it.text) },
+                    personId = person?.id?.value,
+                    username = username?.text,
+                    platform = username?.platform ?: takenIn,
+                ),
+            )
+            forgetFrames()
+            handedOver = true
+        }
+    }
+
+    /** The app or website the bubble's pictures show, as People names it. */
+    private val takenIn: String?
+        get() {
+            val from = source ?: return null
+            val place = from.site?.let(Platforms::channelForName) ?: runCatching { Channel.forApp(from.app) }.getOrNull()
+            return place?.let(Platforms::appName) ?: from.platform
+        }
+
     internal fun onBuildProfile() {
         if (step != RecordingStep.REVIEW || ticked.isEmpty()) return
         notice = null
@@ -369,7 +464,71 @@ class RecordingViewModel @Inject constructor(
         readProfile(chosen)
     }
 
-    private fun readProfile(chosen: RecordingPerson) {
+    /** Someone new: the pictures say what they're called, so they're read before anyone is added. */
+    internal fun onSomeoneNew() {
+        if (step != RecordingStep.CHOOSE_PERSON) return
+        readDetails { read ->
+            val owner = attempt { ownerOf(read) }.getOrNull()
+            if (owner != null) {
+                person = owner
+                offerDetails(owner, read)
+                if (step == RecordingStep.DETAILS) notice = RecordingNotice.AlreadyInPeople(owner.name)
+                return@readDetails
+            }
+            readAboutNew = read
+            val called = read.firstOrNull { it.kind == ProfileDetailKind.NAME } ?: read.firstOrNull { it.kind == ProfileDetailKind.USERNAME }
+            newName = called?.text.orEmpty().take(Connection.MAX_NAME_LENGTH)
+            step = RecordingStep.NEW_PERSON
+        }
+    }
+
+    /** Whose page has one of these usernames already, on the same app or website. */
+    private suspend fun ownerOf(read: List<ProfileDetail>): RecordingPerson? {
+        for (detail in read) {
+            if (detail.kind != ProfileDetailKind.USERNAME || keyOf(detail.text) == null) continue
+            val channel = (detail.platform ?: takenIn)?.let(Platforms::channelForName) ?: continue
+            val id = ListedApps.everyChannelOf(channel).firstNotNullOfOrNull { vault.findByChannel(it, detail.text) }
+            if (id != null) return personNamed(id)
+        }
+        return null
+    }
+
+    internal fun onNewNameChange(name: String) {
+        newName = name.take(Connection.MAX_NAME_LENGTH)
+        notice = null
+    }
+
+    /** Adds them to People, then offers what the pictures say about them. */
+    internal fun onAddPerson() {
+        val name = newName.trim()
+        if (step != RecordingStep.NEW_PERSON || name.isEmpty() || addingPerson) return
+        addingPerson = true
+        job = viewModelScope.launch {
+            val added = attempt { vault.createConnection(name) }.getOrNull()
+            addingPerson = false
+            if (added == null) {
+                notice = RecordingNotice.VaultUnavailable
+                return@launch
+            }
+            val chosen = RecordingPerson(added.id, added.displayName)
+            person = chosen
+            offerDetails(chosen, readAboutNew, nothingMore = RecordingNotice.Added(chosen.name))
+        }
+    }
+
+    private fun readProfile(chosen: RecordingPerson) = readDetails { read -> offerDetails(chosen, read) }
+
+    private suspend fun offerDetails(chosen: RecordingPerson, read: List<ProfileDetail>, nothingMore: RecordingNotice = RecordingNotice.NothingNew) {
+        val offers = attempt { offersFor(chosen.id, read) }.getOrNull() ?: return backToReview(RecordingNotice.VaultUnavailable)
+        if (offers.isEmpty()) return backToReview(nothingMore)
+        notice = null
+        readAboutNew = emptyList()
+        details = offers
+        step = RecordingStep.DETAILS
+    }
+
+    /** Reads the ticked pictures as one person's profile. [use] gets each detail with the picture that shows it. */
+    private fun readDetails(use: suspend (List<ProfileDetail>) -> Unit) {
         val requests = requests(repeatLast = false)
         startReading(requests.size)
         job = viewModelScope.launch {
@@ -387,15 +546,11 @@ class RecordingViewModel @Inject constructor(
                 profileRead.getValue(request).map { it.copy(screenshot = request[it.screenshot]) }
             }
             if (read.isEmpty()) return@launch backToReview(RecordingNotice.NoDetails)
-            if (read.any { it.kind == ProfileDetailKind.AGE && (ageIn(it.text) ?: ADULT) < ADULT }) {
+            if (read.showUnder18()) {
                 profileRead.clear()
                 return@launch backToReview(RecordingNotice.Under18)
             }
-            val offers = attempt { offersFor(chosen.id, read) }.getOrNull()
-                ?: return@launch backToReview(RecordingNotice.VaultUnavailable)
-            if (offers.isEmpty()) return@launch backToReview(RecordingNotice.NothingNew)
-            details = offers
-            step = RecordingStep.DETAILS
+            use(read)
         }
     }
 
@@ -447,7 +602,10 @@ class RecordingViewModel @Inject constructor(
     }
 
     private fun offer(id: Int, detail: ProfileDetail, category: FactCategory?, shownIn: List<Int>) =
-        DetailOffer(id, detail.kind, category, detail.text, shownIn.distinct().sorted(), detail.platform.orEmpty())
+        DetailOffer(
+            id, detail.kind, category, detail.text, shownIn.distinct().sorted(),
+            platform = detail.platform ?: takenIn.takeIf { detail.kind == ProfileDetailKind.USERNAME }.orEmpty(),
+        )
 
     private fun keyOf(handle: String): String? = runCatching { ChannelLink.keyOf(handle) }.getOrNull()
 
@@ -531,6 +689,7 @@ class RecordingViewModel @Inject constructor(
     private fun backToReview(why: RecordingNotice?) {
         notice = why
         if (!forPerson) person = null
+        readAboutNew = emptyList()
         details = emptyList()
         chat = null
         sidesSwapped = false
@@ -545,7 +704,9 @@ class RecordingViewModel @Inject constructor(
                 job?.cancel()
                 backToPick(null)
             }
-            RecordingStep.READING, RecordingStep.CHAT_READY, RecordingStep.CHOOSE_PERSON, RecordingStep.DETAILS -> {
+            RecordingStep.READING, RecordingStep.CHAT_READY, RecordingStep.CHOOSE_PERSON, RecordingStep.NEW_PERSON,
+            RecordingStep.DETAILS,
+            -> {
                 job?.cancel()
                 backToReview(null)
             }
@@ -572,6 +733,8 @@ class RecordingViewModel @Inject constructor(
         chat = null
         sidesSwapped = false
         details = emptyList()
+        readAboutNew = emptyList()
+        newName = ""
     }
 
     private suspend fun personNamed(id: ConnectionId): RecordingPerson =
@@ -589,13 +752,10 @@ class RecordingViewModel @Inject constructor(
     }
 
     internal companion object {
-        const val ADULT = 18
         private const val MAX_QUOTE = 60
         private const val SHORT_MESSAGE = 12
         private const val STYLE_EXAMPLES = 6
         private const val MAX_PLATFORM_LENGTH = 60
-
-        fun ageIn(text: String): Int? = Regex("[0-9]{1,3}").find(text)?.value?.toInt()
 
         /** An age goes stale, so it's saved with when it was seen. */
         fun ageNow(age: Int): String =

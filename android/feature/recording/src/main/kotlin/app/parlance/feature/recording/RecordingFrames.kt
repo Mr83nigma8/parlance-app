@@ -350,11 +350,7 @@ internal object FrameChooser {
         pixels = IntArray(0)
         val picked = picker.finish()
 
-        val large = minOf(
-            1.0,
-            limits.maxShortSide.toDouble() / minOf(video.width, video.height),
-            limits.maxLongSide.toDouble() / maxOf(video.width, video.height),
-        )
+        val large = limits.scaleFor(video.width, video.height)
         val lowMemoryCap = (limits.maxFrames / 2).coerceAtLeast(1)
         val frames = ArrayList<RecordedFrame>()
         var extraLeftOut = 0
@@ -402,32 +398,36 @@ internal object FrameChooser {
     }
 
     private fun side(length: Int, scale: Double): Int = maxOf(1, (length * scale).roundToInt())
+}
 
-    private fun Bitmap.toPicture(quality: Int): ChatImage {
-        val out = ByteArrayOutputStream()
-        check(compress(Bitmap.CompressFormat.JPEG, quality, out)) { "The frame couldn't be encoded." }
-        return ChatImage("image/jpeg", out.toByteArray())
+/** How much smaller a picture of [width] by [height] has to be to fit these limits: 1 when it does already. */
+internal fun FrameLimits.scaleFor(width: Int, height: Int): Double =
+    minOf(1.0, maxShortSide.toDouble() / minOf(width, height), maxLongSide.toDouble() / maxOf(width, height))
+
+internal fun Bitmap.toPicture(quality: Int): ChatImage {
+    val out = ByteArrayOutputStream()
+    check(compress(Bitmap.CompressFormat.JPEG, quality, out)) { "The frame couldn't be encoded." }
+    return ChatImage("image/jpeg", out.toByteArray())
+}
+
+/** Creates an `RGB_565` thumbnail (2 bytes/pixel instead of 4) and recycles any intermediate scaled copy. */
+internal fun Bitmap.toThumbnail(maxWidth: Int): ImageBitmap {
+    val targetWidth = minOf(maxWidth, width).coerceAtLeast(1)
+    val targetHeight = maxOf(1, height * targetWidth / width)
+    val scaled = if (targetWidth == width && targetHeight == height) {
+        this
+    } else {
+        Bitmap.createScaledBitmap(this, targetWidth, targetHeight, true)
     }
-
-    /** Creates an `RGB_565` thumbnail (2 bytes/pixel instead of 4) and recycles any intermediate scaled copy. */
-    private fun Bitmap.toThumbnail(maxWidth: Int): ImageBitmap {
-        val targetWidth = minOf(maxWidth, width).coerceAtLeast(1)
-        val targetHeight = maxOf(1, height * targetWidth / width)
-        val scaled = if (targetWidth == width && targetHeight == height) {
-            this
-        } else {
-            Bitmap.createScaledBitmap(this, targetWidth, targetHeight, true)
-        }
-        val compact = scaled.copy(Bitmap.Config.RGB_565, false)
-        if (compact != null) {
-            if (scaled !== this && !scaled.isRecycled) scaled.recycle()
-            return compact.asImageBitmap()
-        }
-        return if (scaled === this) {
-            copy(Bitmap.Config.ARGB_8888, false).asImageBitmap()
-        } else {
-            scaled.asImageBitmap()
-        }
+    val compact = scaled.copy(Bitmap.Config.RGB_565, false)
+    if (compact != null) {
+        if (scaled !== this && !scaled.isRecycled) scaled.recycle()
+        return compact.asImageBitmap()
+    }
+    return if (scaled === this) {
+        copy(Bitmap.Config.ARGB_8888, false).asImageBitmap()
+    } else {
+        scaled.asImageBitmap()
     }
 }
 

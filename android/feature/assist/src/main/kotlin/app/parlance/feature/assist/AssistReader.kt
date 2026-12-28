@@ -44,18 +44,30 @@ object AssistReader {
     @Volatile
     private var lastSourceAt = 0L
 
-    /** Reads the screen with the accessibility service. Call on the main thread. */
+    /**
+     * A tap on the bubble: starts taking pictures of the app while he scrolls, or hands them on when it
+     * was taking them (see [BubblePictures]). Where that's off or can't work, it reads the words on the
+     * screen instead. Call on the main thread.
+     */
     fun readFromBubble(context: Context) {
-        read(context.applicationContext, chosenFrame = null)
+        val app = context.applicationContext
+        if (busy || ChatAreaEditor.isShowing || BubblePictures.finish(app)) return
+        if (BubblePictures.canTake(app)) {
+            BubblePictures.start(app) { read(app, chosenFrame = null) }
+        } else {
+            read(app, chosenFrame = null)
+        }
     }
 
     /**
-     * Touch and hold on the bubble: shows the chat-area frame for the app on screen, then reads inside
-     * it once the owner taps Done. Call on the main thread.
+     * Touch and hold on the bubble: forgets the pictures it's taking. Otherwise it shows the chat-area
+     * frame for the app on screen, then reads the words inside it once the owner taps Done. Call on the
+     * main thread.
      */
     fun adjustFromBubble(context: Context) {
-        if (busy || ChatAreaEditor.isShowing) return
         val app = context.applicationContext
+        if (BubblePictures.cancel()) return toast(app, R.string.assist_pictures_cancelled)
+        if (busy || ChatAreaEditor.isShowing) return
         val service = AssistAccessibilityService.current
         if (service == null) {
             toast(app, R.string.assist_frame_needs_screen_reading)

@@ -16,6 +16,8 @@ import app.parlance.core.common.FreeTime
 import app.parlance.core.common.MyUsernames
 import app.parlance.core.common.NoUseLearning
 import app.parlance.core.common.OwnUsername
+import app.parlance.core.common.ProfileHandoff
+import app.parlance.core.common.RecordedProfile
 import app.parlance.core.common.ReplyHandoff
 import app.parlance.core.common.UseLearning
 import app.parlance.core.common.Usernames
@@ -36,6 +38,7 @@ import app.parlance.core.gateway.ReplyLimits
 import app.parlance.core.gateway.ReplyOutcome
 import app.parlance.core.gateway.ReplyRepository
 import app.parlance.core.gateway.ReplyRequestBuilder
+import app.parlance.core.gateway.ReplySpice
 import app.parlance.core.gateway.ReplySuggestion
 import app.parlance.core.gateway.ReplyTone
 import app.parlance.core.gateway.ScreenshotReading
@@ -44,11 +47,14 @@ import app.parlance.core.gateway.SenderSortRequestBuilder
 import app.parlance.core.gateway.Speaker
 import app.parlance.core.gateway.WritingStyle
 import app.parlance.core.gateway.profileFactsOf
+import app.parlance.core.gateway.showUnder18
 import app.parlance.core.gateway.toProfileFacts
+import app.parlance.core.model.Channel
 import app.parlance.core.model.ChannelLink
 import app.parlance.core.model.Connection
 import app.parlance.core.model.ConnectionId
 import app.parlance.core.model.FactCategory
+import app.parlance.core.model.ListedApps
 import app.parlance.core.model.Provenance
 import app.parlance.core.replycheck.ReplyTip
 import app.parlance.core.replycheck.ReplyTipKind
@@ -104,6 +110,9 @@ sealed interface ChatNotice {
 
     /** None of the lines read from the screen is a chat message. They stay, in case they're a profile. */
     data object NoMessages : ChatNotice
+
+    /** The profile gives an age under 18, so nothing from it is used. */
+    data object Under18 : ChatNotice
 }
 
 /** A username found in a chat read from the screen (issue #61), and who it is: null until the owner says. [toString] leaves the name out. */
@@ -206,6 +215,14 @@ data class ReplyUiState(
     val freeTimes: List<FreeTime>? = null,
     /** The calendar couldn't be read, or he didn't allow it. */
     val calendarFailed: Boolean = false,
+    /** How much heat he chose. */
+    val spice: ReplySpice = ReplySpice.OFF,
+    /** How much of it fits this goal and this chat: see [ReplyRequestBuilder.spiceThatFits]. */
+    val spiceUsed: ReplySpice = ReplySpice.OFF,
+    /** The ideas on screen could be asked for again, one step hotter. */
+    val canMakeSpicier: Boolean = false,
+    /** Ideas were asked for from further away, so they should come into view. */
+    val jumpToIdeas: Boolean = false,
 ) {
     /** Nothing in the chat is from him, so it could be someone's profile instead. */
     val couldBeProfile: Boolean get() = messages.isNotEmpty() && messages.none { it.speaker == Speaker.ME }
@@ -222,7 +239,7 @@ data class ReplyUiState(
     override fun toString(): String =
         "ReplyUiState(${messages.size} messages, ${screenshots.size} screenshots, ${names.size} names, " +
             "personSelected=${selectedPerson != null}, opener=$isOpenerMode, stale=$ideasAreStale, " +
-            "learned=${learnedFacts.size}, profile=${profile.size}, goal=$goal, tone=$tone, work=$work, outcome=$outcome)"
+            "learned=${learnedFacts.size}, profile=${profile.size}, goal=$goal, tone=$tone, spice=$spice, work=$work, outcome=$outcome)"
 }
 
 /**
@@ -262,6 +279,7 @@ class ReplyViewModel @Inject constructor(
     private val profileReader: ProfileReader = ProfileReader { ProfileReadOutcome.NothingFound },
     private val calendar: PhoneCalendar = PhoneCalendar { _, _ -> null },
     private val learning: UseLearning = NoUseLearning,
+    private val profiles: ProfileHandoff = ProfileHandoff(),
 ) : ViewModel() {
 
     /** The chat read from the screen or from screenshots. */
@@ -285,6 +303,10 @@ class ReplyViewModel @Inject constructor(
     private var goal by mutableStateOf(DEFAULT_GOAL)
     private var tone by mutableStateOf(DEFAULT_TONE)
     private var customTone by mutableStateOf("")
+
+    /** How much heat he wants (owner request, 2026-12-27). It stays until he changes it or clears the screen. */
+    private var spice by mutableStateOf(ReplySpice.OFF)
+    private var jumpToIdeas by mutableStateOf(false)
     private var work by mutableStateOf<ChatWork?>(null)
 
     /** Senders are being worked out on the way to reply ideas, after Get reply ideas was tapped. */
@@ -325,6 +347,10 @@ class ReplyViewModel @Inject constructor(
 
     /** What screenshots of their profile say, as Gemini read them. Memory only, like the chat. */
     private var readProfile by mutableStateOf<List<ProfileFact>>(emptyList())
+
+    /** The username on that profile, and the app or website it's for, when a recording showed them. */
+    private var profileUsername by mutableStateOf<String?>(null)
+    private var profilePlatform: String? = null
 
     /** The text he added is their profile rather than a chat. */
     private var textIsProfile by mutableStateOf(false)
@@ -401,20 +427,33 @@ class ReplyViewModel @Inject constructor(
         effectiveHiddenNames(selectedPerson, maskPersonName)
     }
 
-    private val currentSignature by derivedStateOf {
-        RequestSignature(
-            messages = messages.map { it.speaker to it.text },
-            goal = goal,
-            tone = tone,
-            namesText = namesText,
-            personId = selectedPerson?.id,
-            maskPersonName = maskPersonName,
-            topic = topic,
-            customTone = customTone.takeIf { tone == ReplyTone.CUSTOM },
-            profile = profile,
-            freeTimes = timesToOffer,
-        )
+    private val currentSignature by derivedStateOf { signatureFor(selectedPerson?.id, maskPersonName) }
+
+    private fun signatureFor(personId: ConnectionId?, mask: Boolean) = RequestSignature(
+        messages = messages.map { it.speaker to it.text },
+        goal = goal,
+        tone = tone,
+        namesText = namesText,
+        personId = personId,
+        maskPersonName = mask,
+        topic = topic,
+        customTone = customTone.takeIf { tone == ReplyTone.CUSTOM },
+        profile = profile,
+        freeTimes = timesToOffer,
+        spice = spiceUsed,
+    )
+
+    /** What he chose, or less where that much doesn't fit. */
+    private val spiceUsed by derivedStateOf {
+        ReplyRequestBuilder.spiceThatFits(spice, goal, theyWrote = messages.any { it.speaker == Speaker.THEM })
     }
+
+    /** One step hotter than the ideas on screen, or null when that's as far as this goal and chat go. */
+    private val nextSpice: ReplySpice?
+        get() {
+            val next = ReplySpice.entries.getOrNull(spiceUsed.ordinal + 1) ?: return null
+            return next.takeIf { ReplyRequestBuilder.spiceThatFits(it, goal, theyWrote = messages.any { it.speaker == Speaker.THEM }) == it }
+        }
 
     /** Only a message about meeting has use for them. */
     private val timesToOffer: List<FreeTime> get() = if (goal in PLANNING_GOALS) freeTimes.orEmpty() else emptyList()
@@ -516,6 +555,10 @@ class ReplyViewModel @Inject constructor(
             textIsProfile = textIsProfile,
             freeTimes = freeTimes,
             calendarFailed = calendarFailed,
+            spice = spice,
+            spiceUsed = spiceUsed,
+            canMakeSpicier = outcome is ReplyOutcome.Suggestions && !ideasAreStale && work == null && nextSpice != null,
+            jumpToIdeas = jumpToIdeas,
         )
     }
 
@@ -530,8 +573,9 @@ class ReplyViewModel @Inject constructor(
         val shared = sharedConversations.take()
         val sharedScreenshots = sharedConversations.takeScreenshots()
         val captured = capturedConversations.take()
+        val recordedProfile = profiles.take()
         val start = sharedConversations.takeStart()
-        viewModelScope.launch {
+        val startingTone = viewModelScope.launch {
             val usual = learning.favoriteTone()?.let { name -> ReplyTone.entries.firstOrNull { it.name == name } }
             if (usual != null && usual != ReplyTone.CUSTOM && !toneChosen) tone = usual
         }
@@ -549,10 +593,33 @@ class ReplyViewModel @Inject constructor(
                 origin = captured.method.toOrigin()
                 loadOwnUsernames()
             }
+            recordedProfile != null -> showProfile(recordedProfile, startingTone)
             start != null -> {
                 topic = start.topic
                 start.person?.let(::onSelectPerson)
             }
+        }
+    }
+
+    /**
+     * A profile from a screen recording (owner request, 2026-12-27). He tapped Write first messages
+     * there, so they're written at once, unless there's a chat here to answer instead.
+     */
+    private fun showProfile(recorded: RecordedProfile, startingTone: Job? = null) {
+        readProfile = recorded.lines.map { ProfileFact(it.category, it.text) }
+        leftOutOfProfile = emptySet()
+        profileUsername = recorded.username
+        profilePlatform = recorded.platform
+        chatNotice = null
+        recorded.personId?.let { id -> runCatching { ConnectionId(id) }.getOrNull() }?.let(::onSelectPerson)
+        if (messages.isNotEmpty() || work != null) return
+        viewModelScope.launch {
+            // His usual tone, and what he knows about the person, are still on their way.
+            startingTone?.join()
+            personJob?.join()
+            if (messages.isNotEmpty() || work != null) return@launch
+            jumpToIdeas = true
+            onGetReplies()
         }
     }
 
@@ -979,7 +1046,9 @@ class ReplyViewModel @Inject constructor(
             when (val result = profileReader.readProfile(reading)) {
                 is ProfileReadOutcome.Read -> {
                     val facts = result.details.toProfileFacts()
-                    if (facts.isEmpty()) {
+                    if (result.details.showUnder18()) {
+                        chatNotice = ChatNotice.Under18
+                    } else if (facts.isEmpty()) {
                         chatNotice = ChatNotice.NoProfile
                     } else {
                         readProfile = facts
@@ -1032,6 +1101,23 @@ class ReplyViewModel @Inject constructor(
     fun onToneChange(tone: ReplyTone) {
         toneChosen = true
         this.tone = tone
+    }
+
+    fun onSpiceChange(spice: ReplySpice) {
+        this.spice = spice
+    }
+
+    /** The same again, one step hotter. */
+    fun onMakeSpicier() {
+        if (!state.canMakeSpicier) return
+        spice = nextSpice ?: return
+        jumpToIdeas = true
+        onGetReplies()
+    }
+
+    /** The ideas he asked for are in view. */
+    fun onIdeasInView() {
+        jumpToIdeas = false
     }
 
     /** He allowed the calendar: work out when he's free this week, on the phone. */
@@ -1155,11 +1241,11 @@ class ReplyViewModel @Inject constructor(
         cancelPickerProposal()
         val theirUsername = chatNames.firstOrNull { nameRoles[Usernames.key(it)] == Speaker.THEM }
             ?: chatNames.firstOrNull { nameRoles[Usernames.key(it)] == null }
-            ?: ""
+        val onTheirProfile = theirUsername == null && (profileUsername != null || profilePlatform != null)
         personPicker = PersonPickerStep.CreatePerson(
             name = readProfile.firstOrNull { it.category == "nickname" }?.text.orEmpty().take(Connection.MAX_NAME_LENGTH),
-            platform = ReplyPlatforms.defaultChoiceFor(chatSource),
-            handle = theirUsername,
+            platform = profilePlatform?.takeIf { onTheirProfile }?.let(ReplyPlatforms::choiceFor) ?: ReplyPlatforms.defaultChoiceFor(chatSource),
+            handle = theirUsername ?: profileUsername.orEmpty().take(ChannelLink.MAX_HANDLE_LENGTH),
         )
     }
 
@@ -1210,12 +1296,16 @@ class ReplyViewModel @Inject constructor(
             null
         }
 
+        // Without a username there's nothing to link, so where he knows them from is kept as a detail.
+        val knownFrom = step.platform.resolved?.takeIf { channel == null && it != Channel.SMS }?.let(ListedApps::knownFrom)
         val displayName = realName.ifEmpty { handle.take(Connection.MAX_NAME_LENGTH) }
         personPicker = step.copy(busy = true, error = null)
         personJob?.cancel()
         personJob = viewModelScope.launch {
             if (channel != null) {
-                val existing = attemptVault { vault.findByChannel(channel, handle) }
+                val existing = attemptVault {
+                    ListedApps.everyChannelOf(channel).firstNotNullOfOrNull { vault.findByChannel(it, handle) }
+                }
                 val existingId = existing.getOrElse { err ->
                     personPicker = step.copy(
                         busy = false,
@@ -1240,6 +1330,11 @@ class ReplyViewModel @Inject constructor(
                 personPicker = null
                 detectedPerson = null
                 clearLearnedFacts()
+                if (knownFrom != null) {
+                    attemptVault {
+                        vault.withConnection(created.id) { it.facts.add(FactCategory.NOTE, knownFrom, Provenance.USER_ENTERED) }
+                    }.onFailure { personError = vaultErrorFor(it) }
+                }
                 loadSelectedPerson(created.id, resetMask = true)
                 return@launch
             }
@@ -1430,10 +1525,10 @@ class ReplyViewModel @Inject constructor(
     }
 
     private fun effectiveHiddenNames(person: ReplyPerson?, maskPerson: Boolean): List<String> {
-        if (person == null) return names + chatNames
+        if (person == null) return names + chatNames + listOfNotNull(profileUsername)
         val personNames = person.namesToMask()
         return if (maskPerson) {
-            personNames + names + chatNames
+            personNames + names + chatNames + listOfNotNull(profileUsername)
         } else {
             val filteredChatNames = chatNames.filter { candidate ->
                 personNames.none { Usernames.same(it, candidate) }
@@ -1462,6 +1557,7 @@ class ReplyViewModel @Inject constructor(
             seenIdeas = seen,
             fromProfile = profile.isNotEmpty(),
             freeTimes = timesToOffer.map { it.inWords() },
+            spice = spice,
         )
 
     /** Ideas still come without his style if it can't be read. */
@@ -1531,18 +1627,7 @@ class ReplyViewModel @Inject constructor(
                 null
             }
 
-            val signatureAtSend = RequestSignature(
-                messages = messages.map { it.speaker to it.text },
-                goal = goal,
-                tone = tone,
-                namesText = namesText,
-                personId = targetPersonId,
-                maskPersonName = targetMask,
-                topic = topic,
-                customTone = customTone.takeIf { tone == ReplyTone.CUSTOM },
-                profile = profile,
-                freeTimes = timesToOffer,
-            )
+            val signatureAtSend = signatureFor(targetPersonId, targetMask)
             val prepared = buildRequestFor(verifiedPerson, targetMask, style, seen)
             if (prepared == null) {
                 work = null
@@ -1604,6 +1689,7 @@ class ReplyViewModel @Inject constructor(
     fun onScreenResumed() {
         keyboardReadiness = keyboardSetup.readiness()
         capturedConversations.takeRecording()?.let(::showRecordedChat)
+        profiles.take()?.let { showProfile(it) }
         val chosen = selectedPerson?.id ?: return
         viewModelScope.launch {
             readPersonSnapshot(chosen).getOrNull()?.let { fresh ->
@@ -1685,6 +1771,7 @@ class ReplyViewModel @Inject constructor(
                 writingStyle = styleOrNull(),
                 customTone = customTone,
                 draft = draft,
+                spice = spice,
             )
             val result = prepared?.let { repository.suggestReplies(it) } ?: ReplyOutcome.Unavailable
             // He may have changed the message while Gemini was busy: these no longer fit it.
@@ -1747,6 +1834,10 @@ class ReplyViewModel @Inject constructor(
         selectedPerson = null
         topic = null
         readProfile = emptyList()
+        profileUsername = null
+        profilePlatform = null
+        spice = ReplySpice.OFF
+        jumpToIdeas = false
         freeTimes = null
         calendarFailed = false
         takenRewrite = null
@@ -1823,6 +1914,7 @@ private data class RequestSignature(
     val customTone: String? = null,
     val profile: List<ProfileFact> = emptyList(),
     val freeTimes: List<FreeTime> = emptyList(),
+    val spice: ReplySpice = ReplySpice.OFF,
 ) {
     override fun toString(): String =
         "RequestSignature(${messages.size} messages, goal=$goal, tone=$tone, person=${personId?.value}, mask=$maskPersonName)"

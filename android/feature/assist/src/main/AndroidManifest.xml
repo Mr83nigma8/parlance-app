@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Parlance Assist (issue #47): read the chat on screen when the owner taps the bubble, then open
-     the reply screen with it. Nothing it reads is logged or stored, and this module has no network
-     code: a chat leaves the phone only when the owner taps Get reply ideas, and then only to Gemini
-     (docs/DECISIONS.md, 2026-12-18). -->
+<!-- Parlance Assist (issue #47): take pictures of the app on screen from the owner's tap on the
+     bubble until the next, or read the words on it once, then open Parlance with them. Nothing it sees
+     is logged or stored, and this module has no network code: pictures and chats leave the phone only
+     when the owner has Gemini read them, and go only there (docs/DECISIONS.md, 2026-12-18 and
+     2026-12-27). -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 

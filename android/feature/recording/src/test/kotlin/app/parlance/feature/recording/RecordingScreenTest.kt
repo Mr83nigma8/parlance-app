@@ -8,6 +8,7 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -32,10 +33,12 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 /** The recording screen at the Galaxy Z Fold8's sizes, on Android 17 with Robolectric. TEST DATA throughout. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [37])
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 class RecordingScreenTest {
 
     @get:Rule
@@ -156,12 +159,55 @@ class RecordingScreenTest {
         show()
         pick()
         composeRule.onNodeWithTag(RecordingTags.READ_CHAT).performClick()
-        settle("the chat") { model.step == RecordingStep.CHAT_READY }
-        composeRule.onNodeWithText("Read 1 message").assertIsDisplayed()
-        composeRule.onNodeWithTag(RecordingTags.USE_CHAT).performScrollTo().performClick()
-        composeRule.runOnIdle { assertEquals(1, chatsReady) }
+        settle("the chat") { chatsReady > 0 }
+        composeRule.runOnIdle { assertEquals("It opens once", 1, chatsReady) }
         assertEquals("See you on the ferry", world.handoff.take()!!.messages.single().text)
     }
+
+    private fun aProfileFromTheBubble() {
+        world.profileAnswer = {
+            ProfileReadOutcome.Read(
+                listOf(
+                    ProfileDetail(ProfileDetailKind.USERNAME, "velvet.quokka", 0),
+                    ProfileDetail(ProfileDetailKind.INTEREST, "TEST Salsa nights", 0),
+                ),
+            )
+        }
+        world.picturesFromTheBubble(4)
+        show()
+        settle("the pictures") { model.step == RecordingStep.REVIEW }
+        composeRule.onNodeWithText("4 of 4 pictures ticked").assertIsDisplayed()
+        composeRule.onNodeWithTag(RecordingTags.START_OVER).assertDoesNotExist()
+
+        // Someone new, then the details.
+        composeRule.onNodeWithTag(RecordingTags.BUILD_PROFILE).performScrollTo().performClick()
+        settle("people") { model.step == RecordingStep.CHOOSE_PERSON }
+        composeRule.onNodeWithTag(RecordingTags.SOMEONE_NEW).performScrollTo().performClick()
+        settle("the name") { model.step == RecordingStep.NEW_PERSON }
+        composeRule.onNodeWithTag(RecordingTags.NEW_NAME).performScrollTo().assertTextContains("velvet.quokka")
+        composeRule.onNodeWithTag(RecordingTags.ADD_PERSON).performScrollTo().performClick()
+        settle("details") { model.step == RecordingStep.DETAILS }
+        composeRule.onNodeWithTag(RecordingTags.platform(0)).performScrollTo().assertTextContains("SDC")
+        composeRule.runOnIdle { model.onBack() }
+
+        // First messages, from the same reading.
+        composeRule.onNodeWithTag(RecordingTags.FIRST_MESSAGES).assertIsEnabled().performScrollTo().performClick()
+        settle("the profile") { chatsReady > 0 }
+        assertEquals("TEST Salsa nights", world.profiles.take()!!.lines.single().text)
+        assertEquals("Read once", 1, world.profileReadings.size)
+    }
+
+    @Test
+    @Config(qualifiers = COVER)
+    fun aProfileFromTheBubbleOnTheCover() = aProfileFromTheBubble()
+
+    @Test
+    @Config(qualifiers = COVER_SIDEWAYS)
+    fun aProfileFromTheBubbleOnTheCoverSideways() = aProfileFromTheBubble()
+
+    @Test
+    @Config(qualifiers = INNER)
+    fun aProfileFromTheBubbleOnTheInnerScreen() = aProfileFromTheBubble()
 
     @Test
     @Config(qualifiers = COVER)

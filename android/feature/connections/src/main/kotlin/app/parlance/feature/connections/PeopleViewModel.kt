@@ -14,6 +14,7 @@ import app.parlance.core.model.ConnectionId
 import app.parlance.core.model.Fact
 import app.parlance.core.model.FactCategory
 import app.parlance.core.model.FactId
+import app.parlance.core.model.ListedApps
 import app.parlance.core.model.Provenance
 import app.parlance.core.vault.ChannelAlreadyLinkedException
 import app.parlance.core.vault.ChannelLinkedElsewhereException
@@ -213,6 +214,8 @@ class PeopleViewModel @Inject constructor(
             return
         }
         val withHandle = channel != null && handle.isNotEmpty()
+        // Without a username there's nothing to link, so where he knows them from is kept as a detail.
+        val knownFrom = channel?.takeIf { !withHandle && it != Channel.SMS }?.let(ListedApps::knownFrom)
         if (!withHandle && name.isEmpty()) return
         if (withHandle && runCatching { ChannelLink.keyOf(handle) }.isFailure) {
             adding = form.copy(error = LinkError.INVALID)
@@ -221,10 +224,13 @@ class PeopleViewModel @Inject constructor(
         busy = true
         viewModelScope.launch {
             val result = attempt {
-                if (withHandle && vault.findByChannel(channel!!, handle) != null) {
+                if (withHandle && ownerOf(channel!!, handle) != null) {
                     null // Already someone's: nobody is added.
                 } else {
                     val person = vault.createConnection(name.ifEmpty { handle })
+                    if (knownFrom != null) {
+                        vault.withConnection(person.id) { it.facts.add(FactCategory.NOTE, knownFrom, Provenance.USER_ENTERED) }
+                    }
                     val proposal = if (withHandle) vault.proposeLink(person.id, channel!!, handle) else null
                     Triple(person, proposal, if (proposal != null) summaryOf(person.id) else null)
                 }
@@ -255,6 +261,10 @@ class PeopleViewModel @Inject constructor(
             }
         }
     }
+
+    /** Who has this username there already, also when it was saved before that place was on the list. */
+    private suspend fun ownerOf(channel: Channel, handle: String): ConnectionId? =
+        ListedApps.everyChannelOf(channel).firstNotNullOfOrNull { vault.findByChannel(it, handle) }
 
     // A person's page
 
@@ -374,7 +384,12 @@ class PeopleViewModel @Inject constructor(
         }
         propose<Pair<PersonSummary, LinkProposal>>(
             started = form,
-            block = { summaryOf(form.personId) to vault.proposeLink(form.personId, channel, form.handle) },
+            block = {
+                val owner = ownerOf(channel, form.handle)
+                if (owner == form.personId) throw ChannelAlreadyLinkedException()
+                if (owner != null) throw ChannelLinkedElsewhereException()
+                summaryOf(form.personId) to vault.proposeLink(form.personId, channel, form.handle)
+            },
             cancel = { vault.cancel(it.second) },
             onDone = { flow = PeopleFlow.ConfirmLink(form.personId, it.second, it.first, form) },
             onFailed = { linkFailed(form, it) },

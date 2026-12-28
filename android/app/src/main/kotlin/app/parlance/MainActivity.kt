@@ -39,7 +39,8 @@ import javax.inject.Inject
  * again for the new window, and each screen's state, focus and keyboard stay as they were.
  *
  * Parlance's bubble opens it with [ACTION_REPLY_TO_CAPTURE] after reading a chat: the reply screen
- * then takes that chat from the in-memory hand-off, never from the Intent.
+ * then takes that chat from the in-memory hand-off, never from the Intent. With [ACTION_CHECK_PICTURES],
+ * the recording screen takes the pictures the bubble took, the same way.
  *
  * However it opens, it keeps its screens out of recent-apps pictures (see [keepOutOfRecentsPictures]).
  */
@@ -85,7 +86,7 @@ class MainActivity : ComponentActivity() {
         // The bubble's chat waits in memory for the reply screen, which takes it when it opens.
         val openedByBubble = intent?.action == ACTION_REPLY_TO_CAPTURE
         val startRoute: NavKey = when {
-            sharedVideo != null -> RecordingRoute()
+            sharedVideo != null || intent?.action == ACTION_CHECK_PICTURES -> RecordingRoute()
             openedByShare || openedByBubble -> ReplyRoute
             else -> WelcomeRoute
         }
@@ -159,6 +160,9 @@ class MainActivity : ComponentActivity() {
         /** Opens the reply screen with the chat that Parlance's bubble just read. */
         const val ACTION_REPLY_TO_CAPTURE = "app.parlance.action.REPLY_TO_CAPTURE"
 
+        /** Opens the recording screen with the pictures that Parlance's bubble just took. */
+        const val ACTION_CHECK_PICTURES = "app.parlance.action.CHECK_PICTURES"
+
         /** By activity, because the bubble starts a new one before the old one has stopped. Main thread only. */
         private val sharingTheScreen: MutableSet<MainActivity> = Collections.newSetFromMap(WeakHashMap())
 
@@ -170,9 +174,14 @@ class MainActivity : ComponentActivity() {
          * to the chat app. With [beside], Android opens it next to the chat, or full screen where it
          * can't. The Intent carries no chat.
          */
-        fun replyToCaptureIntent(context: Context, beside: Boolean = false): Intent =
+        fun replyToCaptureIntent(context: Context, beside: Boolean = false): Intent = bubbleIntent(context, ACTION_REPLY_TO_CAPTURE, beside)
+
+        /** The same for its pictures, which open on the recording screen. The Intent carries none. */
+        fun checkPicturesIntent(context: Context, beside: Boolean = false): Intent = bubbleIntent(context, ACTION_CHECK_PICTURES, beside)
+
+        private fun bubbleIntent(context: Context, action: String, beside: Boolean): Intent =
             Intent(context, MainActivity::class.java)
-                .setAction(ACTION_REPLY_TO_CAPTURE)
+                .setAction(action)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
                 .addFlags(if (beside) Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT else 0)
     }

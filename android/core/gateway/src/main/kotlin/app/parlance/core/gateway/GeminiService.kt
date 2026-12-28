@@ -48,6 +48,7 @@ class GeminiService internal constructor(
     private val http = GeminiHttp(config, clientFactory, pause)
 
     override suspend fun suggestReplies(request: PreparedReplyRequest): ReplyOutcome {
+        if (request.goal != ReplyGoal.END_KINDLY && request.showsUnder18) return ReplyOutcome.Under18
         return try {
             val key = when (val stored = keys.storedKey()) {
                 is StoredKey.Present -> stored.key
@@ -71,6 +72,7 @@ class GeminiService internal constructor(
                 seenIdeas = request.seenIdeas.map(masker::mask),
                 fromProfile = request.fromProfile,
                 freeTimes = request.freeTimes,
+                spice = request.spice,
             )
             when (val result = http.generateContent(key, suggestionsRequestBody(prompt))) {
                 is CallResult.Answered -> readSuggestions(result.body, masker, request)
@@ -418,6 +420,8 @@ private fun readSuggestions(body: String, masker: Masker, request: PreparedReply
     } catch (malformed: IllegalArgumentException) {
         return if (answer.safetyStop) ReplyOutcome.Blocked else ReplyOutcome.Unavailable
     }
+    // The rules tell Gemini to write nothing when it shouldn't.
+    if (written.suggestions.isEmpty()) return ReplyOutcome.Blocked
     val usable = usableSuggestions(written.suggestions, masker, request.count)
     if (usable.isEmpty()) return ReplyOutcome.Unavailable
     val learned = if (request.askForLearnedFacts) {

@@ -34,6 +34,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
+import app.parlance.core.common.ChatSource
 import app.parlance.core.gateway.GeminiService
 import app.parlance.core.gateway.PhotoRater
 import app.parlance.core.gateway.PhotoRating
@@ -42,9 +43,11 @@ import app.parlance.core.gateway.PhotoRatingRequest
 import app.parlance.core.gateway.PreparedReplyRequest
 import app.parlance.core.gateway.ReplyOutcome
 import app.parlance.core.gateway.ReplyRepository
+import app.parlance.core.gateway.ReplySpice
 import app.parlance.core.gateway.ReplySuggestion
 import app.parlance.di.GeminiModule
 import app.parlance.di.quickReminder
+import app.parlance.feature.assist.di.AssistDependencies
 import app.parlance.feature.photos.PhoneAccess
 import app.parlance.feature.photos.PhonePhoto
 import app.parlance.feature.photos.PhonePhotos
@@ -53,6 +56,7 @@ import app.parlance.feature.photos.di.PhotosModule
 import app.parlance.feature.reply.ReplyScreenTags
 import app.parlance.feature.settings.SettingsScreenTags
 import app.parlance.feature.welcome.WelcomeScreenTags
+import dagger.hilt.android.EntryPointAccessors
 import java.io.File
 import kotlin.math.roundToInt
 import kotlinx.coroutines.runBlocking
@@ -199,6 +203,14 @@ class ScreenPicturesTest {
         backOnce()
         await(hasTestTag(ReplyScreenTags.CONVERSATION))
 
+        // 31: pictures the bubble took, ready to check
+        takePicturesLikeTheBubble()
+        tap(hasTestTag(ReplyScreenTags.ADD_RECORDING))
+        await(hasTestTag("recording_first_messages"))
+        draw("$size-31-state-check-pictures")
+        backOnce()
+        await(hasTestTag(ReplyScreenTags.CONVERSATION))
+
         ui.onNodeWithTag(ReplyScreenTags.CONVERSATION)
             .performScrollTo()
             .performTextInput("Them: TEST DATA Free Saturday afternoon?")
@@ -206,6 +218,11 @@ class ScreenPicturesTest {
         await(hasTestTag(ReplyScreenTags.suggestion(0)))
         scrollToIfNeeded(hasTestTag(ReplyScreenTags.suggestion(0)))
         draw("$size-24-state-reply-ideas")
+
+        // 32: Spice turned up
+        tap(hasTestTag(ReplyScreenTags.spice(ReplySpice.HOT)))
+        scrollToIfNeeded(hasTestTag(ReplyScreenTags.SPICE_NOTE))
+        draw("$size-32-state-spice")
 
         // 29: first messages from a profile
         tap(hasTestTag(ReplyScreenTags.CLEAR))
@@ -344,6 +361,28 @@ class ScreenPicturesTest {
         captureSimpleHomeScreen(size, "21-keyboardrules", "Keyboard rules")
         captureSimpleHomeScreen(size, "22-backup", "Backup")
         captureSimpleHomeScreen(size, "23-help", "Help")
+    }
+
+    /** TEST DATA. A made-up profile page, pictured as he'd scroll through it. */
+    private fun takePicturesLikeTheBubble() {
+        val page = Bitmap.createBitmap(540, 3_600, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(page)
+        canvas.drawColor(Color.rgb(24, 24, 24))
+        val words = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(225, 225, 225)
+            textSize = 28f
+        }
+        for (line in 0 until 72) {
+            canvas.drawText("TEST DATA $line " + "weekend pottery, salsa".take(4 + line * 7 % 19), 30f, 50f * line + 40f, words)
+        }
+        val stack = EntryPointAccessors.fromApplication(ui.activity.applicationContext, AssistDependencies::class.java)
+            .screenPictures().begin(ChatSource("com.android.chrome", site = "example.com"))
+        for (at in 0..2_400 step 300) {
+            val screen = Bitmap.createBitmap(540, 1_200, Bitmap.Config.ARGB_8888)
+            Canvas(screen).drawBitmap(page, 0f, -at.toFloat(), null)
+            stack.add(screen)
+        }
+        check(stack.finish()) { "There should be pictures to check" }
     }
 
     private fun captureSimpleHomeScreen(size: String, fileSuffix: String, label: String) {

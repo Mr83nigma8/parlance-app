@@ -39,6 +39,7 @@
     <string name="reply_read_nothing_found">Gemini found no chat messages in these screenshots. If they show someone\'s profile, tap Read as a profile.</string>
     <string name="reply_read_no_profile">Gemini found nothing written about them in these screenshots.</string>
     <string name="reply_read_no_messages">Gemini found no chat messages here. If it\'s someone\'s profile, tap This is a profile, not a chat.</string>
+    <string name="reply_read_under_18">This profile shows an age under 18, so Parlance won\'t write first messages about it.</string>
     <string name="reply_read_problem_no_key">Add your Gemini API key in Settings first.</string>
     <string name="reply_read_problem_blocked">Gemini\'s safety filters wouldn\'t read this.</string>
     <string name="reply_read_problem_unavailable">Gemini couldn\'t read this right now. Try again in a moment.</string>
@@ -81,15 +82,15 @@
     <string name="reply_person_platform_sms">Text messages</string>
     <string name="reply_person_platform_other">Other</string>
     <string name="reply_create_title">Add person</string>
-    <string name="reply_create_hint">Enter a real name, a username with where you talk, or both. Everything stays encrypted in X Vault.</string>
+    <string name="reply_create_hint">Enter a real name, a username and where you know them from, or both. Everything stays encrypted in X Vault.</string>
     <string name="reply_create_name_label">Real name (optional if you add a username)</string>
-    <string name="reply_create_platform_title">Where do you talk?</string>
+    <string name="reply_create_platform_title">Where do you know them from?</string>
     <string name="reply_create_other_platform_label">App or website name</string>
     <string name="reply_create_handle_label">Username or phone number (optional)</string>
     <string name="reply_create_submit">Add</string>
     <string name="reply_create_cancel">Cancel</string>
     <string name="reply_create_error_empty">Enter a real name or a username.</string>
-    <string name="reply_create_error_platform">Choose where you talk or type the app or website name.</string>
+    <string name="reply_create_error_platform">Choose where you know them from, or type the app or website name.</string>
     <string name="reply_create_error_handle">Enter a username or phone number with at least one letter or digit.</string>
     <string name="reply_create_error_taken">That username is already linked to someone in People. Go back and search to pick them.</string>
     <string name="reply_create_error_failed">Couldn\'t save this person right now. Try again.</string>
@@ -208,6 +209,16 @@
     <string name="reply_tone_custom">My own</string>
     <string name="reply_tone_custom_label">How should it sound?</string>
     <string name="reply_tone_custom_hint">For example: relaxed, a little teasing</string>
+    <!-- How much heat (owner request, 2026-12-27). -->
+    <string name="reply_spice_title">Spice</string>
+    <string name="reply_spice_off">Off</string>
+    <string name="reply_spice_warm_up">Warm it up</string>
+    <string name="reply_spice_hot">Hot and heavy</string>
+    <string name="reply_spice_note_off">Turn it up when things get hot, or when you\'d like them to.</string>
+    <string name="reply_spice_note_warm_up">Flirtier and more charged, one step further than the chat so far.</string>
+    <string name="reply_spice_note_hot">Bold and steamy, for when it\'s already hot between you. It stays suggestive, because Gemini doesn\'t allow explicit messages.</string>
+    <string name="reply_spice_note_first">First messages go up to Warm it up. Hot and heavy starts once they\'ve written back.</string>
+    <string name="reply_make_spicier">Make them spicier</string>
     <string name="reply_get_different">Get different ideas</string>
 
     <string name="reply_get_ideas">Get reply ideas</string>
@@ -239,7 +250,9 @@
     <string name="reply_problem_quota">Gemini says your key is out of quota or credit, or billing isn\'t set up for it. Check aistudio.google.com/billing, or try again later.</string>
     <string name="reply_problem_no_connection">Couldn\'t reach Gemini. Check your internet connection and try again.</string>
     <string name="reply_problem_needs_update">Gemini refused Parlance\'s request, so Parlance needs an update. Tell Claude what happened.</string>
-    <string name="reply_problem_blocked">Gemini\'s safety filters wouldn\'t suggest replies for this conversation.</string>
+    <string name="reply_problem_blocked">Gemini wouldn\'t suggest replies for this conversation.</string>
+    <string name="reply_problem_blocked_spicy">Gemini wouldn\'t write these this spicy. Turn Spice down a step and try again.</string>
+    <string name="reply_problem_under_18">They say they\'re under 18, so Parlance won\'t write replies here. To close the chat, set the goal to End it kindly.</string>
     <string name="reply_problem_unavailable">Reply ideas aren\'t available right now. Try again in a moment.</string>
     <string name="reply_open_settings">Open Settings</string>
 

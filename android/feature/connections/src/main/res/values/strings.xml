@@ -78,7 +78,7 @@
     <!-- Dialogs. -->
     <string name="people_real_name_label">Real name</string>
     <string name="people_add_person_intro">Add their real name, a username and where it is, or both. The rest can come later.</string>
-    <string name="people_add_where">Where do you talk?</string>
+    <string name="people_add_where">Where do you know them from?</string>
     <string name="people_add_username_hint">Optional if you added a name. Type it exactly as the app or site shows it. You\'ll check it before it\'s linked.</string>
     <string name="people_platform_other">Other</string>
     <string name="people_platform_other_label">App or site name</string>

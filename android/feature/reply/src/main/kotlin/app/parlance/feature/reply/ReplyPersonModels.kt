@@ -7,6 +7,7 @@ import app.parlance.core.model.ChannelLink
 import app.parlance.core.model.ConnectionId
 import app.parlance.core.model.Fact
 import app.parlance.core.model.FactCategory
+import app.parlance.core.model.ListedApps
 import app.parlance.core.vault.LinkProposal
 import java.text.Normalizer
 import java.time.Instant
@@ -164,26 +165,6 @@ data class LearnedFactItem(
  */
 internal object ReplyPlatforms {
 
-    private val apps: List<Pair<String, String>> = listOf(
-        "com.whatsapp" to "WhatsApp",
-        "com.instagram.android" to "Instagram",
-        "com.facebook.orca" to "Messenger",
-        "org.telegram.messenger" to "Telegram",
-        "org.thoughtcrime.securesms" to "Signal",
-        "com.snapchat.android" to "Snapchat",
-        "com.discord" to "Discord",
-        "co.hinge.app" to "Hinge",
-        "com.tinder" to "Tinder",
-        "com.bumble.app" to "Bumble",
-        "com.okcupid.okcupid" to "OkCupid",
-        "com.grindrapp.android" to "Grindr",
-        "com.pof.android" to "Plenty of Fish",
-        "com.badoo.mobile" to "Badoo",
-        "com.ftw_and_co.happn" to "happn",
-        "com.coffeemeetsbagel" to "Coffee Meets Bagel",
-    )
-
-    private val names: Map<String, String> = apps.toMap()
     private val smsPackages = setOf(
         "com.google.android.apps.messaging",
         "com.samsung.android.messaging",
@@ -192,37 +173,29 @@ internal object ReplyPlatforms {
     private val textMessageNames = setOf("text messages", "text message", "texts", "text", "sms", "messages")
     private val NOT_KEY = Regex("[^a-z0-9]+")
     private const val MAX_KEY_LENGTH = 100
-    private const val SHORT_NAME_LENGTH = 3
 
-    val choices: List<Channel> = listOf(Channel.SMS) + apps.map { (pkg, _) -> Channel(pkg) }
+    val choices: List<Channel> = listOf(Channel.SMS) + ListedApps.channels
 
-    fun appName(channel: Channel): String? = names[channel.key]
+    fun appName(channel: Channel): String? = ListedApps.nameOf(channel)
 
     fun channelForName(name: String): Channel? {
         val folded = ReplyPersonSearch.fold(name)
         if (folded.isEmpty()) return null
-        apps.firstOrNull { (_, appName) -> ReplyPersonSearch.fold(appName) == folded }?.let { (pkg, _) ->
-            return Channel(pkg)
-        }
+        ListedApps.named(folded)?.let { return it }
         if (folded in textMessageNames) return Channel.SMS
         val key = NOT_KEY.replace(folded, "-").take(MAX_KEY_LENGTH).trim('-')
-        return if (key.isEmpty()) null else Channel(key)
+        return if (key.isEmpty()) null else ListedApps.canonical(Channel(key))
     }
 
     fun displayName(channel: Channel, smsLabel: String): String =
         if (channel == Channel.SMS) smsLabel else appName(channel) ?: otherName(channel)
 
-    fun otherName(channel: Channel): String {
-        val key = channel.key
-        if ('.' in key) return key
-        if (key.length <= SHORT_NAME_LENGTH) return key.uppercase(Locale.ROOT)
-        return key.split('-').filter { it.isNotEmpty() }
-            .joinToString(" ") { word -> word.replaceFirstChar { it.titlecase(Locale.ROOT) } }
-    }
+    fun otherName(channel: Channel): String = ListedApps.shortName(channel)
 
     /**
      * Channels to check with `vault.findByChannel` for a chat read from [source]: exact app package
-     * (or SMS for messaging apps), plus website domain and its short label (e.g. "sdc-com" and "sdc").
+     * (or SMS for messaging apps), plus website domain and its short label (e.g. "example-com" and
+     * "example"), and every channel a listed place may have been saved under.
      */
     fun candidateChannels(source: ChatSource): List<Channel> = buildList {
         val site = source.site?.trim()?.takeIf { it.isNotEmpty() }
@@ -236,21 +209,24 @@ internal object ReplyPlatforms {
             runCatching { Channel.forApp(app) }.getOrNull()?.let(::add)
             source.appName?.let(::channelForName)?.let(::add)
         }
-    }.distinct()
+    }.flatMap(ListedApps::everyChannelOf).distinct()
 
     /** Default platform choice prefilled when creating a person from a captured chat. */
     fun defaultChoiceFor(source: ChatSource?): ReplyPlatformChoice {
         if (source == null) return ReplyPlatformChoice(listed = Channel.SMS)
         val site = source.site?.trim()?.takeIf { it.isNotEmpty() }
-        if (site != null) {
-            return ReplyPlatformChoice(listed = null, other = true, otherName = site)
-        }
+        if (site != null) return choiceFor(site)
         val app = source.app.trim().lowercase(Locale.ROOT)
         if (app in smsPackages) return ReplyPlatformChoice(listed = Channel.SMS)
-        val listed = choices.firstOrNull { it.key == app }
-        if (listed != null) return ReplyPlatformChoice(listed = listed)
-        val fallbackName = source.appName?.trim()?.takeIf { it.isNotEmpty() } ?: source.app
-        return ReplyPlatformChoice(listed = null, other = true, otherName = fallbackName)
+        val listed = runCatching { ListedApps.canonical(Channel(app)) }.getOrNull()
+        if (listed in choices) return ReplyPlatformChoice(listed = listed)
+        return choiceFor(source.appName?.trim()?.takeIf { it.isNotEmpty() } ?: source.app)
+    }
+
+    /** The listed app or site that [name] means, or Other with the name filled in. */
+    fun choiceFor(name: String): ReplyPlatformChoice {
+        val listed = channelForName(name)?.takeIf { it in choices }
+        return if (listed != null) ReplyPlatformChoice(listed = listed) else ReplyPlatformChoice(other = true, otherName = name)
     }
 }
 

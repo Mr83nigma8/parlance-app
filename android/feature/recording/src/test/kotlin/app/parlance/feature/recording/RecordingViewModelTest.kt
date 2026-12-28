@@ -11,6 +11,7 @@ import app.parlance.core.gateway.ProfileReadOutcome
 import app.parlance.core.gateway.Speaker
 import app.parlance.core.model.Channel
 import app.parlance.core.model.FactCategory
+import app.parlance.core.model.ListedApps
 import app.parlance.core.model.Provenance
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -29,11 +30,13 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 /** The recording screen's steps, on Android 17 with Robolectric. TEST DATA: everyone here is invented. */
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [37])
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 class RecordingViewModelTest {
 
     private lateinit var world: RecordingTestWorld
@@ -140,12 +143,10 @@ class RecordingViewModelTest {
         model.onReadChat()
 
         assertEquals(listOf((0..9).toList(), (9..11).toList()), world.chatReadings)
-        val read = model.chat!!
-        assertEquals(chat.map { it.text }, read.messages.map { it.text })
-        assertEquals(emptyList<String>(), read.gapsAfter)
-
-        assertTrue(model.onUseChat())
+        // Nothing to point out, so it goes straight to Reply ideas.
+        assertTrue(model.handedOver)
         val handed = world.handoff.take()!!
+        assertEquals(chat.map { it.text }, handed.messages.map { it.text })
         assertEquals(CaptureMethod.RECORDING, handed.method)
         assertEquals(CapturedSender.THEM, handed.messages[0].sender)
         assertEquals(CapturedSender.ME, handed.messages[1].sender)
@@ -161,6 +162,9 @@ class RecordingViewModelTest {
         val model = reviewing(frames = 12)
         model.onReadChat()
         assertEquals(listOf("Busy but lovely"), model.chat!!.gapsAfter)
+        assertFalse("He sees where first", model.handedOver)
+        assertTrue(model.onUseChat())
+        assertEquals(4, world.handoff.take()!!.messages.size)
     }
 
     @Test
@@ -318,6 +322,162 @@ class RecordingViewModelTest {
         assertTrue(model.details.isEmpty())
     }
 
+    // First messages
+
+    private fun couple() = ProfileReadOutcome.Read(
+        listOf(
+            detail(ProfileDetailKind.USERNAME, "velvet.quokka"),
+            detail(ProfileDetailKind.AGE, "42 and 39"),
+            detail(ProfileDetailKind.BIO, "TEST We love salsa nights"),
+            detail(ProfileDetailKind.INTEREST, "TEST Beach weekends"),
+        ),
+    )
+
+    @Test
+    fun firstMessagesNeedNobodyInPeople() {
+        world.profileAnswer = { couple() }
+        val model = reviewing()
+        model.onTick(2)
+        model.onWriteFirstMessages()
+
+        assertEquals("Only the ticked pictures are read", listOf(listOf(0, 1)), world.profileReadings)
+        assertTrue(model.handedOver && model.frames.isEmpty())
+        val profile = world.profiles.take()!!
+        assertEquals(listOf("note" to "TEST We love salsa nights", "interest" to "TEST Beach weekends"), profile.lines.map { it.category to it.text })
+        assertEquals("velvet.quokka", profile.username)
+        assertNull(profile.personId)
+        assertTrue(runBlocking { world.vault.connections() }.isEmpty())
+    }
+
+    @Test
+    fun firstMessagesFromSomeonesPageAreForThem() {
+        val cleo = world.person("Cleo Marrowick")
+        world.profileAnswer = { couple() }
+        val model = reviewing(personId = cleo.value)
+        model.onWriteFirstMessages()
+        assertEquals(cleo.value, world.profiles.take()!!.personId)
+    }
+
+    @Test
+    fun nothingToWriteAboutOrSomeoneUnder18SaysSo() {
+        world.profileAnswer = { ProfileReadOutcome.Read(listOf(detail(ProfileDetailKind.USERNAME, "velvet.quokka"))) }
+        val model = reviewing()
+        model.onWriteFirstMessages()
+        assertEquals(RecordingNotice.NoDetails, model.notice)
+
+        model.onTick(0)
+        world.profileAnswer = { ProfileReadOutcome.Read(listOf(detail(ProfileDetailKind.AGE, "17"), detail(ProfileDetailKind.HOBBY, "Skating"))) }
+        model.onWriteFirstMessages()
+        assertEquals(RecordingNotice.Under18, model.notice)
+        assertNull(world.profiles.take())
+        assertFalse(model.handedOver)
+    }
+
+    // The bubble's pictures
+
+    @Test
+    fun theBubblesPicturesAreReadyToCheck() {
+        world.picturesFromTheBubble(3)
+        val model = world.viewModel()
+        model.open(null)
+
+        assertEquals(RecordingStep.REVIEW, model.step)
+        assertTrue(model.fromBubble)
+        assertEquals(3, model.frames.size)
+        assertEquals(setOf(0, 1, 2), model.ticked)
+        assertNull("They're handed over once", world.live.take())
+        assertTrue(world.chatReadings.isEmpty() && world.profileReadings.isEmpty())
+    }
+
+    @Test
+    fun theBubblesPicturesWaitForTheScreenTheyreFor() {
+        world.picturesFromTheBubble(1)
+        val style = world.viewModel()
+        style.open(null, forStyle = true)
+        assertEquals(RecordingStep.PICK, style.step)
+        assertEquals(1, world.live.take()!!.frames.size)
+    }
+
+    @Test
+    fun aUsernameInTheBubblesPicturesIsForThatSite() {
+        val cleo = world.person("Cleo Marrowick")
+        world.picturesFromTheBubble(1)
+        world.profileAnswer = { couple() }
+        val model = world.viewModel()
+        model.open(null)
+        model.onBuildProfile()
+        waitUntil("people") { model.step == RecordingStep.CHOOSE_PERSON }
+        model.onChoosePerson(cleo)
+        waitUntil("details") { model.step == RecordingStep.DETAILS }
+        assertEquals("SDC", model.details.single { it.kind == ProfileDetailKind.USERNAME }.platform)
+        assertEquals("", model.details.first { it.kind == ProfileDetailKind.BIO }.platform)
+    }
+
+    // Someone new
+
+    @Test
+    fun someoneNewIsAddedWithTheNameOnTheirProfile() {
+        world.picturesFromTheBubble(1)
+        world.profileAnswer = { couple() }
+        val model = world.viewModel()
+        model.open(null)
+        model.onBuildProfile()
+        waitUntil("people") { model.step == RecordingStep.CHOOSE_PERSON }
+        model.onSomeoneNew()
+        waitUntil("the name") { model.step == RecordingStep.NEW_PERSON }
+        assertEquals("velvet.quokka", model.newName)
+        assertTrue("Nobody is added before he says so", runBlocking { world.vault.connections() }.isEmpty())
+
+        model.onNewNameChange("  Robin and Sam ")
+        model.onAddPerson()
+        waitUntil("details") { model.step == RecordingStep.DETAILS }
+        assertEquals("Robin and Sam", model.person?.name)
+        val username = model.details.single { it.kind == ProfileDetailKind.USERNAME }
+        model.onSaveDetail(username.id)
+        waitUntil("linked") { model.details.first { it.id == username.id }.status == DetailStatus.SAVED }
+        assertEquals(model.person?.id, runBlocking { world.vault.findByChannel(ListedApps.SDC, "velvet.quokka") })
+    }
+
+    @Test
+    fun someoneNewWhoIsAlreadyInPeopleIsntAddedTwice() {
+        val before = world.person("Robin and Sam")
+        runBlocking { world.vault.confirmLink(world.vault.proposeLink(before, Channel("sdc-com"), "Velvet.Quokka")) }
+        world.picturesFromTheBubble(1)
+        world.profileAnswer = { couple() }
+        val model = world.viewModel()
+        model.open(null)
+        model.onBuildProfile()
+        waitUntil("people") { model.step == RecordingStep.CHOOSE_PERSON }
+        model.onSomeoneNew()
+        waitUntil("details") { model.step == RecordingStep.DETAILS }
+
+        assertEquals(before, model.person?.id)
+        assertEquals(RecordingNotice.AlreadyInPeople("Robin and Sam"), model.notice)
+        assertEquals(1, runBlocking { world.vault.connections() }.size)
+    }
+
+    @Test
+    fun backFromAddingSomeoneAddsNobody() {
+        world.profileAnswer = { ProfileReadOutcome.Read(listOf(detail(ProfileDetailKind.NAME, "Cleo"))) }
+        val model = reviewing()
+        model.onBuildProfile()
+        waitUntil("people") { model.step == RecordingStep.CHOOSE_PERSON }
+        model.onSomeoneNew()
+        waitUntil("the name") { model.step == RecordingStep.NEW_PERSON }
+        assertTrue(model.onBack())
+        assertEquals(RecordingStep.REVIEW, model.step)
+        assertTrue(runBlocking { world.vault.connections() }.isEmpty())
+
+        model.onBuildProfile()
+        waitUntil("people") { model.step == RecordingStep.CHOOSE_PERSON }
+        model.onSomeoneNew()
+        waitUntil("the name") { model.step == RecordingStep.NEW_PERSON }
+        model.onAddPerson()
+        waitUntil("an answer") { model.notice != null }
+        assertEquals("Their name was all there was", RecordingNotice.Added("Cleo"), model.notice)
+        assertEquals(listOf("Cleo"), runBlocking { world.vault.connections() }.map { it.displayName })
+    }
+
     @Test
     fun fromTheReplyScreenHeChoosesThePerson() {
         val cleo = world.person("Cleo Marrowick")
@@ -369,6 +529,8 @@ class RecordingViewModelTest {
             DetailOffer(0, ProfileDetailKind.USERNAME, null, "starlit.quokka", listOf(0), platform = "Lanternly"),
             RecordedChat(emptyList(), listOf("Busy but lovely"), 0),
             RecordingPerson(world.person("Cleo Marrowick"), "Cleo Marrowick"),
+            RecordingNotice.Added("Cleo Marrowick"),
+            RecordingNotice.AlreadyInPeople("Cleo Marrowick"),
         ).joinToString()
         for (secret in listOf("quokka", "Lanternly", "lovely", "Cleo")) assertFalse(secret in printed)
     }

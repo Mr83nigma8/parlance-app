@@ -7,6 +7,7 @@ import app.parlance.feature.assist.AndroidAssistSetup
 import app.parlance.feature.assist.AssistReader
 import app.parlance.feature.assist.AssistSetup
 import app.parlance.feature.assist.ReplyScreenLauncher
+import app.parlance.feature.assist.ScreenPictures
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.EntryPoint
@@ -33,7 +34,7 @@ object AssistModule {
 /**
  * What the bubble and the screenshot service take from the app: Android creates them, so Hilt doesn't
  * inject them. The conversation goes into the app's one in-memory [ConversationHandoff], which the
- * reply screen empties.
+ * reply screen empties, and pictures go to [ScreenPictures].
  */
 @EntryPoint
 @InstallIn(SingletonComponent::class)
@@ -41,4 +42,6 @@ interface AssistDependencies {
     fun conversationHandoff(): ConversationHandoff
 
     fun replyScreenLauncher(): ReplyScreenLauncher
+
+    fun screenPictures(): ScreenPictures
 }

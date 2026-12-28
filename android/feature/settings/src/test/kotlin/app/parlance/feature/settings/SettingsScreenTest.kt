@@ -367,6 +367,17 @@ class SettingsScreenTest {
     }
 
     @Test
+    fun theBubbleTakesPicturesUntilHeWantsOnlyTheWords() {
+        showScreen()
+        node(SettingsScreenTags.PICTURES_SWITCH).performScrollTo().assert(isOn(true))
+
+        tap(SettingsScreenTags.PICTURES_SWITCH)
+
+        assertFalse(assist.pictures)
+        node(SettingsScreenTags.PICTURES_SWITCH).assert(isOn(false))
+    }
+
+    @Test
     fun theLockIsOffUntilHeTurnsItOn() {
         showScreen()
         node(SettingsScreenTags.LOCK_SWITCH).performScrollTo().assert(isOn(false))
