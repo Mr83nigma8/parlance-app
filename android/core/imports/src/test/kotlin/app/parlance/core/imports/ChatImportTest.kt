@@ -107,6 +107,18 @@ class ChatImportTest {
     @Test fun mmsActualSender() = assertSame(sms.messages.first().sender, sms.messages.last().sender)
     @Test fun smsUnsupportedType() = assertEquals(2, SmsBackup.parse("<smses>\n<sms type='3' date='0'/></smses>").warnings.single().line)
     @Test fun malformedXml() = assertTrue(SmsBackup.parse("<smses>").warnings.isNotEmpty())
+    @Test fun smsBeforeTheBrokenPartIsKept() {
+        val chat = SmsBackup.parse("<smses><sms address='TEST DATA A' date='0' type='1' body='Kept'/><sms")
+        assertEquals("Kept", chat.messages.single().text)
+        assertEquals(Problem.MALFORMED, chat.warnings.single().problem)
+    }
+
+    /** SMS Backup & Restore writes an emoji as two numbers, which strict XML refuses. */
+    @Test fun smsEmoji() {
+        val chat = SmsBackup.parse("<smses><sms address='TEST DATA A' date='0' type='1' body='Yes &#55357;&#56832; &#10004; ok'/></smses>")
+        assertEquals("Yes \uD83D\uDE00 \u2714 ok", chat.messages.single().text)
+        assertTrue(chat.warnings.isEmpty())
+    }
     @Test fun rejectDocumentType() {
         val chat = SmsBackup.parse("""<!DOCTYPE smses [<!ENTITY x "TEST DATA">]><smses/>""")
         assertTrue(chat.warnings.isNotEmpty())

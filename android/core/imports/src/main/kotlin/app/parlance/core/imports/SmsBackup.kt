@@ -2,25 +2,32 @@ package app.parlance.core.imports
 
 import java.io.StringReader
 import java.time.Instant
-import javax.xml.stream.XMLInputFactory
-import javax.xml.stream.XMLStreamConstants.*
-import javax.xml.stream.XMLStreamException
-import javax.xml.stream.XMLStreamReader
+import javax.xml.parsers.SAXParserFactory
+import org.xml.sax.Attributes
+import org.xml.sax.InputSource
+import org.xml.sax.Locator
+import org.xml.sax.SAXException
+import org.xml.sax.SAXParseException
+import org.xml.sax.ext.DefaultHandler2
 
+/**
+ * A backup from SMS Backup & Restore. Android has this way of reading XML; the one used before exists only
+ * on computers, so the import couldn't work on a phone (found and fixed 2026-12-28).
+ */
 object SmsBackup {
-    private fun XMLStreamReader.attr(name: String) = getAttributeValue(null, name)
+    /** The app writes an emoji as two numbers, which XML doesn't allow one by one. */
+    private val twoNumbers = Regex("""&#(5[5-6][0-9]{3});&#(5[6-7][0-9]{3});""")
 
-    private class Entry(reader: XMLStreamReader, mms: Boolean) {
-        val line = reader.location.lineNumber
-        val type = reader.attr(if (mms) "msg_box" else "type")
-        val time = reader.attr("date")?.toLongOrNull()?.let(Instant::ofEpochMilli)
-        var address = reader.attr("address")
+    private class Entry(attributes: Attributes, val line: Int, mms: Boolean) {
+        val type: String? = attributes.getValue(if (mms) "msg_box" else "type")
+        val time: Instant? = attributes.getValue("date")?.toLongOrNull()?.let(Instant::ofEpochMilli)
+        var address: String? = attributes.getValue("address")
         val parts = mutableListOf<String>()
         var media = false
 
-        fun part(reader: XMLStreamReader) {
-            when (reader.attr("ct")) {
-                "text/plain" -> reader.attr("text")?.let(parts::add)
+        fun part(attributes: Attributes) {
+            when (attributes.getValue("ct")) {
+                "text/plain" -> attributes.getValue("text")?.let(parts::add)
                 "application/smil", null -> Unit
                 else -> media = true
             }
@@ -42,47 +49,73 @@ object SmsBackup {
         }
     }
 
+    /** No backup needs a document type, and one can point elsewhere or grow until the memory is full. */
+    private class UnsafeXml : SAXException("Document types aren't read")
+
+    private class Reader(private val chat: ChatBuilder) : DefaultHandler2() {
+        private var locator: Locator? = null
+        private var mms: Entry? = null
+        val line: Int get() = locator?.lineNumber ?: 1
+
+        override fun setDocumentLocator(locator: Locator?) {
+            this.locator = locator
+        }
+
+        override fun startDTD(name: String?, publicId: String?, systemId: String?): Unit = throw UnsafeXml()
+
+        override fun resolveEntity(name: String?, publicId: String?, baseURI: String?, systemId: String?): InputSource =
+            throw UnsafeXml()
+
+        override fun fatalError(problem: SAXParseException): Unit = throw problem
+
+        override fun startElement(uri: String?, localName: String?, qName: String?, attributes: Attributes) {
+            when (nameOf(localName, qName)) {
+                "sms" -> {
+                    val entry = Entry(attributes, line, mms = false)
+                    attributes.getValue("body")?.let(entry.parts::add)
+                    entry.finish(chat)
+                }
+                "mms" -> mms = Entry(attributes, line, mms = true)
+                "part" -> mms?.part(attributes)
+                "addr" -> if (mms?.type == "1" && attributes.getValue("type") == "137") {
+                    attributes.getValue("address")?.let { mms?.address = it }
+                }
+            }
+        }
+
+        override fun endElement(uri: String?, localName: String?, qName: String?) {
+            if (nameOf(localName, qName) == "mms") {
+                mms?.finish(chat)
+                mms = null
+            }
+        }
+
+        private fun nameOf(localName: String?, qName: String?) = qName?.ifEmpty { null } ?: localName
+    }
+
     fun parse(xml: String): ImportedChat {
         val chat = ChatBuilder(Source.SMS)
-        val factory = XMLInputFactory.newFactory().apply {
-            setProperty(XMLInputFactory.SUPPORT_DTD, false)
-            setProperty(XMLInputFactory.IS_SUPPORTING_EXTERNAL_ENTITIES, false)
-            setXMLResolver { _, _, _, _ -> throw XMLStreamException("External references disabled") }
-        }
-        var mms: Entry? = null
+        val reader = Reader(chat)
         try {
-            val reader = factory.createXMLStreamReader(StringReader(xml.removePrefix("\uFEFF")))
-            try {
-                while (reader.hasNext()) {
-                    when (reader.next()) {
-                        DTD, ENTITY_REFERENCE -> {
-                            chat.warn(reader.location.lineNumber, Problem.UNSAFE_XML)
-                            break
-                        }
-                        START_ELEMENT -> when (reader.localName) {
-                            "sms" -> {
-                                val entry = Entry(reader, false)
-                                reader.attr("body")?.let(entry.parts::add)
-                                entry.finish(chat)
-                            }
-                            "mms" -> mms = Entry(reader, true)
-                            "part" -> mms?.part(reader)
-                            "addr" -> if (mms?.type == "1" && reader.attr("type") == "137") {
-                                reader.attr("address")?.let { mms.address = it }
-                            }
-                        }
-                        END_ELEMENT -> if (reader.localName == "mms") {
-                            mms?.finish(chat)
-                            mms = null
-                        }
-                    }
-                }
-            } finally {
-                reader.close()
+            SAXParserFactory.newInstance().newSAXParser().xmlReader.run {
+                contentHandler = reader
+                errorHandler = reader
+                entityResolver = reader
+                setProperty("http://xml.org/sax/properties/lexical-handler", reader)
+                parse(InputSource(StringReader(withEmoji(xml.removePrefix("\uFEFF")))))
             }
-        } catch (e: XMLStreamException) {
-            chat.warn(e.location?.lineNumber ?: 1)
+        } catch (_: UnsafeXml) {
+            chat.warn(reader.line, Problem.UNSAFE_XML)
+        } catch (broken: SAXException) {
+            // What came before it is kept.
+            chat.warn((broken as? SAXParseException)?.lineNumber ?: reader.line)
         }
         return chat.finish()
+    }
+
+    private fun withEmoji(xml: String): String = twoNumbers.replace(xml) { found ->
+        val high = found.groupValues[1].toInt().toChar()
+        val low = found.groupValues[2].toInt().toChar()
+        if (high.isHighSurrogate() && low.isLowSurrogate()) "$high$low" else found.value
     }
 }

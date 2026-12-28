@@ -78,6 +78,19 @@ class MakeoverViewModelTest {
         }
     }
 
+    /** SDC is where he meets most people (owner, 2026-12-28). */
+    @Test
+    fun aNewProfileIsForSdcAndOneHeStartedStaysAsItWas() {
+        val fresh = makeVm(FakeMakeoverStore())
+        assertEquals(MakeoverAppPreset.SDC, fresh.draft.appPreset)
+        assertEquals("1000", fresh.bioLimitText)
+
+        val started = StoredMakeoverDraft(bioText = "TEST Bakes on Sundays")
+        val kept = makeVm(FakeMakeoverStore(StoredMakeoverState(draft = started)))
+        assertEquals(MakeoverAppPreset.HINGE, kept.draft.appPreset)
+        assertEquals("300", kept.bioLimitText)
+    }
+
     @Test
     fun switchingAppsEditingLimitsSavingComparingAndDeletingSnapshotsWorks() {
         val store = FakeMakeoverStore()

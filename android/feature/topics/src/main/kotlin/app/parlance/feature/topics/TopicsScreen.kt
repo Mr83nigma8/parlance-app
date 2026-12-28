@@ -683,4 +683,4 @@ private fun toneLabel(tone: TopicTone): String = when (tone) {
 }
 
 private fun formatTagName(tag: String): String =
-    tag.replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.getDefault()) else it.toString() }
+    if (tag == "boardgames") "Board games" else tag.replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.getDefault()) else it.toString() }

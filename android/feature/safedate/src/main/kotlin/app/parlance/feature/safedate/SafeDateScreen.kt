@@ -8,6 +8,7 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -17,6 +18,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
@@ -25,11 +27,11 @@ import androidx.lifecycle.repeatOnLifecycle
 import app.parlance.core.checkin.Place
 import app.parlance.core.checkin.State
 import app.parlance.core.designsystem.adaptive.AdaptivePanes
-import java.time.Duration
 import app.parlance.core.designsystem.inputs.DateTimeFields
 import app.parlance.core.designsystem.inputs.dateTimeLabel
-import java.time.LocalDateTime
+import java.time.Duration
 import java.time.Instant
+import java.time.LocalDateTime
 import java.time.ZoneId
 import kotlinx.coroutines.delay
 
@@ -123,8 +125,15 @@ internal fun SafeDateContent(
                             ) { Text(stringResource(label), style = MaterialTheme.typography.titleMedium) }
                         }
                     } else {
-                        OutlinedTextField(draft.name, { update(draft.copy(name = it)) }, label = { Text(stringResource(R.string.safedate_name)) })
-                        OutlinedTextField(draft.number, { update(draft.copy(number = it)) }, label = { Text(stringResource(R.string.safedate_phone)) })
+                        OutlinedTextField(
+                            draft.name, { update(draft.copy(name = it)) }, Modifier.fillMaxWidth(),
+                            label = { Text(stringResource(R.string.safedate_name)) }, singleLine = true,
+                        )
+                        OutlinedTextField(
+                            draft.number, { update(draft.copy(number = it)) }, Modifier.fillMaxWidth(),
+                            label = { Text(stringResource(R.string.safedate_phone)) }, singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                        )
                     }
                     Text(stringResource(R.string.safedate_privacy))
                     Text(stringResource(R.string.safedate_timing))

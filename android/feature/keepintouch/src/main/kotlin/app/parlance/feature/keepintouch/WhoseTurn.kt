@@ -42,7 +42,7 @@ class WhoseTurn @Inject internal constructor(
         store.load().turns.filterValues { turn ->
             turn.unanswered == 0 && !turn.done && turn.at >= earliest && (turn.snoozeUntil ?: 0) <= now.toInstant().toEpochMilli()
         }.entries.sortedByDescending { it.value.at }.take(MOST).mapNotNull { (id, turn) ->
-            vault.person(ConnectionId(id), 0)?.let { WaitingForYou(id, it.name, Instant.ofEpochMilli(turn.at)) }
+            vault.person(ConnectionId(id))?.let { WaitingForYou(id, it.name, Instant.ofEpochMilli(turn.at)) }
         }
     }.orEmpty()
 
