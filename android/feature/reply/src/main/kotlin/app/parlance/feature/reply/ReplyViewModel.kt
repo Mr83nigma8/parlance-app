@@ -1200,17 +1200,33 @@ class ReplyViewModel @Inject constructor(
     fun onGoalChange(goal: ReplyGoal) {
         sameAsLastTime = false
         this.goal = goal
+        askAgainAfterChoice()
     }
 
     fun onToneChange(tone: ReplyTone) {
         toneChosen = true
         sameAsLastTime = false
         this.tone = tone
+        // His own words for a tone come first.
+        if (tone != ReplyTone.CUSTOM) askAgainAfterChoice()
     }
 
     fun onSpiceChange(spice: ReplySpice) {
         sameAsLastTime = false
         this.spice = spice
+        askAgainAfterChoice()
+    }
+
+    /** With the chat folded away, a new goal, tone or spice is all there is to say, so its ideas come without another tap. */
+    private fun askAgainAfterChoice() {
+        if (!tucked) return
+        if (work == ChatWork.GETTING_IDEAS) {
+            job?.cancel()
+            work = null
+        } else if (!ideasAreStale) {
+            return
+        }
+        onGetReplies()
     }
 
     /** The same again, one step hotter. */

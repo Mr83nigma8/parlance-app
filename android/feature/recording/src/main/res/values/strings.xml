@@ -55,6 +55,7 @@
     <string name="recording_save_to_gallery">Save as screenshots</string>
     <string name="recording_start_over">Choose another recording</string>
     <string name="recording_review_privacy">Reading sends the ticked pictures to Gemini, and then asks it for reply ideas. Parlance can\'t hide the names in them. Screenshots you save go to your gallery, where Google Photos may back them up.</string>
+    <string name="recording_skip_check">To skip this check next time, turn on Go straight to ideas in Settings, under Parlance bubble.</string>
     <string name="recording_frame">Picture %1$d</string>
     <string name="recording_gap">Something may be missing before this one.</string>
 

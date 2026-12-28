@@ -79,6 +79,9 @@ internal class RecordingTestWorld : AutoCloseable {
     var limits: FrameLimits? = null
     val inbox = RecordingInbox()
     val live = LiveRecording()
+
+    /** He turned Go straight to ideas on. */
+    var straight = false
     val profiles = ProfileHandoff()
     private var record: CapRecord? = null
 
@@ -140,6 +143,7 @@ internal class RecordingTestWorld : AutoCloseable {
         inbox = inbox,
         live = live,
         profiles = profiles,
+        straight = { straight },
     )
 
     /** What the bubble leaves behind after a scroll through [source]: [count] different made-up screens. */

@@ -316,6 +316,13 @@ private fun ReviewStep(viewModel: RecordingViewModel, onOpenSettings: () -> Unit
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                if (viewModel.fromBubble) {
+                    Text(
+                        text = stringResource(R.string.recording_skip_check),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
         }
         items(count = viewModel.frames.size) { index ->

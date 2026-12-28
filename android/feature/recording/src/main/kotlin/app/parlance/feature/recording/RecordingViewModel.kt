@@ -129,6 +129,11 @@ internal data class RecordingPerson(val id: ConnectionId, val name: String) {
     override fun toString(): String = "RecordingPerson(${id.value})"
 }
 
+/** Whether the bubble's pictures are read as soon as they arrive, because he chose not to check them first. */
+fun interface GoesStraightToIdeas {
+    fun now(): Boolean
+}
+
 /**
  * Screen recordings (issue #118). The phone picks clear frames, the owner checks them, and only the
  * frames he leaves ticked go to Gemini, when he taps. Then a chat goes to the reply screen, or a
@@ -151,6 +156,7 @@ class RecordingViewModel @Inject constructor(
     private val inbox: RecordingInbox,
     private val live: LiveRecording,
     private val profiles: ProfileHandoff,
+    private val straight: GoesStraightToIdeas = GoesStraightToIdeas { false },
 ) : ViewModel() {
 
     internal var step by mutableStateOf(RecordingStep.PICK)
@@ -214,6 +220,9 @@ class RecordingViewModel @Inject constructor(
     /** The app or website the bubble's pictures show. */
     private var source: ChatSource? = null
 
+    /** Going straight to ideas: nobody has said yet whether it's a chat or a profile. */
+    private var unchecked = false
+
     /** Gemini had the two sides the wrong way round, and the owner said so. */
     private var sidesSwapped by mutableStateOf(false)
 
@@ -244,6 +253,10 @@ class RecordingViewModel @Inject constructor(
         fromBubble = true
         source = pictures.source
         review(pictures.frames, more = 0)
+        if (straight.now()) {
+            unchecked = true
+            onReadChat()
+        }
     }
 
     private fun review(found: List<RecordedFrame>, more: Int) {
@@ -329,6 +342,12 @@ class RecordingViewModel @Inject constructor(
                 }
             }
             val joined = ConversationStitcher.stitch(requests.map { toBatch(chatRead.getValue(it).messages) })
+            if (joined.messages.isEmpty() && unchecked) {
+                // Not a chat, so it's someone's profile.
+                unchecked = false
+                step = RecordingStep.REVIEW
+                return@launch onWriteFirstMessages()
+            }
             if (joined.messages.isEmpty()) return@launch backToReview(if (forStyle) RecordingNotice.NoMessagesForStyle else RecordingNotice.NoMessages)
             val read = toChat(joined, requests.firstNotNullOfOrNull { chatRead.getValue(it).person })
             // With nothing to point out, it opens in Reply ideas at once.

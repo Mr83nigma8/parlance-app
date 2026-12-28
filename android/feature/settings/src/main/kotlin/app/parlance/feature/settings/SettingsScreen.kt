@@ -110,6 +110,7 @@ object SettingsScreenTags {
     const val LOCK_SWITCH = "settings_lock_switch"
     const val BUBBLE_STATUS = "settings_bubble_status"
     const val BUBBLE_TILE = "settings_bubble_tile"
+    const val STRAIGHT_SWITCH = "settings_straight_switch"
     const val SCREEN_READING_STATUS = "settings_screen_reading_status"
     const val OPEN_SCREEN_READING = "settings_open_screen_reading"
     const val OPEN_APP_INFO = "settings_open_app_info"
@@ -186,6 +187,7 @@ fun SettingsScreen(
             onBubbleOnChange = viewModel::onBubbleOnChange,
             onOpensBesideChange = viewModel::onOpensBesideChange,
             onTakesPicturesChange = viewModel::onTakesPicturesChange,
+            onGoesStraightToIdeasChange = viewModel::onGoesStraightToIdeasChange,
             onOpenScreenReading = { openScreenReadingSettings(context) },
             onLockChange = viewModel::onLockChange,
             onOpenAppInfo = { openAppInfo(context) },
@@ -221,6 +223,7 @@ private class SettingsActions(
     val onBubbleOnChange: (Boolean) -> Unit,
     val onOpensBesideChange: (Boolean) -> Unit,
     val onTakesPicturesChange: (Boolean) -> Unit,
+    val onGoesStraightToIdeasChange: (Boolean) -> Unit,
     val onOpenScreenReading: () -> Unit,
     val onLockChange: (Boolean) -> Unit,
     val onOpenAppInfo: () -> Unit,
@@ -535,6 +538,13 @@ private fun AssistSection(assist: AssistSettings, actions: SettingsActions) {
             text = stringResource(if (assist.takesPictures) R.string.settings_assist_pictures_on else R.string.settings_assist_pictures_off),
             style = MaterialTheme.typography.bodyMedium,
         )
+        if (assist.takesPictures) {
+            SwitchRow(R.string.settings_assist_straight_switch, assist.goesStraightToIdeas, actions.onGoesStraightToIdeasChange, SettingsScreenTags.STRAIGHT_SWITCH)
+            Text(
+                text = stringResource(if (assist.goesStraightToIdeas) R.string.settings_assist_straight_on else R.string.settings_assist_straight_off),
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
         SwitchRow(R.string.settings_assist_beside_switch, assist.opensBesideChat, actions.onOpensBesideChange, SettingsScreenTags.BESIDE_SWITCH)
         Text(stringResource(R.string.settings_assist_beside_note), style = MaterialTheme.typography.bodyMedium)
 

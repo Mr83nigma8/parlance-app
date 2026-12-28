@@ -36,6 +36,11 @@ interface AssistSetup {
 
     fun setTakesPictures(pictures: Boolean)
 
+    /** Whether the bubble's pictures go to Gemini as soon as he taps Done, without his checking them: only once he says so. */
+    fun goesStraightToIdeas(): Boolean
+
+    fun setGoesStraightToIdeas(straight: Boolean)
+
     /** Shows the bubble if the owner wants it and it's allowed, such as just after "Appear on top" was allowed. */
     fun showBubbleIfWanted()
 }
@@ -77,6 +82,10 @@ class AndroidAssistSetup(context: Context) : AssistSetup {
         BubblePrefs.setTakesPictures(context, pictures)
         if (!pictures) BubblePictures.cancel()
     }
+
+    override fun goesStraightToIdeas(): Boolean = BubblePrefs.goesStraightToIdeas(context)
+
+    override fun setGoesStraightToIdeas(straight: Boolean) = BubblePrefs.setGoesStraightToIdeas(context, straight)
 
     override fun showBubbleIfWanted() {
         BubbleController.showIfWanted(context)

@@ -378,6 +378,18 @@ class SettingsScreenTest {
     }
 
     @Test
+    fun heChecksThePicturesUntilHeWantsToGoStraightToIdeas() {
+        showScreen()
+        node(SettingsScreenTags.STRAIGHT_SWITCH).performScrollTo().assert(isOn(false))
+        tap(SettingsScreenTags.STRAIGHT_SWITCH)
+        assertTrue(assist.straight)
+
+        // Without pictures there's nothing to check.
+        tap(SettingsScreenTags.PICTURES_SWITCH)
+        node(SettingsScreenTags.STRAIGHT_SWITCH).assertDoesNotExist()
+    }
+
+    @Test
     fun theLockIsOffUntilHeTurnsItOn() {
         showScreen()
         node(SettingsScreenTags.LOCK_SWITCH).performScrollTo().assert(isOn(false))

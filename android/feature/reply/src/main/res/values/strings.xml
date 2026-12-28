@@ -123,7 +123,7 @@
     <string name="reply_profile_show_all">Show all %1$d</string>
 
     <!-- No stale ideas (issue #62). -->
-    <string name="reply_stale_notice">The chat or person changed since these ideas were made.</string>
+    <string name="reply_stale_notice">You\'ve changed something since these ideas were made.</string>
     <string name="reply_refresh_ideas">Refresh ideas</string>
 
     <!-- Learning from the chat (issue #62). -->

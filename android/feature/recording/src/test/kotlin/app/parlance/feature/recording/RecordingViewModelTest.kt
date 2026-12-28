@@ -389,6 +389,39 @@ class RecordingViewModelTest {
         assertTrue(world.chatReadings.isEmpty() && world.profileReadings.isEmpty())
     }
 
+    /** His own switch (2026-12-28): the pictures are read at once, as a chat, or else as a profile. */
+    @Test
+    fun goingStraightToIdeasReadsAChatOrElseAProfile() {
+        world.straight = true
+        world.chatAnswer = { ChatReadOutcome.Read(listOf(ConversationMessage(Speaker.THEM, "TEST See you Friday?"))) }
+        world.picturesFromTheBubble(2)
+        val chat = world.viewModel()
+        chat.open(null)
+        waitUntil("the chat") { chat.handedOver }
+        val handed = world.handoff.take()!!
+        assertTrue(handed.messages.isNotEmpty())
+        assertEquals("sdc.com", handed.source?.site)
+        assertTrue("A chat isn't read as a profile too", world.profileReadings.isEmpty())
+
+        world.chatAnswer = { ChatReadOutcome.NothingFound }
+        world.profileAnswer = { couple() }
+        world.picturesFromTheBubble(2)
+        val profile = world.viewModel()
+        profile.open(null)
+        waitUntil("the profile") { profile.handedOver }
+        assertEquals("sdc.com", world.profiles.take()!!.source?.site)
+    }
+
+    @Test
+    fun anUploadedRecordingIsAlwaysCheckedFirst() {
+        world.straight = true
+        val model = world.viewModel()
+        model.open(null)
+        model.onPicked(TEST_VIDEO)
+        waitUntil("the pictures") { model.step == RecordingStep.REVIEW }
+        assertTrue(world.chatReadings.isEmpty())
+    }
+
     @Test
     fun theBubblesPicturesWaitForTheScreenTheyreFor() {
         world.picturesFromTheBubble(1)
