@@ -3,6 +3,10 @@
     <string name="welcome_tagline">Confidence. Amplified.</string>
     <string name="welcome_get_reply_ideas">Get reply ideas</string>
     <string name="welcome_people">People</string>
+    <string name="welcome_recording">Screen recording</string>
+    <string name="welcome_bubble_ready">The bubble is ready. Open a chat or a profile there and tap it.</string>
+    <string name="welcome_bubble_off">The bubble is off, so Parlance can\'t read chats and profiles in other apps.</string>
+    <string name="welcome_turn_bubble_on">Turn the bubble on</string>
     <string name="welcome_version">Version %1$s</string>
     <string name="welcome_coming_up">Coming up</string>
     <string name="welcome_note_done">Done</string>

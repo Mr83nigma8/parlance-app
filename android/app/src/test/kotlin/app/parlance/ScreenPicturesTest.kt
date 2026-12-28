@@ -34,6 +34,10 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
+import app.parlance.core.common.CaptureMethod
+import app.parlance.core.common.CapturedConversation
+import app.parlance.core.common.CapturedMessage
+import app.parlance.core.common.CapturedSender
 import app.parlance.core.common.ChatSource
 import app.parlance.core.gateway.GeminiService
 import app.parlance.core.gateway.PhotoRater
@@ -235,6 +239,13 @@ class ScreenPicturesTest {
         draw("$size-29-state-first-message")
         backToHome(version)
 
+        // 33: a chat the bubble read: its ideas come first, with the chat folded away
+        offerAChatTheBubbleRead()
+        openHome("Get reply ideas")
+        await(hasTestTag(ReplyScreenTags.suggestion(0)))
+        draw("$size-33-state-ideas-first")
+        backToHome(version)
+
         // 04: People (empty), 25: Person page (filled)
         openHome("People")
         await(hasTestTag("people_add_person"))
@@ -383,6 +394,22 @@ class ScreenPicturesTest {
             stack.add(screen)
         }
         check(stack.finish()) { "There should be pictures to check" }
+    }
+
+    private fun offerAChatTheBubbleRead() {
+        val messages = listOf(
+            CapturedSender.THEM to "TEST DATA Your profile says you make the best chili in town. Bold claim.",
+            CapturedSender.ME to "TEST DATA I have a ribbon. It's from my own kitchen, but still.",
+            CapturedSender.THEM to "TEST DATA So when do I get to judge it for myself?",
+        ).map { (sender, text) -> CapturedMessage(text, sender) }
+        EntryPointAccessors.fromApplication(ui.activity, AssistDependencies::class.java).conversationHandoff().offer(
+            CapturedConversation(
+                messages,
+                CaptureMethod.RECORDING,
+                source = ChatSource("com.android.chrome", "sdc.com", "Chrome"),
+                person = "TestCanyon42",
+            ),
+        )
     }
 
     private fun captureSimpleHomeScreen(size: String, fileSuffix: String, label: String) {
