@@ -1722,7 +1722,11 @@ class ReplyViewModel @Inject constructor(
      * their confirmed details are re-read fresh inside [ConnectionVault.withConnection] right before
      * sending, and a late answer is dropped if the owner switched to someone else in the meantime.
      */
+    /** HUNT: what each tap on the button found. */
+    internal val taps = mutableListOf<String>()
+
     fun onGetReplies() {
+        taps += "work=$work sorting=${sortRequest != null} request=${request != null} messages=${messages.size}"
         if (work != null) return
         val sorting = sortRequest
         if (sorting == null && request == null) return

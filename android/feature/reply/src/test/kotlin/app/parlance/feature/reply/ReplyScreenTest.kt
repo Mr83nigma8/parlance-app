@@ -19,6 +19,7 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.lifecycle.Lifecycle
@@ -100,17 +101,31 @@ class ReplyScreenTest {
 
     private var hunted: ReplyViewModel? = null
 
+    private var before = ""
+
+    private fun place(tag: String): String = composeRule.onAllNodesWithTag(tag).fetchSemanticsNodes().joinToString { node ->
+        val disabled = androidx.compose.ui.semantics.SemanticsProperties.Disabled in node.config
+        "$tag at ${node.boundsInRoot} size=${node.size} disabled=$disabled"
+    }
+
+    private fun scrolls(): String = composeRule.onAllNodes(androidx.compose.ui.test.hasScrollAction()).fetchSemanticsNodes().joinToString { node ->
+        node.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.VerticalScrollAxisRange)
+            ?.let { "scrolled ${it.value()} of ${it.maxValue()} in ${node.boundsInRoot}" } ?: "sideways"
+    }
+
     private fun lookFor(index: Int) {
         val there = composeRule.onAllNodesWithTag(ReplyScreenTags.useWithKeyboard(index)).fetchSemanticsNodes().size
         val vm = hunted
         if (there == 1 || vm == null) return
-        fun raw(name: String) = (ReplyViewModel::class.java.getDeclaredField("$name\$delegate").apply { isAccessible = true }.get(vm) as androidx.compose.runtime.State<*>).value
-        println("HUNT there=$there shown=${vm.state.outcome} real=${raw("outcome")} work shown=${vm.state.work} real=${raw("work")} requests=${repository.requests.size} state=${vm.state}")
-        val texts = composeRule.onAllNodes(androidx.compose.ui.test.hasClickAction()).fetchSemanticsNodes().map { it.config.toString().take(160) }
-        println("HUNT buttons $texts")
-        Thread.sleep(300)
-        composeRule.waitForIdle()
-        println("HUNT later there=${composeRule.onAllNodesWithTag(ReplyScreenTags.useWithKeyboard(index)).fetchSemanticsNodes().size} shown=${vm.state.outcome}")
+        println("HUNT there=$there taps=${vm.taps} outcome=${vm.state.outcome} work=${vm.state.work} requests=${repository.requests.size} canAsk=${vm.state.canAsk}")
+        println("HUNT before: $before")
+        println("HUNT after: ${place(ReplyScreenTags.GET_IDEAS)} | ${place(ReplyScreenTags.CONVERSATION)} | ${scrolls()} | clock ${composeRule.mainClock.currentTime}")
+        println("HUNT threads: ${Thread.getAllStackTraces().keys.filter { it.isAlive }.map { "${it.name}:${it.state}" }}")
+        composeRule.onNodeWithTag(ReplyScreenTags.GET_IDEAS).performClick()
+        println("HUNT second tap: taps=${vm.taps} outcome=${vm.state.outcome} ${place(ReplyScreenTags.GET_IDEAS)} | ${scrolls()}")
+        composeRule.onNodeWithTag(ReplyScreenTags.GET_IDEAS).performScrollTo().performClick()
+        println("HUNT third tap: taps=${vm.taps} outcome=${vm.state.outcome} ${place(ReplyScreenTags.GET_IDEAS)} | ${scrolls()}")
+        error("HUNT caught")
     }
 
     @Test
@@ -540,7 +555,11 @@ class ReplyScreenTest {
     }
 
     private fun getReplyIdeas() {
-        composeRule.onNodeWithTag(ReplyScreenTags.GET_IDEAS).performScrollTo().performClick()
+        val first = "${place(ReplyScreenTags.GET_IDEAS)} | ${scrolls()} | clock ${composeRule.mainClock.currentTime}"
+        composeRule.onNodeWithTag(ReplyScreenTags.GET_IDEAS).performScrollTo()
+        val scrolled = "${place(ReplyScreenTags.GET_IDEAS)} | ${scrolls()} | clock ${composeRule.mainClock.currentTime}"
+        before = "typed: $first || scrolled: $scrolled"
+        composeRule.onNodeWithTag(ReplyScreenTags.GET_IDEAS).performClick()
     }
 
     private fun clipboardText(): String? =
