@@ -1,0 +1,63 @@
+#!/usr/bin/env bash
+# Starts an Android emulator the size of the Galaxy Z Fold8, an invented dating site and a stand-in
+# for Gemini, then runs the phone check. Pictures of each step end up in the out folder.
+set -euo pipefail
+work="$1"
+here="$(cd "$(dirname "$0")" && pwd)"
+out="$work/out"
+mkdir -p "$out/sent"
+tools="$ANDROID_HOME/cmdline-tools/latest/bin"
+app="app.parlance.debug"
+
+(yes || true) | "$tools/sdkmanager" --licenses > /dev/null 2>&1 || true
+"$tools/sdkmanager" --list 2>/dev/null | grep -oE 'system-images;android-[0-9.]+;google_apis;x86_64' | sort -u > "$work/images.txt"
+image="$(sed -E 's/.*android-([0-9.]+);.*/\1 &/' "$work/images.txt" | sort -V | tail -1 | cut -d' ' -f2)"
+echo "Android image: $image"
+"$tools/sdkmanager" --install emulator platform-tools "$image" > /dev/null
+export PATH="$ANDROID_HOME/platform-tools:$PATH"
+
+echo no | "$tools/avdmanager" create avd -f -n phone -k "$image" -d pixel_6 > /dev/null
+config="$HOME/.android/avd/phone.avd/config.ini"
+[ -f "$config" ] || config="$(find "$HOME" -path '*phone.avd/config.ini' 2>/dev/null | head -1)"
+sed -i -E '/^(hw.lcd.width|hw.lcd.height|hw.lcd.density|hw.ramSize|hw.keyboard|disk.dataPartition.size)=/d' "$config"
+printf 'hw.lcd.width=1940\nhw.lcd.height=2570\nhw.lcd.density=420\nhw.ramSize=4096\nhw.keyboard=yes\ndisk.dataPartition.size=6G\n' >> "$config"
+
+nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -gpu swiftshader_indirect -no-snapshot \
+  -noaudio -no-boot-anim -camera-back none -camera-front none -no-metrics > "$out/emulator.log" 2>&1 &
+timeout 300 adb wait-for-device
+timeout 420 bash -c 'until [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d "\r")" = 1 ]; do sleep 2; done'
+adb root > /dev/null || true
+timeout 60 adb wait-for-device
+adb shell getprop ro.build.version.release
+
+python3 -I "$here/fake_gemini.py" "$out/sent" "$work/ca.pem" "$work/key.pem" > "$out/fake.log" 2>&1 &
+python3 -I -m http.server 8080 --directory "$here/site" > "$out/site.log" 2>&1 &
+
+for scale in window_animation_scale transition_animation_scale; do adb shell settings put global "$scale" 0; done
+adb shell settings put system screen_off_timeout 1800000
+adb shell svc power stayon true
+adb shell "echo 'chrome --disable-fre --no-default-browser-check --no-first-run' > /data/local/tmp/chrome-command-line"
+adb shell "mkdir -p /data/local/tmp/check && chmod 777 /data/local/tmp/check"
+
+adb install -r -g android/app/build/outputs/apk/debug/app-debug.apk
+adb install -r -t android/phonecheck/build/outputs/apk/androidTest/debug/phonecheck-debug-androidTest.apk
+adb shell settings put secure enabled_accessibility_services "$app/app.parlance.feature.assist.AssistAccessibilityService"
+adb shell settings put secure accessibility_enabled 1
+
+cover() { adb shell wm size 1247x1971; adb shell wm density 420; sleep 3; }
+cover
+adb logcat -c || true
+for i in 1 2 3; do
+  adb shell am force-stop "$app"
+  adb shell settings put secure enabled_accessibility_services "$app/app.parlance.feature.assist.AssistAccessibilityService"
+  adb shell am start -W -n "$app/app.parlance.MainActivity" | grep -E "TotalTime|WaitTime" | tee -a "$out/start-times.txt"
+done
+
+status=0
+timeout 1500 adb shell am instrument -w -r app.parlance.phonecheck.test/androidx.test.runner.AndroidJUnitRunner > "$out/results.txt" 2>&1 || status=1
+adb pull /data/local/tmp/check "$out/pictures" > /dev/null 2>&1 || true
+adb logcat -d > "$out/logcat.txt" || true
+grep -E "^INSTRUMENTATION_STATUS: (test|stack)=|^OK|^FAILURES|Tests run|Exception|Error" "$out/results.txt" | sort | uniq -c | head -80 || true
+grep -E "FATAL EXCEPTION" -A 25 "$out/logcat.txt" | head -80 || true
+grep -q "^OK (" "$out/results.txt" || status=1
+exit "$status"
