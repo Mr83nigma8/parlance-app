@@ -190,6 +190,12 @@ class PhoneCheckTest {
             see(By.pkg(APP).textContains("before the fame"))
             shot("keyboard-next")
             insert.click()
+            // Without a main keyboard chosen in Settings, Android's own list comes up in front of the page.
+            val list = By.pkg(Pattern.compile("android|com\\.android\\.systemui")).text("Parlance Keyboard")
+            if (device.wait(Until.hasObject(list), 6_000)) {
+                shot("keyboard-list")
+                device.pressBack()
+            }
             seeInTheBox("before the fame")
             Thread.sleep(1_500)
             shot("keyboard-inserted")
