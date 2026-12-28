@@ -7,7 +7,7 @@ here="$(cd "$(dirname "$0")" && pwd)"
 out="$work/out"
 mkdir -p "$out/sent"
 tools="$ANDROID_HOME/cmdline-tools/latest/bin"
-app="app.parlance.debug"
+app="app.parlance"
 
 sudo apt-get -qq update && sudo apt-get -qq install -y libpulse0 > /dev/null || true
 (yes || true) | "$tools/sdkmanager" --licenses > /dev/null 2>&1 || true
@@ -66,7 +66,8 @@ adb shell "echo 'chrome --disable-fre --no-default-browser-check --no-first-run'
 adb shell "mkdir -p /data/local/tmp/check && chmod 777 /data/local/tmp/check"
 
 adb shell pm grant com.android.chrome android.permission.POST_NOTIFICATIONS || true
-adb install -r -g android/app/build/outputs/apk/debug/app-debug.apk
+ls -l android/app/build/outputs/apk/release/app-release.apk
+adb install -r -g android/app/build/outputs/apk/release/app-release.apk
 adb shell pm grant "$app" android.permission.ACCESS_LOCAL_NETWORK || true
 adb install -r -t android/phonecheck/build/outputs/apk/androidTest/debug/phonecheck-debug-androidTest.apk
 adb shell settings put secure enabled_accessibility_services "$app/app.parlance.feature.assist.AssistAccessibilityService"
@@ -75,7 +76,7 @@ adb shell settings put secure accessibility_enabled 1
 cover() { adb shell wm size 1247x1971; adb shell wm density 420; sleep 3; }
 cover
 adb logcat -c || true
-for i in 1 2 3; do
+for _ in 1 2 3 4 5 6 7 8; do
   adb shell am force-stop "$app"
   adb shell settings put secure enabled_accessibility_services "$app/app.parlance.feature.assist.AssistAccessibilityService"
   adb shell am start -W -n "$app/app.parlance.MainActivity" | grep -E "TotalTime|WaitTime" | tee -a "$out/start-times.txt"

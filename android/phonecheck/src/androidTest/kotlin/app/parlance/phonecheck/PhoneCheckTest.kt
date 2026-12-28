@@ -2,6 +2,7 @@ package app.parlance.phonecheck
 
 import android.app.UiAutomation
 import android.graphics.Point
+import android.os.Build
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
@@ -143,7 +144,7 @@ class PhoneCheckTest {
         see(By.text("Paste")).click()
         Thread.sleep(1_500)
         shot("chat-pasted")
-        see(By.clazz("android.widget.EditText").pkg(BROWSER).textContains("harshest scorecard"))
+        seeInTheBox("harshest scorecard")
     }
 
     /** Ideas come by themselves with Go straight to ideas on: the bubble, scrolling, Done, nothing else. */
@@ -181,7 +182,7 @@ class PhoneCheckTest {
             see(By.pkg(APP).textContains("before the fame"))
             shot("keyboard-next")
             insert.click()
-            see(By.clazz("android.widget.EditText").pkg(BROWSER).textContains("before the fame"))
+            seeInTheBox("before the fame")
             Thread.sleep(1_500)
             shot("keyboard-inserted")
         } finally {
@@ -255,6 +256,19 @@ class PhoneCheckTest {
     }
 
     private fun messageBox(): UiObject2 = see(By.clazz("android.widget.EditText").pkg(BROWSER).hint("Write a message"), 20_000)
+
+    /** What the page's message box holds. The browser tells Android about it a little late, so it's asked again. */
+    private fun seeInTheBox(text: String) {
+        repeat(20) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                InstrumentationRegistry.getInstrumentation()
+                    .getUiAutomation(UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES).clearCache()
+            }
+            if (device.hasObject(By.clazz("android.widget.EditText").pkg(BROWSER).textContains(text))) return
+            Thread.sleep(1_000)
+        }
+        error("“$text” isn't in the message box.")
+    }
 
     private fun openParlance() {
         shell("am start -W -n $APP/app.parlance.MainActivity")
@@ -350,7 +364,7 @@ class PhoneCheckTest {
     private fun shell(command: String): String = device.executeShellCommand(command)
 
     private companion object {
-        const val APP = "app.parlance.debug"
+        const val APP = "app.parlance"
         const val BROWSER = "com.android.chrome"
         val TILES = listOf(
             "Screen recording", "People", "Chat check", "Your style", "Things to talk about", "Keep in touch",

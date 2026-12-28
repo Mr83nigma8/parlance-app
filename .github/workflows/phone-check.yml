@@ -70,7 +70,7 @@ jobs:
 
       - name: Build the test copy
         working-directory: android
-        run: gradle :app:assembleDebug :phonecheck:assembleDebugAndroidTest
+        run: gradle :app:assembleRelease :phonecheck:assembleDebugAndroidTest
 
       - name: Run the check
         run: .github/scripts/phone-check/run.sh "$RUNNER_TEMP/phone"
