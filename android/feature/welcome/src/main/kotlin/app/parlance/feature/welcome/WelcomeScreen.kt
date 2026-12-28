@@ -134,7 +134,7 @@ class HomeSection(val title: String, val links: List<HomeLink>)
  * @param onGetReplyIdeas opens the reply screen.
  * @param onOpenPeople opens People, X Vault's list of people.
  * @param notes what's coming up, if anything.
- * @param sections the other features, in one to three columns under their headings, after People.
+ * @param sections the other features, as tiles under their headings, after People.
  * @param greeting such as "Good morning", above the name.
  * @param onAddRecording opens the screen recording screen, beside People.
  * @param places the apps and websites he uses most, one tap away, with [bubble] saying whether it's ready for them.
@@ -329,11 +329,13 @@ private fun Places(places: List<HomePlace>, bubble: HomeBubble?) {
 @Composable
 private fun Section(section: HomeSection, columns: Int) {
     SectionTitle(section.title)
-    section.links.chunked(columns).forEach { row ->
+    // Four features make a tidy square rather than three and one left over.
+    val across = if (columns == 3 && section.links.size % 3 != 0) 2 else columns
+    section.links.chunked(across).forEach { row ->
         Row(modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             row.forEach { link -> Tile(link.label, link.icon?.picture, Modifier.weight(1f), link.onOpen) }
             // A short last row keeps its tiles as wide as the others.
-            repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+            repeat(across - row.size) { Spacer(Modifier.weight(1f)) }
         }
     }
 }

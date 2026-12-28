@@ -37,10 +37,13 @@ internal fun Context.homeAgenda(): HomeAgenda =
 internal fun Context.whoseTurn(): WhoseTurn =
     EntryPointAccessors.fromApplication(applicationContext, QuickReminderEntryPoint::class.java).whoseTurn()
 
+<<<<<<< HEAD
 /** Whether the bubble can read, for the home screen. */
 internal fun Context.assistSetup(): AssistSetup =
     EntryPointAccessors.fromApplication(applicationContext, QuickReminderEntryPoint::class.java).assistSetup()
 
+=======
+>>>>>>> origin/main
 /** One-tap updates, for the home screen. */
 internal fun Context.appUpdater(): AppUpdater =
     EntryPointAccessors.fromApplication(applicationContext, QuickReminderEntryPoint::class.java).appUpdater()
