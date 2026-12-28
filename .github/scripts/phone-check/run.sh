@@ -61,6 +61,7 @@ cat "$out/fake.log"
 for scale in window_animation_scale transition_animation_scale; do adb shell settings put global "$scale" 0; done
 adb shell settings put system screen_off_timeout 1800000
 adb shell svc power stayon true
+adb shell settings put secure show_ime_with_hard_keyboard 1
 adb shell "echo 'chrome --disable-fre --no-default-browser-check --no-first-run' > /data/local/tmp/chrome-command-line"
 adb shell "mkdir -p /data/local/tmp/check && chmod 777 /data/local/tmp/check"
 

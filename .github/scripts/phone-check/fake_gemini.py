@@ -43,7 +43,7 @@ def answer(schema, pictures):
     if "messages" in keys:
         out = {"messages": [{"sender": who, "text": text} for who, text in CHAT]}
         for extra in keys - {"messages"}:
-            out[extra] = {"name": "CanyonSage42", "username": "CanyonSage42"}.get(extra, "")
+            out[extra] = {"person": "CanyonSage42"}.get(extra, "")
         return out
     if "details" in keys:
         return {"details": [{"kind": k, "text": t, "screenshot": 1} for k, t in DETAILS]}

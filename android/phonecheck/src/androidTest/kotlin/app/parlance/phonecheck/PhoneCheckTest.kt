@@ -87,6 +87,7 @@ class PhoneCheckTest {
         device.click(device.displayWidth / 2, 30)
         Thread.sleep(1_500)
         shot("home-cover-again")
+        check(!device.hasObject(By.descStartsWith("Parlance bubble"))) { "The bubble is in front of Parlance itself." }
         tap(see(By.pkg(APP).desc("Settings")))
         see(By.text("Gemini API key"), 20_000)
         device.pressBack()
@@ -128,19 +129,89 @@ class PhoneCheckTest {
         see(By.textContains("harshest scorecard"), 60_000)
         Thread.sleep(1_000)
         shot("chat-ideas")
+        see(By.pkg(APP).textContains("CanyonSage42"))
         tapText("Copy and go back")
-        see(By.textContains("CanyonSage42").pkg("com.android.chrome"), 20_000)
+        see(By.textContains("CanyonSage42").pkg(BROWSER), 20_000)
         Thread.sleep(1_500)
         shot("chat-back")
-        // He pastes it himself: the message box, then Paste.
-        val box = see(By.clazz("android.widget.EditText").pkg("com.android.chrome").hint("Write a message"))
-        box.longClick()
-        Thread.sleep(1_500)
+        // Android shows what was copied for a few seconds, in front of the message box.
+        Thread.sleep(8_000)
+        // He pastes it himself: a long press on the message box, then Paste.
+        messageBox().longClick()
+        Thread.sleep(2_000)
         shot("chat-paste")
-        device.findObject(By.text("Paste"))?.click()
+        see(By.text("Paste")).click()
         Thread.sleep(1_500)
         shot("chat-pasted")
+        see(By.clazz("android.widget.EditText").pkg(BROWSER).textContains("harshest scorecard"))
     }
+
+    /** Ideas come by themselves with Go straight to ideas on: the bubble, scrolling, Done, nothing else. */
+    @Test
+    fun d_goesStraightToIdeas() {
+        openParlance()
+        tap(see(By.pkg(APP).desc("Settings")))
+        see(By.text("Gemini API key"), 20_000)
+        tapText("Go straight to ideas")
+        shot("straight-on")
+        openSite("chat.html")
+        bubble().click()
+        Thread.sleep(1_500)
+        scrollThrough(3)
+        done()
+        see(By.pkg(APP).textContains("harshest scorecard"), 90_000)
+        Thread.sleep(1_000)
+        shot("straight-ideas")
+    }
+
+    /** The ideas wait in Parlance Keyboard too: Next idea, then Insert reply. */
+    @Test
+    fun e_keyboardPutsAnIdeaIn() {
+        val keyboard = "$APP/app.parlance.feature.keyboard.ParlanceKeyboardService"
+        val usual = shell("settings get secure default_input_method").trim()
+        shell("ime enable $keyboard")
+        shell("ime set $keyboard")
+        try {
+            openSite("chat.html")
+            messageBox().click()
+            val insert = see(By.pkg(APP).text("Insert reply"), 20_000)
+            see(By.pkg(APP).textContains("harshest scorecard"))
+            shot("keyboard-first")
+            see(By.pkg(APP).textStartsWith("Next idea")).click()
+            see(By.pkg(APP).textContains("before the fame"))
+            shot("keyboard-next")
+            insert.click()
+            see(By.clazz("android.widget.EditText").pkg(BROWSER).textContains("before the fame"))
+            Thread.sleep(1_500)
+            shot("keyboard-inserted")
+        } finally {
+            if (usual.contains('/')) shell("ime set $usual")
+        }
+    }
+
+    /** The bubble's switch in Quick Settings puts it away and brings it back. */
+    @Test
+    fun f_quickSettingsSwitch() {
+        val tile = "$APP/app.parlance.feature.assist.BubbleTileService"
+        openSite("chat.html")
+        bubble()
+        shell("cmd statusbar add-tile $tile")
+        Thread.sleep(2_000)
+        shell("cmd statusbar expand-settings")
+        Thread.sleep(2_500)
+        shot("tile")
+        shell("cmd statusbar click-tile $tile")
+        Thread.sleep(2_000)
+        shell("cmd statusbar collapse")
+        check(device.wait(Until.gone(By.descStartsWith("Parlance bubble")), 10_000)) { "The bubble is still there after its switch was turned off." }
+        shot("tile-off")
+        shell("cmd statusbar click-tile $tile")
+        bubble()
+        shot("tile-on")
+        shell("cmd statusbar remove-tile $tile")
+    }
+
+    private fun messageBox(): UiObject2 = see(By.clazz("android.widget.EditText").pkg(BROWSER).hint("Write a message"), 20_000)
 
     private fun openParlance() {
         shell("am start -W -n $APP/app.parlance.MainActivity")
@@ -155,7 +226,7 @@ class PhoneCheckTest {
     }
 
     private fun openSite(page: String) {
-        shell("am start -W -a android.intent.action.VIEW -d http://10.0.2.2:8080/$page com.android.chrome")
+        shell("am start -W -a android.intent.action.VIEW -d http://10.0.2.2:8080/$page $BROWSER")
         Thread.sleep(6_000)
         // Chrome's own first-time question, when it asks.
         device.findObject(By.text("No thanks"))?.click()
@@ -222,6 +293,7 @@ class PhoneCheckTest {
 
     private companion object {
         const val APP = "app.parlance.debug"
+        const val BROWSER = "com.android.chrome"
         var count = 0
     }
 }
