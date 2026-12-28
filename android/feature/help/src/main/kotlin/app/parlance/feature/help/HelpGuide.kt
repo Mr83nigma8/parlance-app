@@ -54,13 +54,13 @@ internal object HelpGuide {
             title = "Reply ideas",
             summary = "Turn a chat into up to five natural reply ideas matched to your goal, tone, and optional saved person profile. What now? under the chat suggests a next step and warns about anything risky, worked out on your phone.",
             steps = listOf(
-                "Tap \"Paste\" to drop in a copied chat, tap \"Add screenshots\" for up to 10 pictures, or tap \"Add recording\" for a screen recording.",
-                "Tap \"Choose person\" if you want confirmed details from People included, and check that Me and Them are right on each bubble.",
+                "Tap the P bubble on a chat or a profile, or here tap \"Paste\", \"Add screenshots\" for up to 10 pictures, or \"Add recording\" for a screen recording.",
+                "A chat or profile read from pictures gets its ideas at once, first on the screen. Tap \"Show all\" to check that Me and Them are right. If it could be someone in People, say so first, or tap \"Choose person\" to use their confirmed details.",
                 "Pick your goal and tone, then tap \"Get reply ideas\". For plans, \"Use my free times\" offers times your calendar is clear. No chat yet? Tap \"Add recording\" for a recording of their profile, or add screenshots of it and tap \"Read as a profile\", then \"Start the conversation\".",
                 "When things get hot, or you'd like them to, set Spice to \"Warm it up\" or \"Hot and heavy\", or tap \"Make them spicier\" under the ideas.",
-                "Tap \"Copy\" on an idea you like, or tap \"Use with Parlance Keyboard\" to insert it straight into your chat app. Under Check my own message, \"Rewrite with Gemini\" gives other ways to put what you'd say.",
+                "Tap \"Copy and go back\" to return to the chat with an idea copied, or \"Copy\", or \"Use with Parlance Keyboard\" to insert it. Under Check my own message, \"Rewrite with Gemini\" gives other ways to put what you'd say.",
             ),
-            leavesPhone = "Only when you tap Read, \"Get reply ideas\", \"Get different ideas\" or \"Rewrite with Gemini\": the masked chat and your own message, any confirmed details for the chosen person, or downscaled screenshots without metadata go directly to Gemini over HTTPS with logging turned off.",
+            leavesPhone = "Only when you have a chat or profile read, or tap \"Get reply ideas\", \"Get different ideas\" or \"Rewrite with Gemini\": the masked chat and your own message, any confirmed details for the chosen person, or downscaled screenshots without metadata go directly to Gemini over HTTPS with logging turned off.",
             neverLeavesPhone = "Your Gemini key, unconfirmed details, other people in People, hidden names/handles/emails/phones/links, and anything you never tap to send.",
             buttons = listOf(
                 HelpButtonRef("reply", "Paste"),
@@ -76,6 +76,8 @@ internal object HelpGuide {
                 HelpButtonRef("reply", "Warm it up"),
                 HelpButtonRef("reply", "Hot and heavy"),
                 HelpButtonRef("reply", "Make them spicier"),
+                HelpButtonRef("reply", "Show all"),
+                HelpButtonRef("reply", "Copy and go back"),
                 HelpButtonRef("reply", "Copy"),
                 HelpButtonRef("reply", "Use with Parlance Keyboard"),
             ),
@@ -134,7 +136,7 @@ internal object HelpGuide {
             summary = "A visit-mode keyboard panel that inserts a chosen reply into a chat box in one tap and returns you to your regular keyboard.",
             steps = listOf(
                 "Turn on Parlance Keyboard via \"Open keyboard list\" in Settings and pick your regular Main keyboard to return to.",
-                "In Reply ideas, tap \"Use with Parlance Keyboard\" under the reply you want.",
+                "In Reply ideas, tap \"Use with Parlance Keyboard\" under the reply you want. After a chat from the bubble, every idea is there already, and Next idea on the keyboard shows the others.",
                 "Switch to Parlance Keyboard in your chat app and tap \"Insert reply\" to put the text into the box.",
                 "Tap \"Back to my keyboard\" if Android doesn't switch back automatically.",
             ),
@@ -241,7 +243,7 @@ internal object HelpGuide {
             steps = listOf(
                 "Tap \"Choose from People\" to add someone you're chatting with.",
                 "Tap \"Record a message\" and pick \"I just wrote\" or \"They just wrote\" to log the latest turn.",
-                "Check the grouped lists to see who wrote last, who you're waiting on, or who has gone quiet.",
+                "Check the grouped lists to see who wrote last, who you're waiting on, or who has gone quiet. A chat you have Parlance read with someone in People is logged by itself.",
                 "Tap \"Snooze for a day\" to hide someone until tomorrow.",
             ),
             leavesPhone = "Nothing. Turn history and grouping stay completely offline on your phone.",
@@ -355,7 +357,7 @@ internal object HelpGuide {
                 "For a profile, tap \"Write first messages\" for ways to introduce yourself, or \"Suggest details for a person\" to save what it says. \"Someone new\" adds them to People first.",
                 "Tap \"Save as screenshots\" to keep the ticked frames in your gallery.",
             ),
-            leavesPhone = "Only the ticked, downscaled frames (stripped of metadata) go to Gemini, and only when you tap \"Read the chat\", \"Write first messages\" or \"Suggest details for a person\".",
+            leavesPhone = "Only the ticked, downscaled frames (stripped of metadata) go to Gemini, and only when you tap \"Read the chat\", \"Write first messages\" or \"Suggest details for a person\". The first two then ask for ideas about what was read.",
             neverLeavesPhone = "The original video file, unticked frames, and anything when you choose \"Save as screenshots\".",
             buttons = listOf(
                 HelpButtonRef("recording", "Choose a recording"),
