@@ -97,13 +97,13 @@ internal class MakeoverViewModel @Inject constructor(
     var storageUnreadable: Boolean by mutableStateOf(false)
         private set
 
-    var draft: StoredMakeoverDraft by mutableStateOf(StoredMakeoverDraft())
+    var draft: StoredMakeoverDraft by mutableStateOf(StoredMakeoverDraft().orForSdc())
         private set
 
-    var bioLimitText: String by mutableStateOf(MakeoverAppPreset.HINGE.approxBioLimit.toString())
+    var bioLimitText: String by mutableStateOf(MakeoverAppPreset.SDC.approxBioLimit.toString())
         private set
 
-    var promptLimitText: String by mutableStateOf(MakeoverAppPreset.HINGE.approxPromptLimit.toString())
+    var promptLimitText: String by mutableStateOf(MakeoverAppPreset.SDC.approxPromptLimit.toString())
         private set
 
     var snapshots: List<SavedMakeoverSnapshot> by mutableStateOf(emptyList())
