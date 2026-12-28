@@ -83,6 +83,9 @@ class PhoneCheckTest {
         size("739", "979")
         shot("home-inner")
         size("475", "751")
+        // The emulator's own tip about its window handle takes the first tap.
+        device.click(device.displayWidth / 2, 30)
+        Thread.sleep(1_500)
         shot("home-cover-again")
         tap(see(By.pkg(APP).desc("Settings")))
         see(By.text("Gemini API key"), 20_000)

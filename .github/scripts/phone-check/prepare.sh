@@ -25,6 +25,8 @@ XML
 cat > "$debug/AndroidManifest.xml" <<'XML'
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Android 17 asks before an app may reach the local network, where the stand-in is. -->
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
     <application android:networkSecurityConfig="@xml/phone_check_network" />
 </manifest>
 XML

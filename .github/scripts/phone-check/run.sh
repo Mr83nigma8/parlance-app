@@ -66,6 +66,7 @@ adb shell "mkdir -p /data/local/tmp/check && chmod 777 /data/local/tmp/check"
 
 adb shell pm grant com.android.chrome android.permission.POST_NOTIFICATIONS || true
 adb install -r -g android/app/build/outputs/apk/debug/app-debug.apk
+adb shell pm grant "$app" android.permission.ACCESS_LOCAL_NETWORK || true
 adb install -r -t android/phonecheck/build/outputs/apk/androidTest/debug/phonecheck-debug-androidTest.apk
 adb shell settings put secure enabled_accessibility_services "$app/app.parlance.feature.assist.AssistAccessibilityService"
 adb shell settings put secure accessibility_enabled 1
