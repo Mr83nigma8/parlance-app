@@ -22,6 +22,7 @@ class FakeReplyRepository(var outcome: ReplyOutcome = ReplyOutcome.Unavailable) 
 
     override suspend fun suggestReplies(request: PreparedReplyRequest): ReplyOutcome {
         requests += request
+        if (!android.os.Looper.getMainLooper().isCurrentThread) println("HUNT asked on ${Thread.currentThread().name}")
         gate?.await()
         return if (request.spice > blocksAbove) ReplyOutcome.Blocked else outcome
     }

@@ -78,6 +78,7 @@ class ReplyScreenTest {
 
     private fun showScreen(replies: ReplyRepository = repository, lifecycle: HandMovedLifecycle? = null): ReplyViewModel {
         val viewModel = ReplyViewModel(replies, FakeChatReader(), handoff, inbox, ConversationHandoff(), keyboards, FakeScreenshotPreparer(), FakeMyUsernames(), FakeChatAreaFrames(), EmptyTestVault())
+        hunted = viewModel
         composeRule.setContent {
             context = LocalContext.current
             CompositionLocalProvider(LocalLifecycleOwner provides (lifecycle ?: LocalLifecycleOwner.current)) {
@@ -93,7 +94,23 @@ class ReplyScreenTest {
     private fun handToKeyboard(index: Int) {
         typeConversation("Them: Free on Friday?")
         getReplyIdeas()
+        lookFor(index)
         composeRule.onNodeWithTag(ReplyScreenTags.useWithKeyboard(index)).performScrollTo().performClick()
+    }
+
+    private var hunted: ReplyViewModel? = null
+
+    private fun lookFor(index: Int) {
+        val there = composeRule.onAllNodesWithTag(ReplyScreenTags.useWithKeyboard(index)).fetchSemanticsNodes().size
+        val vm = hunted
+        if (there == 1 || vm == null) return
+        fun raw(name: String) = (ReplyViewModel::class.java.getDeclaredField("$name\$delegate").apply { isAccessible = true }.get(vm) as androidx.compose.runtime.State<*>).value
+        println("HUNT there=$there shown=${vm.state.outcome} real=${raw("outcome")} work shown=${vm.state.work} real=${raw("work")} requests=${repository.requests.size} state=${vm.state}")
+        val texts = composeRule.onAllNodes(androidx.compose.ui.test.hasClickAction()).fetchSemanticsNodes().map { it.config.toString().take(160) }
+        println("HUNT buttons $texts")
+        Thread.sleep(300)
+        composeRule.waitForIdle()
+        println("HUNT later there=${composeRule.onAllNodesWithTag(ReplyScreenTags.useWithKeyboard(index)).fetchSemanticsNodes().size} shown=${vm.state.outcome}")
     }
 
     private fun guide() = composeRule.onNodeWithTag(ReplyScreenTags.KEYBOARD_GUIDE).performScrollTo()
@@ -419,4 +436,424 @@ class HandMovedLifecycle : LifecycleOwner {
     val registry = LifecycleRegistry(this).apply { currentState = Lifecycle.State.RESUMED }
 
     override val lifecycle: Lifecycle get() = registry
+
+    @Test
+    fun hunt00() {
+        showScreen()
+        handToKeyboard(1)
+        guide()
+    }
+
+    @Test
+    fun hunt01() {
+        showScreen()
+        handToKeyboard(1)
+        guide()
+    }
+
+    @Test
+    fun hunt02() {
+        showScreen()
+        handToKeyboard(1)
+        guide()
+    }
+
+    @Test
+    fun hunt03() {
+        showScreen()
+        handToKeyboard(1)
+        guide()
+    }
+
+    @Test
+    fun hunt04() {
+        showScreen()
+        handToKeyboard(1)
+        guide()
+    }
+
+    @Test
+    fun hunt05() {
+        showScreen()
+        handToKeyboard(1)
+        guide()
+    }
+
+    @Test
+    fun hunt06() {
+        showScreen()
+        handToKeyboard(1)
+        guide()
+    }
+
+    @Test
+    fun hunt07() {
+        showScreen()
+        handToKeyboard(1)
+        guide()
+    }
+
+    @Test
+    fun hunt08() {
+        showScreen()
+        handToKeyboard(1)
+        guide()
+    }
+
+    @Test
+    fun hunt09() {
+        showScreen()
+        handToKeyboard(1)
+        guide()
+    }
+
+    @Test
+    fun hunt10() {
+        showScreen()
+        handToKeyboard(1)
+        guide()
+    }
+
+    @Test
+    fun hunt11() {
+        showScreen()
+        handToKeyboard(1)
+        guide()
+    }
+
+    @Test
+    fun hunt12() {
+        showScreen()
+        handToKeyboard(1)
+        guide()
+    }
+
+    @Test
+    fun hunt13() {
+        showScreen()
+        handToKeyboard(1)
+        guide()
+    }
+
+    @Test
+    fun hunt14() {
+        showScreen()
+        handToKeyboard(1)
+        guide()
+    }
+
+    @Test
+    fun hunt15() {
+        showScreen()
+        handToKeyboard(1)
+        guide()
+    }
+
+    @Test
+    fun hunt16() {
+        showScreen()
+        handToKeyboard(1)
+        guide()
+    }
+
+    @Test
+    fun hunt17() {
+        showScreen()
+        handToKeyboard(1)
+        guide()
+    }
+
+    @Test
+    fun hunt18() {
+        showScreen()
+        handToKeyboard(1)
+        guide()
+    }
+
+    @Test
+    fun hunt19() {
+        showScreen()
+        handToKeyboard(1)
+        guide()
+    }
+
+    @Test
+    fun hunt20() {
+        showScreen()
+        handToKeyboard(1)
+        guide()
+    }
+
+    @Test
+    fun hunt21() {
+        showScreen()
+        handToKeyboard(1)
+        guide()
+    }
+
+    @Test
+    fun hunt22() {
+        showScreen()
+        handToKeyboard(1)
+        guide()
+    }
+
+    @Test
+    fun hunt23() {
+        showScreen()
+        handToKeyboard(1)
+        guide()
+    }
+
+    @Test
+    fun hunt24() {
+        showScreen()
+        handToKeyboard(1)
+        guide()
+    }
+
+    @Test
+    fun hunt25() {
+        showScreen()
+        handToKeyboard(1)
+        guide()
+    }
+
+    @Test
+    fun hunt26() {
+        showScreen()
+        handToKeyboard(1)
+        guide()
+    }
+
+    @Test
+    fun hunt27() {
+        showScreen()
+        handToKeyboard(1)
+        guide()
+    }
+
+    @Test
+    fun hunt28() {
+        showScreen()
+        handToKeyboard(1)
+        guide()
+    }
+
+    @Test
+    fun hunt29() {
+        showScreen()
+        handToKeyboard(1)
+        guide()
+    }
+
+    @Test
+    fun hunt30() {
+        showScreen()
+        handToKeyboard(1)
+        guide()
+    }
+
+    @Test
+    fun hunt31() {
+        showScreen()
+        handToKeyboard(1)
+        guide()
+    }
+
+    @Test
+    fun hunt32() {
+        showScreen()
+        handToKeyboard(1)
+        guide()
+    }
+
+    @Test
+    fun hunt33() {
+        showScreen()
+        handToKeyboard(1)
+        guide()
+    }
+
+    @Test
+    fun hunt34() {
+        showScreen()
+        handToKeyboard(1)
+        guide()
+    }
+
+    @Test
+    fun hunt35() {
+        showScreen()
+        handToKeyboard(1)
+        guide()
+    }
+
+    @Test
+    fun hunt36() {
+        showScreen()
+        handToKeyboard(1)
+        guide()
+    }
+
+    @Test
+    fun hunt37() {
+        showScreen()
+        handToKeyboard(1)
+        guide()
+    }
+
+    @Test
+    fun hunt38() {
+        showScreen()
+        handToKeyboard(1)
+        guide()
+    }
+
+    @Test
+    fun hunt39() {
+        showScreen()
+        handToKeyboard(1)
+        guide()
+    }
+
+    @Test
+    fun hunt40() {
+        showScreen()
+        handToKeyboard(1)
+        guide()
+    }
+
+    @Test
+    fun hunt41() {
+        showScreen()
+        handToKeyboard(1)
+        guide()
+    }
+
+    @Test
+    fun hunt42() {
+        showScreen()
+        handToKeyboard(1)
+        guide()
+    }
+
+    @Test
+    fun hunt43() {
+        showScreen()
+        handToKeyboard(1)
+        guide()
+    }
+
+    @Test
+    fun hunt44() {
+        showScreen()
+        handToKeyboard(1)
+        guide()
+    }
+
+    @Test
+    fun hunt45() {
+        showScreen()
+        handToKeyboard(1)
+        guide()
+    }
+
+    @Test
+    fun hunt46() {
+        showScreen()
+        handToKeyboard(1)
+        guide()
+    }
+
+    @Test
+    fun hunt47() {
+        showScreen()
+        handToKeyboard(1)
+        guide()
+    }
+
+    @Test
+    fun hunt48() {
+        showScreen()
+        handToKeyboard(1)
+        guide()
+    }
+
+    @Test
+    fun hunt49() {
+        showScreen()
+        handToKeyboard(1)
+        guide()
+    }
+
+    @Test
+    fun hunt50() {
+        showScreen()
+        handToKeyboard(1)
+        guide()
+    }
+
+    @Test
+    fun hunt51() {
+        showScreen()
+        handToKeyboard(1)
+        guide()
+    }
+
+    @Test
+    fun hunt52() {
+        showScreen()
+        handToKeyboard(1)
+        guide()
+    }
+
+    @Test
+    fun hunt53() {
+        showScreen()
+        handToKeyboard(1)
+        guide()
+    }
+
+    @Test
+    fun hunt54() {
+        showScreen()
+        handToKeyboard(1)
+        guide()
+    }
+
+    @Test
+    fun hunt55() {
+        showScreen()
+        handToKeyboard(1)
+        guide()
+    }
+
+    @Test
+    fun hunt56() {
+        showScreen()
+        handToKeyboard(1)
+        guide()
+    }
+
+    @Test
+    fun hunt57() {
+        showScreen()
+        handToKeyboard(1)
+        guide()
+    }
+
+    @Test
+    fun hunt58() {
+        showScreen()
+        handToKeyboard(1)
+        guide()
+    }
+
+    @Test
+    fun hunt59() {
+        showScreen()
+        handToKeyboard(1)
+        guide()
+    }
 }
