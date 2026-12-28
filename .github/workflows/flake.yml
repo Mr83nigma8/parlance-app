@@ -8,6 +8,10 @@ jobs:
   hunt:
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        without: ["nothing", "nothing-again", "ReadForHimTest", "RecordedProfileTest", "ReadForHimTest-screens", "ReadForHimTest-vault"]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -33,7 +37,15 @@ jobs:
           key: android-results-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: android-results-
       - working-directory: android
+        env:
+          WITHOUT: ${{ matrix.without }}
         run: |
+          t=feature/reply/src/test/kotlin/app/parlance/feature/reply
+          case "$WITHOUT" in
+            ReadForHimTest|RecordedProfileTest) rm "$t/$WITHOUT.kt" ;;
+            ReadForHimTest-screens) python3 ../.github/scripts/hunt.py "$t/ReadForHimTest.kt" screens ;;
+            ReadForHimTest-vault) python3 ../.github/scripts/hunt.py "$t/ReadForHimTest.kt" vault ;;
+          esac
           for i in 1 2 3 4 5 6 7 8 9 10 11 12; do
             echo "== round $i"
             gradle :feature:reply:testDebugUnitTest --rerun -i > /tmp/out.txt 2>&1 || true

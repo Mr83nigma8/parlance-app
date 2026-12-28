@@ -305,6 +305,9 @@ class ReplyViewModel @Inject constructor(
 ) : ViewModel() {
 
     /** The chat read from the screen or from screenshots. */
+    /** HUNT: what each tap on the button found. */
+    internal val taps = mutableListOf<String>()
+
     private var readChat by mutableStateOf<List<ChatBubble>>(emptyList())
     private var origin by mutableStateOf<ChatOrigin?>(null)
     private var conversationText by mutableStateOf("")
@@ -1722,9 +1725,6 @@ class ReplyViewModel @Inject constructor(
      * their confirmed details are re-read fresh inside [ConnectionVault.withConnection] right before
      * sending, and a late answer is dropped if the owner switched to someone else in the meantime.
      */
-    /** HUNT: what each tap on the button found. */
-    internal val taps = mutableListOf<String>()
-
     fun onGetReplies() {
         taps += "work=$work sorting=${sortRequest != null} request=${request != null} messages=${messages.size}"
         if (work != null) return
