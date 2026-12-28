@@ -37,7 +37,7 @@ echo "Name server: ${dns:=8.8.8.8}"
 booted=0
 for gpu in swiftshader_indirect swiftshader auto; do
   nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -gpu "$gpu" -dns-server "$dns" -no-snapshot \
-    -noaudio -no-boot-anim -camera-back none -camera-front none > "$out/emulator.log" 2>&1 &
+    -noaudio -no-boot-anim -camera-back emulated -camera-front emulated > "$out/emulator.log" 2>&1 &
   emulator=$!
   for _ in $(seq 150); do
     kill -0 "$emulator" 2>/dev/null || break
