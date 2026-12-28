@@ -4,6 +4,10 @@
     <string name="help_subtitle">Plain-language guide and quick fixes</string>
     <string name="help_back">Back</string>
 
+    <!-- What's new -->
+    <string name="help_news_title">What\'s new</string>
+    <string name="help_news_show">Show me</string>
+
     <!-- Search & filters -->
     <string name="help_search_label">Search help</string>
     <string name="help_search_hint">Try bubble, keyboard, Gemini key, or photos</string>

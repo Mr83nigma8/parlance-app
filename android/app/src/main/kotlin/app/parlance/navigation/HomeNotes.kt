@@ -32,9 +32,15 @@ import kotlinx.coroutines.launch
  *
  * @param onReply opens Reply ideas, which picks up who and what from the in-memory hand-off.
  * @param onGetReady opens questions for a date with this person, or with someone who isn't in People.
+ * @param onWhatsNew opens What's new, which the first note after an update points to.
  */
 @Composable
-internal fun rememberHomeNotes(onOpen: () -> Unit, onReply: () -> Unit, onGetReady: (ConnectionId?) -> Unit): List<HomeNote> {
+internal fun rememberHomeNotes(
+    onOpen: () -> Unit,
+    onReply: () -> Unit,
+    onGetReady: (ConnectionId?) -> Unit,
+    onWhatsNew: () -> Unit,
+): List<HomeNote> {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var items by remember { mutableStateOf<List<AgendaItem>>(emptyList()) }
@@ -62,7 +68,7 @@ internal fun rememberHomeNotes(onOpen: () -> Unit, onReply: () -> Unit, onGetRea
         HomeNote(stringResource(R.string.home_note_your_turn, person.name), stringResource(R.string.home_note_your_turn_since, since), message, write, message)
     }
     val getReady = stringResource(R.string.home_note_get_ready)
-    return listOfNotNull(update) + yourTurn + items.map { item ->
+    return listOfNotNull(update, newsNote(onWhatsNew)) + yourTurn + items.map { item ->
         val person = item.personId?.let { ConnectionId(it) }
         val close = {
             items = items - item
@@ -80,6 +86,31 @@ internal fun rememberHomeNotes(onOpen: () -> Unit, onReply: () -> Unit, onGetRea
             AgendaStep.FOLLOW_UP -> HomeNote(item.title, item.whenText, onOpen, write, message, onDismiss = close)
         }
     }
+}
+
+/** What changed with the last update, until he has opened it or put it away. */
+@Composable
+private fun newsNote(onWhatsNew: () -> Unit): HomeNote? {
+    val context = LocalContext.current
+    val news = remember(context) { SeenNews(context) }
+    var waiting by remember { mutableStateOf(news.isWaiting()) }
+    if (!waiting) return null
+    val close = {
+        news.onSeen()
+        waiting = false
+    }
+    val open = {
+        close()
+        onWhatsNew()
+    }
+    return HomeNote(
+        title = stringResource(R.string.home_news_title),
+        whenText = stringResource(R.string.home_news_text),
+        onOpen = open,
+        action = stringResource(R.string.home_news_open),
+        onAction = open,
+        onDismiss = close,
+    )
 }
 
 /** A newer Parlance, first on the list until it's installed. */
