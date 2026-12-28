@@ -46,6 +46,21 @@
                 android:resource="@xml/assist_accessibility_service" />
         </service>
 
+        <!-- The bubble's switch in Quick Settings. Only Android can bind it. -->
+        <service
+            android:name="app.parlance.feature.assist.BubbleTileService"
+            android:exported="true"
+            android:icon="@drawable/assist_ic_tile"
+            android:label="@string/assist_tile_label"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.quicksettings.TOGGLEABLE_TILE"
+                android:value="true" />
+        </service>
+
         <service
             android:name="app.parlance.feature.assist.ScreenCaptureService"
             android:exported="false"

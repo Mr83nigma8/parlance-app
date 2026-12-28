@@ -259,7 +259,6 @@ class ReadForHimTest {
         first.onGoalChange(ReplyGoal.FLIRT)
         first.onToneChange(ReplyTone.PLAYFUL)
         first.onSpiceChange(ReplySpice.HOT)
-        first.onGetReplies()
         composeRule.waitForIdle()
 
         read()
@@ -294,10 +293,12 @@ class ReadForHimTest {
         composeRule.onNodeWithText("Hot and heavy").assertDoesNotExist()
         composeRule.onNodeWithTag(ReplyScreenTags.stylePill("SPICE")).performClick()
         composeRule.onNodeWithTag(ReplyScreenTags.spice(ReplySpice.HOT)).performScrollTo().performClick()
-        composeRule.onNodeWithTag(ReplyScreenTags.STALE_BANNER).performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithTag(ReplyScreenTags.REFRESH_IDEAS).performClick()
         composeRule.waitForIdle()
 
-        assertEquals(ReplySpice.HOT, replies.requests.last().spice)
+        assertEquals("Its ideas come without another tap", listOf(ReplySpice.OFF, ReplySpice.HOT), replies.requests.map { it.spice })
+        composeRule.onNodeWithTag(ReplyScreenTags.STALE_BANNER).assertDoesNotExist()
+        // The same choice again asks for nothing.
+        composeRule.runOnIdle { model.onSpiceChange(ReplySpice.HOT) }
+        assertEquals(2, replies.requests.size)
     }
 }

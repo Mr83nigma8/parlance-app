@@ -16,13 +16,17 @@ import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
 import androidx.navigation3.runtime.NavKey
 import app.parlance.core.designsystem.theme.ParlanceTheme
 import app.parlance.feature.assist.AssistReader
+import app.parlance.feature.assist.BubbleController
 import app.parlance.feature.recording.RecordingInbox
 import app.parlance.feature.recording.RecordingRoute
 import app.parlance.feature.reply.ReplyRoute
 import app.parlance.feature.reply.SharedConversationInbox
+import app.parlance.feature.settings.SettingsRoute
+import app.parlance.feature.setup.SetupRoute
 import app.parlance.feature.welcome.WelcomeRoute
 import app.parlance.lock.LockedScreen
 import app.parlance.lock.PhoneLock
@@ -32,6 +36,8 @@ import dagger.hilt.android.AndroidEntryPoint
 import java.util.Collections
 import java.util.WeakHashMap
 import javax.inject.Inject
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 /**
  * The app's only activity. Folding or unfolding the phone doesn't restart it: the manifest says it
@@ -88,8 +94,10 @@ class MainActivity : ComponentActivity() {
         val startRoute: NavKey = when {
             sharedVideo != null || intent?.action == ACTION_CHECK_PICTURES -> RecordingRoute()
             openedByShare || openedByBubble -> ReplyRoute
-            else -> WelcomeRoute
+            else -> shortcutFor(intent?.action)?.route ?: WelcomeRoute
         }
+        // Not needed for anything on screen, so it waits until there is something on it.
+        if (savedInstanceState == null) window.decorView.post { lifecycleScope.launch(Dispatchers.Default) { offerShortcuts() } }
         setContent {
             ParlanceTheme {
                 Surface(modifier = Modifier.fillMaxSize()) {
@@ -101,12 +109,41 @@ class MainActivity : ComponentActivity() {
                             startRoute = startRoute,
                             onExit = ::finish,
                             onReadScreenshotInstead = ::readScreenshotInstead,
+                            onScreen = {
+                                screen = it
+                                placeBubble()
+                            },
                         )
                     }
                     if (locked) LockedScreen(onUnlock = { phoneUnlock.ask(this, lock::onUnlocked) }, onLeave = { moveTaskToBack(true) })
                 }
             }
         }
+    }
+
+    /** The screen that shows, or null until the first one does. */
+    private var screen: NavKey? = null
+    private var inUse = false
+
+    /**
+     * The bubble keeps out of sight while Parlance fills the screen, except in Settings and Setup, where
+     * he turns it on and wants to see it. Beside another app it stays, for that app.
+     */
+    private fun placeBubble() {
+        val fills = inUse && !isInMultiWindowMode
+        BubbleController.setParlanceInFront(fills && screen !is SettingsRoute && screen !is SetupRoute)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        inUse = true
+        placeBubble()
+    }
+
+    override fun onPause() {
+        inUse = false
+        placeBubble()
+        super.onPause()
     }
 
     override fun onStart() {
@@ -123,6 +160,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onMultiWindowModeChanged(isInMultiWindowMode: Boolean, newConfig: Configuration) {
         super.onMultiWindowModeChanged(isInMultiWindowMode, newConfig)
+        placeBubble()
         noteSharing(isInMultiWindowMode && lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))
     }
 

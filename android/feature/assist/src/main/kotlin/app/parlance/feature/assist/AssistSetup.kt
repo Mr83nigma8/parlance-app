@@ -36,6 +36,11 @@ interface AssistSetup {
 
     fun setTakesPictures(pictures: Boolean)
 
+    /** Whether the bubble's pictures go to Gemini as soon as he taps Done, without his checking them: only once he says so. */
+    fun goesStraightToIdeas(): Boolean
+
+    fun setGoesStraightToIdeas(straight: Boolean)
+
     /** Shows the bubble if the owner wants it and it's allowed, such as just after "Appear on top" was allowed. */
     fun showBubbleIfWanted()
 }
@@ -46,6 +51,9 @@ class AndroidAssistSetup(context: Context) : AssistSetup {
 
     override fun isScreenReadingOn(): Boolean {
         if (AssistAccessibilityService.current != null) return true
+        // He turned it on, and Android is still starting it, such as right after an update or a restart.
+        val turnedOn = Settings.Secure.getString(context.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
+        if (turnedOn.orEmpty().split(':').any { isOwnService(it, context.packageName) }) return true
         val enabled = context.getSystemService(AccessibilityManager::class.java)
             ?.getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK)
             .orEmpty()
@@ -77,6 +85,10 @@ class AndroidAssistSetup(context: Context) : AssistSetup {
         BubblePrefs.setTakesPictures(context, pictures)
         if (!pictures) BubblePictures.cancel()
     }
+
+    override fun goesStraightToIdeas(): Boolean = BubblePrefs.goesStraightToIdeas(context)
+
+    override fun setGoesStraightToIdeas(straight: Boolean) = BubblePrefs.setGoesStraightToIdeas(context, straight)
 
     override fun showBubbleIfWanted() {
         BubbleController.showIfWanted(context)

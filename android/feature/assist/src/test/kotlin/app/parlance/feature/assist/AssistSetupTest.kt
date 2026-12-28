@@ -33,6 +33,18 @@ class AssistSetupTest {
         assertFalse(setup.isScreenReadingOn())
     }
 
+    /** Right after an update Android is still starting it, and the home screen said the bubble was off (2026-12-28). */
+    @Test
+    fun screenReadingCountsAsOnAsSoonAsHeTurnedItOn() {
+        val other = "com.example.reader/com.example.reader.ReaderService"
+        Settings.Secure.putString(app.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES, other)
+        assertFalse(setup.isScreenReadingOn())
+
+        val own = "${app.packageName}/app.parlance.feature.assist.AssistAccessibilityService"
+        Settings.Secure.putString(app.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES, "$other:$own")
+        assertTrue(setup.isScreenReadingOn())
+    }
+
     @Test
     fun onlyParlancesOwnServiceCountsAsScreenReading() {
         val parlance = "app.parlance.debug/app.parlance.feature.assist.AssistAccessibilityService"
@@ -78,6 +90,13 @@ class AssistSetupTest {
         assertFalse(setup.takesPictures())
         assertEquals(mapOf("words_only" to true), app.getSharedPreferences("assist_bubble", Context.MODE_PRIVATE).all)
         assertFalse("Without screen reading there's nothing to take them with", BubblePictures.canTake(app))
+    }
+
+    @Test
+    fun hePicturesAreCheckedUntilHeSaysOtherwise() {
+        assertFalse(setup.goesStraightToIdeas())
+        setup.setGoesStraightToIdeas(true)
+        assertTrue(setup.goesStraightToIdeas())
     }
 
     @Test

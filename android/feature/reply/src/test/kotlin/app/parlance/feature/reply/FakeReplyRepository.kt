@@ -3,6 +3,7 @@ package app.parlance.feature.reply
 import app.parlance.core.gateway.PreparedReplyRequest
 import app.parlance.core.gateway.ReplyOutcome
 import app.parlance.core.gateway.ReplyRepository
+import app.parlance.core.gateway.ReplySpice
 import kotlinx.coroutines.CompletableDeferred
 
 /**
@@ -13,12 +14,15 @@ class FakeReplyRepository(var outcome: ReplyOutcome = ReplyOutcome.Unavailable) 
 
     val requests = mutableListOf<PreparedReplyRequest>()
 
+    /** Hotter requests than this are refused, as Gemini's safety filters might. */
+    var blocksAbove: ReplySpice = ReplySpice.HOT
+
     /** When set, answers wait until it completes, as a slow network would. */
     var gate: CompletableDeferred<Unit>? = null
 
     override suspend fun suggestReplies(request: PreparedReplyRequest): ReplyOutcome {
         requests += request
         gate?.await()
-        return outcome
+        return if (request.spice > blocksAbove) ReplyOutcome.Blocked else outcome
     }
 }

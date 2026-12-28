@@ -205,5 +205,21 @@ internal object TopicCatalogPart2 {
         p("boardgames-13", "Would a board-game cafe with tea and a quick two-player game sound like a fun meetup?", listOf("boardgames", "coffee"), DATE_PREP, WARM, false),
         p("boardgames-14", "Do you have a favorite quick tabletop game we could try over snacks?", listOf("boardgames", "food"), DATE_PREP, CURIOUS, false),
         p("boardgames-15", "Fair warning: if we play a word game, are we playing strictly by the dictionary?", listOf("boardgames"), DATE_PREP, PLAYFUL, false),
+        // 23. couples (15): for SDC, where a profile is often two people (owner, 2026-12-28). Comfort and limits come before meeting.
+        p("couples-01", "Which of you two picks the playlist, and which of you pretends to like it?", listOf("couples"), FIRST_MESSAGE, PLAYFUL, true),
+        p("couples-02", "What does a perfect night out look like for the two of you?", listOf("couples"), FIRST_MESSAGE, CURIOUS, true),
+        p("couples-03", "Your profile made me smile. What are you both hoping to find here?", listOf("couples"), FIRST_MESSAGE, WARM, true),
+        p("couples-04", "Who's the planner, and who's the reason the plan changes?", listOf("couples"), GETTING_TO_KNOW, PLAYFUL, true),
+        p("couples-05", "Do you like meeting new people over quiet drinks, or somewhere livelier?", listOf("couples"), GETTING_TO_KNOW, CURIOUS, true),
+        p("couples-06", "What helps you both feel at ease with someone new?", listOf("couples"), GETTING_TO_KNOW, WARM, true),
+        p("couples-07", "Which party, club night or trip have you two loved most lately?", listOf("couples"), GETTING_TO_KNOW, CURIOUS, true),
+        p("couples-08", "What's the best version of the story of how you two met?", listOf("couples"), DEEPER, PLAYFUL, false),
+        p("couples-09", "What should someone know about your limits before you meet?", listOf("couples"), DEEPER, CURIOUS, false),
+        p("couples-10", "How do you look after each other when you're out with new people?", listOf("couples"), DEEPER, WARM, false),
+        p("couples-11", "Is there a clear no for either of you, so nobody has to guess?", listOf("couples"), DEEPER, CURIOUS, false),
+        p("couples-12", "If we play darts and I lose, which of you is choosing my drink?", listOf("couples"), DATE_PREP, PLAYFUL, false),
+        p("couples-13", "Would drinks somewhere public suit you both for a first meet, with no expectations?", listOf("couples"), DATE_PREP, CURIOUS, false),
+        p("couples-14", "What would make a first meet feel easy for the two of you?", listOf("couples"), DATE_PREP, WARM, false),
+        p("couples-15", "How do you like to signal that it's time to go, so nobody has to explain?", listOf("couples"), DATE_PREP, CURIOUS, false),
     )
 }

@@ -13,6 +13,7 @@ import app.parlance.core.keyboardprefs.FieldPolicyInput
 import app.parlance.core.keyboardprefs.KeyboardDecision
 import app.parlance.core.makeover.PhotoCategory
 import app.parlance.core.makeover.PhotoGap
+import app.parlance.feature.assist.AssistSetup
 import app.parlance.feature.assist.BubblePrefs
 import app.parlance.feature.assist.PictureStack
 import app.parlance.feature.assist.ReplyScreenLauncher
@@ -23,6 +24,7 @@ import app.parlance.feature.makeover.ProfilePhotoLineup
 import app.parlance.feature.makeover.ProfilePhotoSummary
 import app.parlance.feature.makeover.ProfilePhotos
 import app.parlance.feature.photos.LineupReader
+import app.parlance.feature.recording.GoesStraightToIdeas
 import app.parlance.feature.recording.LiveRecording
 import app.parlance.feature.recording.LiveStack
 import app.parlance.feature.voice.VoiceStyleSource
@@ -51,6 +53,10 @@ object AppModule {
     @Provides
     @Singleton
     fun provideProfileHandoff(): ProfileHandoff = ProfileHandoff()
+
+    /** His choice in Settings to have the bubble's pictures read without checking them first. */
+    @Provides
+    fun provideGoesStraightToIdeas(assist: AssistSetup): GoesStraightToIdeas = GoesStraightToIdeas { assist.goesStraightToIdeas() }
 
     /** The bubble's pictures are checked on the recording screen, which opens beside the app like replies do. */
     @Provides

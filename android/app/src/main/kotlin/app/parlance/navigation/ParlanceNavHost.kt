@@ -5,9 +5,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -96,6 +98,7 @@ import java.time.LocalTime
  * @param onExit closes this window, for Back on the first screen.
  * @param onReadScreenshotInstead closes this window and reads one screenshot of the chat that the
  *   bubble read, when screen reading got it wrong.
+ * @param onScreen says which screen shows now.
  */
 @Composable
 fun ParlanceNavHost(
@@ -103,8 +106,12 @@ fun ParlanceNavHost(
     startRoute: NavKey,
     onExit: () -> Unit,
     onReadScreenshotInstead: () -> Unit = {},
+    onScreen: (NavKey) -> Unit = {},
 ) {
     val backStack = rememberNavBackStack(startRoute)
+    val shown = backStack.lastOrNull()
+    val tellScreen by rememberUpdatedState(onScreen)
+    LaunchedEffect(shown) { shown?.let(tellScreen) }
     // A chat on its way to Plan finder: in memory only, dropped on any Back (including system Back).
     val planChat = remember { PlanChatHandoff() }
     // Who the date on the home screen is with: in memory only, like the chat.

@@ -71,6 +71,8 @@ data class AssistSettings(
     val opensBesideChat: Boolean,
     /** A tap on the bubble takes pictures while he scrolls, rather than reading the words on screen once. */
     val takesPictures: Boolean,
+    /** Those pictures go to Gemini as soon as he taps Done, without his checking them. */
+    val goesStraightToIdeas: Boolean,
 )
 
 /**
@@ -392,6 +394,11 @@ class SettingsViewModel @Inject constructor(
         assist = readAssist()
     }
 
+    fun onGoesStraightToIdeasChange(straight: Boolean) {
+        assistSetup.setGoesStraightToIdeas(straight)
+        assist = readAssist()
+    }
+
     /** Turns the bubble on or off. Only that choice is stored. */
     fun onBubbleOnChange(on: Boolean) {
         assistSetup.setBubbleOn(on)
@@ -424,6 +431,7 @@ class SettingsViewModel @Inject constructor(
         bubbleShowing = assistSetup.isBubbleShowing(),
         opensBesideChat = assistSetup.opensBesideChat(),
         takesPictures = assistSetup.takesPictures(),
+        goesStraightToIdeas = assistSetup.goesStraightToIdeas(),
     )
 
     private suspend fun readKey(): KeyStatus = when (val stored = keyStore.storedKey()) {

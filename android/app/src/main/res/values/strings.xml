@@ -33,6 +33,11 @@
     <string name="home_open_sdc">Open SDC</string>
     <string name="home_open_blk">Open BLK</string>
 
+    <!-- Shortcuts on the app's icon. -->
+    <string name="shortcut_reply">Reply ideas</string>
+    <string name="shortcut_recording">Screen recording</string>
+    <string name="shortcut_people">People</string>
+
     <!-- One-tap updates. -->
     <string name="update_title">New Parlance ready</string>
     <string name="update_ready">Build %1$d. You have build %2$d.</string>

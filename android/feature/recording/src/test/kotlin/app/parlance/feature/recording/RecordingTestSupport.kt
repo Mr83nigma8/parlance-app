@@ -72,6 +72,9 @@ internal class RecordingTestWorld : AutoCloseable {
     val chatReadings = mutableListOf<List<Int>>()
     val profileReadings = mutableListOf<List<Int>>()
     var chatAnswer: (List<Int>) -> ChatReadOutcome = { ChatReadOutcome.NothingFound }
+
+    /** When set, chat readings wait until it completes, as a slow network would. */
+    var chatGate: CompletableDeferred<Unit>? = null
     var profileAnswer: (List<Int>) -> ProfileReadOutcome = { ProfileReadOutcome.NothingFound }
     val savedToGallery = mutableListOf<List<ChatImage>>()
     val handoff = ConversationHandoff()
@@ -79,6 +82,9 @@ internal class RecordingTestWorld : AutoCloseable {
     var limits: FrameLimits? = null
     val inbox = RecordingInbox()
     val live = LiveRecording()
+
+    /** He turned Go straight to ideas on. */
+    var straight = false
     val profiles = ProfileHandoff()
     private var record: CapRecord? = null
 
@@ -111,7 +117,10 @@ internal class RecordingTestWorld : AutoCloseable {
         },
         chatReader = object : ChatReader {
             override suspend fun readScreenshots(reading: ScreenshotReading): ChatReadOutcome =
-                reading.frameNumbers().also { chatReadings += it }.let(chatAnswer)
+                reading.frameNumbers().also {
+                    chatReadings += it
+                    chatGate?.await()
+                }.let(chatAnswer)
 
             override suspend fun sortSenders(request: PreparedSortRequest): SenderSortOutcome = error("Not used here")
         },
@@ -140,6 +149,7 @@ internal class RecordingTestWorld : AutoCloseable {
         inbox = inbox,
         live = live,
         profiles = profiles,
+        straight = { straight },
     )
 
     /** What the bubble leaves behind after a scroll through [source]: [count] different made-up screens. */
