@@ -49,10 +49,11 @@ android {
             // Not debuggable, so run-as and debuggers can't reach the app's files or keys.
             // CI checks the APK for this.
             isDebuggable = false
-            // R8 stays off for now: a missing keep rule would only show up as a crash on
-            // the phone. The rule files are ready for when it's turned on.
-            isMinifyEnabled = false
-            isShrinkResources = false
+            // R8 leaves out code and pictures nothing uses, so the app is a smaller download and
+            // opens faster. A missing keep rule would only show up as a crash on the phone, so the
+            // phone check (.github/workflows/phone-check.yml) opens every screen of this same build.
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",

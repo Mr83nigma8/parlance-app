@@ -84,3 +84,5 @@ include(":feature:studio")
 include(":feature:topics")
 include(":feature:voice")
 include(":feature:welcome")
+// Only tests, for the check on a real Android system in the cloud.
+include(":phonecheck")

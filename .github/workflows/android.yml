@@ -288,8 +288,11 @@ jobs:
         run: |
           set -euo pipefail
           cp "$(find apk -name app-release.apk)" Parlance.apk
+          # Which build this is, for the app's own Update button (AppUpdate.kt).
+          jq -n --arg name "Parlance build ${GITHUB_RUN_NUMBER}" --arg digest "sha256:$(sha256sum Parlance.apk | cut -d' ' -f1)" \
+            --argjson size "$(stat -c %s Parlance.apk)" '{name: $name, size: $size, digest: $digest}' | tee parlance.json
           gh release delete parlance-latest --yes --cleanup-tag || true
-          gh release create parlance-latest Parlance.apk \
+          gh release create parlance-latest Parlance.apk parlance.json \
             --prerelease \
             --target "$GITHUB_SHA" \
             --title "Parlance build ${GITHUB_RUN_NUMBER}" \

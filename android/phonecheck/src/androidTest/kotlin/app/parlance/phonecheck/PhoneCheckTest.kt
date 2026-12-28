@@ -1,0 +1,433 @@
+package app.parlance.phonecheck
+
+import android.app.UiAutomation
+import android.graphics.Point
+import android.os.Build
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.BySelector
+import androidx.test.uiautomator.Configurator
+import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.UiObject2
+import androidx.test.uiautomator.Until
+import java.util.regex.Pattern
+import org.junit.Before
+import org.junit.FixMethodOrder
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TestWatcher
+import org.junit.runner.Description
+import org.junit.runner.RunWith
+import org.junit.runners.MethodSorters
+
+/**
+ * Uses Parlance on a real Android system the way the owner does: the bubble on a chat or a profile in
+ * the browser, scrolling, Done, ideas. The dating site and Gemini's answers are invented TEST DATA
+ * from .github/scripts/phone-check. Every step leaves a picture.
+ */
+@RunWith(AndroidJUnit4::class)
+@FixMethodOrder(MethodSorters.NAME_ASCENDING)
+class PhoneCheckTest {
+    private val device: UiDevice by lazy {
+        // Without this, Android turns every other accessibility service off, the bubble's too.
+        Configurator.getInstance().uiAutomationFlags = UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES
+        UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+    }
+
+    @get:Rule
+    val onFailure = object : TestWatcher() {
+        override fun failed(e: Throwable, description: Description) {
+            shot("failed-${description.methodName}")
+            runCatching { shell("sh -c 'dumpsys window displays | grep -E \"mCurrentFocus|mFocusedApp\"'").let { println(it) } }
+            runCatching {
+                val seen = device.findObjects(By.text(Pattern.compile(".+"))).take(80).joinToString(" | ") { it.text.take(50) }
+                println("On the screen: $seen")
+                InstrumentationRegistry.getInstrumentation().sendStatus(0, android.os.Bundle().apply { putString("stream", "\nOn the screen: $seen\n") })
+            }
+        }
+    }
+
+    @Before
+    fun serviceOn() {
+        shell("settings put secure enabled_accessibility_services $APP/app.parlance.feature.assist.AssistAccessibilityService")
+        shell("settings put secure accessibility_enabled 1")
+    }
+
+    /** Settings opens, and takes a key that Gemini's stand-in accepts. */
+    @Test
+    fun a_takesAKey() {
+        openParlance()
+        shot("home-cover")
+        tap(see(By.pkg(APP).desc("Settings")))
+        see(By.text("Gemini API key"), 20_000)
+        shot("settings")
+        if (device.findObject(By.textStartsWith("Saved key ending")) == null) {
+            see(By.clazz("android.widget.EditText")).text = "PHONE-CHECK-NOT-A-REAL-KEY-0001"
+            device.waitForIdle()
+            tapText("Save key")
+        }
+        tapText("Test the key")
+        see(By.textStartsWith("The key works"), 20_000)
+        shot("key-works")
+        find("Parlance bubble")
+        shot("bubble-settings")
+        device.pressBack()
+    }
+
+    /** Folding and unfolding while Parlance is open: every screen still answers a tap. */
+    @Test
+    fun a_worksAfterFolding() {
+        openParlance()
+        size("751", "475")
+        shot("home-sideways")
+        size("739", "979")
+        shot("home-inner")
+        size("475", "751")
+        // The emulator's own tip about its window handle takes the first tap.
+        device.click(device.displayWidth / 2, 30)
+        Thread.sleep(1_500)
+        shot("home-cover-again")
+        check(!device.hasObject(By.descStartsWith("Parlance bubble"))) { "The bubble is in front of Parlance itself." }
+        tap(see(By.pkg(APP).desc("Settings")))
+        see(By.text("Gemini API key"), 20_000)
+        device.pressBack()
+        tapText("People")
+        see(By.pkg(APP).text("Add person"), 20_000)
+        shot("people")
+    }
+
+    @Test
+    fun b_bubbleReadsAProfile() {
+        openSite("profile.html")
+        shot("profile-before")
+        bubble().click()
+        Thread.sleep(1_500)
+        shot("profile-taking")
+        scrollThrough(9)
+        shot("profile-end")
+        done()
+        see(By.pkg(APP).textContains("pictures ticked"), 90_000)
+        shot("profile-pictures")
+        tapText("Write first messages")
+        see(By.textContains("harshest scorecard"), 60_000)
+        Thread.sleep(1_000)
+        shot("profile-ideas")
+    }
+
+    @Test
+    fun c_bubbleReadsAChat() {
+        openSite("chat.html")
+        shot("chat-before")
+        bubble().click()
+        Thread.sleep(1_500)
+        scrollThrough(4)
+        shot("chat-end")
+        done()
+        see(By.pkg(APP).textContains("pictures ticked"), 90_000)
+        shot("chat-pictures")
+        tapText("Read the chat")
+        see(By.textContains("harshest scorecard"), 60_000)
+        Thread.sleep(1_000)
+        shot("chat-ideas")
+        see(By.pkg(APP).textContains("CanyonSage42"))
+        tapText("Copy and go back")
+        see(By.textContains("CanyonSage42").pkg(BROWSER), 20_000)
+        Thread.sleep(1_500)
+        shot("chat-back")
+        // Android shows what was copied for a few seconds, in front of the message box.
+        Thread.sleep(8_000)
+        // He pastes it himself: a long press on the message box, then Paste.
+        messageBox().longClick()
+        Thread.sleep(2_000)
+        shot("chat-paste")
+        see(By.text("Paste")).click()
+        Thread.sleep(1_500)
+        shot("chat-pasted")
+        seeInTheBox("harshest scorecard")
+    }
+
+    /** Ideas come by themselves with Go straight to ideas on: the bubble, scrolling, Done, nothing else. */
+    @Test
+    fun d_goesStraightToIdeas() {
+        openParlance()
+        tap(see(By.pkg(APP).desc("Settings")))
+        see(By.text("Gemini API key"), 20_000)
+        tapText("Go straight to ideas")
+        shot("straight-on")
+        openSite("chat.html")
+        bubble().click()
+        Thread.sleep(1_500)
+        scrollThrough(3)
+        done()
+        see(By.pkg(APP).textContains("harshest scorecard"), 90_000)
+        Thread.sleep(1_000)
+        shot("straight-ideas")
+    }
+
+    /** The ideas wait in Parlance Keyboard too: Next idea, then Insert reply. */
+    @Test
+    fun e_keyboardPutsAnIdeaIn() {
+        // Android leaves out the part of a name that repeats the app's own.
+        val keyboard = "$APP/.feature.keyboard.ParlanceKeyboardService"
+        val usual = shell("settings get secure default_input_method").trim()
+        try {
+            openSite("chat.html")
+            // Android sometimes goes back to the usual keyboard right after it's changed.
+            for (attempt in 1..4) {
+                shell("ime enable $keyboard")
+                shell("ime set $keyboard")
+                Thread.sleep(1_500)
+                messageBox().click()
+                if (device.wait(Until.hasObject(By.pkg(APP).text("Insert reply")), 8_000)) break
+                say("Not the Parlance Keyboard yet, attempt $attempt: ${shell("settings get secure default_input_method").trim()}")
+            }
+            val insert = see(By.pkg(APP).text("Insert reply"), 20_000)
+            see(By.pkg(APP).textContains("harshest scorecard"))
+            shot("keyboard-first")
+            see(By.pkg(APP).textStartsWith("Next idea")).click()
+            see(By.pkg(APP).textContains("before the fame"))
+            shot("keyboard-next")
+            insert.click()
+            seeInTheBox("before the fame")
+            Thread.sleep(1_500)
+            shot("keyboard-inserted")
+        } finally {
+            if (usual.contains('/')) shell("ime set $usual")
+        }
+    }
+
+    /** The bubble's switch in Quick Settings puts it away and brings it back. */
+    @Test
+    fun f_quickSettingsSwitch() {
+        val tile = "$APP/app.parlance.feature.assist.BubbleTileService"
+        openSite("chat.html")
+        bubble()
+        shell("cmd statusbar add-tile $tile")
+        Thread.sleep(2_000)
+        shell("cmd statusbar expand-settings")
+        Thread.sleep(2_500)
+        shot("tile")
+        shell("cmd statusbar click-tile $tile")
+        Thread.sleep(2_000)
+        shell("cmd statusbar collapse")
+        check(device.wait(Until.gone(By.descStartsWith("Parlance bubble")), 10_000)) { "The bubble is still there after its switch was turned off." }
+        shot("tile-off")
+        shell("cmd statusbar click-tile $tile")
+        bubble()
+        shot("tile-on")
+        shell("cmd statusbar remove-tile $tile")
+    }
+
+    /** Someone saved in People is still there after Parlance is closed: the encrypted X Vault works. */
+    @Test
+    fun a_keepsAPerson() {
+        openParlance()
+        tapText("People")
+        tapText("Add person")
+        val name = see(By.clazz("android.widget.EditText").pkg(APP), 20_000)
+        name.text = "TEST Sage"
+        device.waitForIdle()
+        shot("person-new")
+        tapText("SDC")
+        tapExact("Add")
+        see(By.pkg(APP).textContains("TEST Sage"), 20_000)
+        Thread.sleep(1_000)
+        shot("person-saved")
+        shell("am force-stop $APP")
+        serviceOn()
+        openParlance()
+        tapText("People")
+        see(By.pkg(APP).textContains("TEST Sage"), 20_000)
+        shot("person-kept")
+    }
+
+    /** Every tile on the home screen opens its screen, and Back comes home again. */
+    @Test
+    fun g_everyScreenOpens() {
+        openParlance()
+        for (tile in TILES) {
+            tapText(tile)
+            check(device.wait(Until.gone(By.pkg(APP).desc("Settings")), 5_000)) { "“$tile” didn't open anything." }
+            Thread.sleep(1_500)
+            check(device.hasObject(By.pkg(APP))) { "“$tile” closed Parlance." }
+            shot("screen-" + tile.lowercase().replace(' ', '-'))
+            device.pressBack()
+            if (!device.wait(Until.hasObject(By.pkg(APP).desc("Settings")), 5_000)) {
+                // Some screens ask something first; the second Back leaves them.
+                device.pressBack()
+                see(By.pkg(APP).desc("Settings"), 10_000)
+            }
+            Thread.sleep(700)
+        }
+    }
+
+    /** With pictures off, the bubble reads the words on the screen, and then a screenshot, both on the phone itself. */
+    @Test
+    fun h_readsTheWordsAndAScreenshot() {
+        openParlance()
+        tap(see(By.pkg(APP).desc("Settings")))
+        see(By.text("Gemini API key"), 20_000)
+        tapText("Take pictures while you scroll")
+        shot("words-only")
+        openSite("chat.html")
+        bubble().click()
+        see(By.pkg(APP).textContains("best chili in Austin"), 40_000)
+        shot("words")
+        tapText("Wrong or missing?")
+        // Android may ask first whether Parlance may see the screen.
+        see(By.pkg(APP).textContains("best chili in Austin"), 60_000)
+        shot("words-from-a-screenshot")
+    }
+
+    /** The owner's way to a new build: this copy is older than the published one, so Parlance offers that. */
+    @Test
+    fun z_updatesItself() {
+        val before = installedVersion()
+        openParlance()
+        see(By.pkg(APP).text("New Parlance ready"), 60_000)
+        shot("update-offered")
+        tapExact("Update")
+        // Android first wants him to allow installs from Parlance. After that it goes on by itself.
+        device.wait(Until.findObject(By.textContains("Allow from this source")), 15_000)?.let { allow ->
+            shot("update-allow")
+            tap(allow)
+            Thread.sleep(1_500)
+            device.pressBack()
+        }
+        val yes = see(By.pkg(Pattern.compile(".*packageinstaller")).text(Pattern.compile("(?i)update|install")), 240_000)
+        shot("update-question")
+        tap(yes)
+        repeat(90) {
+            if (installedVersion() != before) return@repeat
+            Thread.sleep(1_000)
+        }
+        val after = installedVersion()
+        say("Updated from $before to $after")
+        shot("update-done")
+        // The published app is for the phone's own processor, which not every emulator has.
+        if ("arm64-v8a" in shell("getprop ro.product.cpu.abilist")) check(after != before) { "It's still $before." }
+    }
+
+    private fun installedVersion(): String =
+        shell("dumpsys package $APP").lineSequence().firstOrNull { "versionName=" in it }?.trim().orEmpty()
+
+    private fun messageBox(): UiObject2 = see(By.clazz("android.widget.EditText").pkg(BROWSER).hint("Write a message"), 20_000)
+
+    /** What the page's message box holds. The browser tells Android about it a little late, so it's asked again. */
+    private fun seeInTheBox(text: String) {
+        repeat(20) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                InstrumentationRegistry.getInstrumentation()
+                    .getUiAutomation(UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES).clearCache()
+            }
+            if (device.hasObject(By.clazz("android.widget.EditText").pkg(BROWSER).textContains(text))) return
+            Thread.sleep(1_000)
+        }
+        error("“$text” isn't in the message box.")
+    }
+
+    private fun openParlance() {
+        shell("am start -W -n $APP/app.parlance.MainActivity")
+        // Back to its first screen, wherever the last check left it.
+        repeat(4) {
+            if (device.wait(Until.hasObject(By.pkg(APP).textStartsWith("Version ")), 4_000) || device.hasObject(By.pkg(APP).text("Get reply ideas"))) return@repeat
+            device.pressBack()
+            shell("am start -W -n $APP/app.parlance.MainActivity")
+        }
+        see(By.pkg(APP).desc("Settings"), 30_000)
+        Thread.sleep(1_000)
+    }
+
+    private fun openSite(page: String) {
+        shell("am start -W -a android.intent.action.VIEW -d http://10.0.2.2:8080/$page $BROWSER")
+        Thread.sleep(6_000)
+        // Chrome's own first-time question, when it asks.
+        device.findObject(By.text("No thanks"))?.click()
+        see(By.textContains("CanyonSage42"), 60_000)
+        // Chrome's own first-time tips, if any, are left alone: the page is behind them.
+        Thread.sleep(3_000)
+    }
+
+    private fun bubble(): UiObject2 = see(By.descStartsWith("Parlance bubble"), 20_000)
+
+    /** The bubble while it takes pictures: a count, and Done. */
+    private fun done() = see(By.pkg(APP).textContains("Done"), 20_000).click()
+
+    /** Drags the page up about half a screen at a time, as slowly as a person reading. */
+    private fun scrollThrough(times: Int) {
+        val size = Point(device.displayWidth, device.displayHeight)
+        repeat(times) {
+            device.swipe(size.x / 3, size.y * 7 / 10, size.x / 3, size.y * 3 / 10, 90)
+            Thread.sleep(1_100)
+        }
+    }
+
+    private fun size(width: String, height: String) {
+        shell("wm size ${width.toInt() * 420 / 160}x${height.toInt() * 420 / 160}")
+        shell("wm density 420")
+        Thread.sleep(2_500)
+    }
+
+    private fun see(what: BySelector, timeout: Long = 10_000): UiObject2 =
+        checkNotNull(device.wait(Until.findObject(what), timeout)) { "Not on the screen after ${timeout / 1000} s: $what" }
+
+    /** The text, scrolling Parlance's screen down to it when needed. */
+    private fun find(text: String): UiObject2? {
+        repeat(9) { round ->
+            device.findObject(By.pkg(APP).textStartsWith(text))?.let { return it }
+            val x = device.displayWidth / 2
+            if (round < 8) device.swipe(x, device.displayHeight * 7 / 10, x, device.displayHeight * 3 / 10, 25)
+            Thread.sleep(500)
+        }
+        return null
+    }
+
+    private fun tap(what: UiObject2) {
+        val at = what.visibleCenter
+        say("Tapping ${what.text ?: what.contentDescription} at $at of ${device.displayWidth}x${device.displayHeight}")
+        device.click(at.x, at.y)
+    }
+
+    private fun say(what: String) =
+        InstrumentationRegistry.getInstrumentation().sendStatus(0, android.os.Bundle().apply { putString("said", what) })
+
+    private fun tapText(text: String) {
+        tap(checkNotNull(find(text)) { "Couldn't find “$text” to tap." })
+        device.waitForIdle()
+        Thread.sleep(700)
+    }
+
+    private fun tapExact(text: String) {
+        repeat(6) {
+            device.findObject(By.pkg(APP).text(text))?.let { found ->
+                tap(found)
+                device.waitForIdle()
+                Thread.sleep(700)
+                return
+            }
+            val x = device.displayWidth / 2
+            device.swipe(x, device.displayHeight * 7 / 10, x, device.displayHeight * 4 / 10, 25)
+            Thread.sleep(500)
+        }
+        error("Couldn't find “$text” to tap.")
+    }
+
+    private fun shot(name: String) {
+        count++
+        shell("screencap -p /data/local/tmp/check/%02d-%s.png".format(count, name))
+    }
+
+    private fun shell(command: String): String = device.executeShellCommand(command)
+
+    private companion object {
+        const val APP = "app.parlance"
+        const val BROWSER = "com.android.chrome"
+        val TILES = listOf(
+            "Screen recording", "People", "Chat check", "Your style", "Things to talk about", "Keep in touch",
+            "Dashboard", "Date ideas", "Plan finder", "Safe date", "Photos", "Photo editor", "Camera",
+            "Photo face-off", "Profile makeover", "What works", "Setup", "Keyboard rules", "Backup", "Help",
+        )
+        var count = 0
+    }
+}

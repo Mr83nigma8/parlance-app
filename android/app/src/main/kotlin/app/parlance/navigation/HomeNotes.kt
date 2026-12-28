@@ -48,10 +48,10 @@ internal fun rememberHomeNotes(onOpen: () -> Unit, onReply: () -> Unit, onGetRea
     }
     val updater = remember(context) { context.appUpdater() }
     LifecycleResumeEffect(updater) {
-        val looking = scope.launch { updater.look() }
-        onPauseOrDispose { looking.cancel() }
+        updater.onHomeShown()
+        onPauseOrDispose {}
     }
-    val update = updateNote(updater.state) { build -> scope.launch { updater.update(build) } }
+    val update = updateNote(updater.state, updater::onUpdateTapped)
     val write = stringResource(R.string.home_note_write)
     val yourTurn = waiting.map { person ->
         val message = {
