@@ -735,6 +735,7 @@ class ReplyViewModel @Inject constructor(
     }
 
     fun onConversationChange(text: String) {
+        HuntLog.add("typed ${text.length}")
         if (text != conversationText) settleRemoval()
         conversationText = text
         if (text.isBlank()) {
@@ -1726,6 +1727,7 @@ class ReplyViewModel @Inject constructor(
      * sending, and a late answer is dropped if the owner switched to someone else in the meantime.
      */
     fun onGetReplies() {
+        HuntLog.add("onGetReplies work=$work request=${request != null}")
         taps += "work=$work sorting=${sortRequest != null} request=${request != null} messages=${messages.size}"
         if (work != null) return
         val sorting = sortRequest

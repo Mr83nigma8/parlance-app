@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        without: ["fixed-1", "fixed-2", "fixed-3", "fixed-4", "fixed-5", "fixed-6"]
+        without: ["calm-1", "calm-2", "calm-3", "busy-1", "busy-2", "busy-3", "busy-4", "busy-5"]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -40,6 +40,7 @@ jobs:
         env:
           WITHOUT: ${{ matrix.without }}
         run: |
+          case "$WITHOUT" in busy-*) for _ in 1 2 3 4; do (while :; do :; done) & done ;; esac
           t=feature/reply/src/test/kotlin/app/parlance/feature/reply
           case "$WITHOUT" in
             ReadForHimTest|RecordedProfileTest) rm "$t/$WITHOUT.kt" ;;
@@ -50,6 +51,6 @@ jobs:
             echo "== round $i"
             gradle :feature:reply:testDebugUnitTest --rerun -i > /tmp/out.txt 2>&1 || true
             grep -E -A 12 "^[A-Za-z]+Test > .* FAILED" /tmp/out.txt | cut -c1-300 | head -80
-            grep -E "HUNT| FAILED|^BUILD|^e: " /tmp/out.txt | cut -c1-6000 | grep -v "HUNT asked" | head -60
+            grep -E "HUNT| FAILED|^BUILD|^e: " /tmp/out.txt | cut -c1-700 | grep -v "HUNT asked" | head -260
           done
           find . -name lost-errors.txt -exec cat {} + | head -150

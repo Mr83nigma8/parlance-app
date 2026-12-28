@@ -80,6 +80,7 @@ class ReplyScreenTest {
     private fun showScreen(replies: ReplyRepository = repository, lifecycle: HandMovedLifecycle? = null): ReplyViewModel {
         val viewModel = ReplyViewModel(replies, FakeChatReader(), handoff, inbox, ConversationHandoff(), keyboards, FakeScreenshotPreparer(), FakeMyUsernames(), FakeChatAreaFrames(), EmptyTestVault())
         hunted = viewModel
+        HuntLog.start()
         composeRule.setContent {
             context = LocalContext.current
             CompositionLocalProvider(LocalLifecycleOwner provides (lifecycle ?: LocalLifecycleOwner.current)) {
@@ -118,7 +119,14 @@ class ReplyScreenTest {
         val vm = hunted
         if (there == 1 || vm == null) return
         println("HUNT there=$there taps=${vm.taps} outcome=${vm.state.outcome} work=${vm.state.work} requests=${repository.requests.size} canAsk=${vm.state.canAsk}")
-        println("HUNT before: $before")
+        HuntLog.all().forEach { println("HUNT log $it") }
+        val level = runCatching {
+            val file = Class.forName("androidx.compose.runtime.SnapshotStateKt__DerivedStateKt")
+            val field = file.getDeclaredField("calculationBlockNestedLevel").apply { isAccessible = true }.get(null)
+            val ref = field.javaClass.methods.first { it.name == "get" && it.parameterCount == 0 }.invoke(field)
+            ref?.javaClass?.declaredFields?.joinToString { f -> f.isAccessible = true; "${f.name}=${f.get(ref)}" }
+        }
+        println("HUNT derived level: $level")
         println("HUNT after: ${place(ReplyScreenTags.GET_IDEAS)} | ${place(ReplyScreenTags.CONVERSATION)} | ${scrolls()} | clock ${composeRule.mainClock.currentTime}")
         println("HUNT threads: ${Thread.getAllStackTraces().keys.filter { it.isAlive }.map { "${it.name}:${it.state}" }}")
         composeRule.onNodeWithTag(ReplyScreenTags.GET_IDEAS).performClick()
@@ -555,11 +563,9 @@ class ReplyScreenTest {
     }
 
     private fun getReplyIdeas() {
-        val first = "${place(ReplyScreenTags.GET_IDEAS)} | ${scrolls()} | clock ${composeRule.mainClock.currentTime}"
-        composeRule.onNodeWithTag(ReplyScreenTags.GET_IDEAS).performScrollTo()
-        val scrolled = "${place(ReplyScreenTags.GET_IDEAS)} | ${scrolls()} | clock ${composeRule.mainClock.currentTime}"
-        before = "typed: $first || scrolled: $scrolled"
-        composeRule.onNodeWithTag(ReplyScreenTags.GET_IDEAS).performClick()
+        HuntLog.add("scrolls")
+        composeRule.onNodeWithTag(ReplyScreenTags.GET_IDEAS).performScrollTo().performClick()
+        HuntLog.add("tapped")
     }
 
     private fun clipboardText(): String? =

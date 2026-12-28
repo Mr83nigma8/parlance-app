@@ -76,6 +76,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import app.parlance.core.designsystem.adaptive.AdaptivePanes
@@ -502,7 +506,8 @@ private fun ReplyContent(
     }
     // Safe drawing includes the on-screen keyboard, so the panes end above it and the focused
     // conversation field scrolls into view above the keyboard, on the cover and inner screens.
-    Column(modifier = modifier.fillMaxSize().safeDrawingPadding()) {
+    HuntLog.add("composed with ${state.messages.size} messages, canAsk=${state.canAsk}, outcome=${state.outcome}")
+    Column(modifier = modifier.fillMaxSize().huntPointer().safeDrawingPadding()) {
         val pickerStep = state.personPicker
         if (pickerStep != null) {
             PersonPickerView(
@@ -725,7 +730,8 @@ private fun GetIdeas(state: ReplyUiState, onGetReplies: () -> Unit) {
     Button(
         onClick = onGetReplies,
         enabled = state.canAsk,
-        modifier = Modifier.fillMaxWidth().testTag(ReplyScreenTags.GET_IDEAS),
+        modifier = Modifier.fillMaxWidth().testTag(ReplyScreenTags.GET_IDEAS)
+            .androidxOnPlaced { HuntLog.add("button at $it enabled=${state.canAsk} messages=${state.messages.size}") },
     ) {
         Text(
             stringResource(
@@ -1713,4 +1719,21 @@ internal fun ReplyTone.labelRes(): Int = when (this) {
     ReplyTone.ROMANTIC -> R.string.reply_tone_romantic
     ReplyTone.THOUGHTFUL -> R.string.reply_tone_thoughtful
     ReplyTone.CUSTOM -> R.string.reply_tone_custom
+}
+
+private fun Modifier.androidxOnPlaced(said: (String) -> Unit): Modifier =
+    this.then(Modifier.androidxGlobally { said(it) })
+
+private fun Modifier.androidxGlobally(said: (String) -> Unit): Modifier =
+    onGloballyPositioned { said("${it.positionInRoot()} ${it.size}") }
+
+private fun Modifier.huntPointer(): Modifier = pointerInput(Unit) {
+    awaitPointerEventScope {
+        while (true) {
+            val event = awaitPointerEvent(PointerEventPass.Initial)
+            HuntLog.add("pointer ${event.type} ${event.changes.map { "${it.position} pressed=${it.pressed} at=${it.uptimeMillis}" }}")
+            val after = awaitPointerEvent(PointerEventPass.Final)
+            HuntLog.add("pointer after ${after.type} ${after.changes.map { "consumed=${it.isConsumed}" }}")
+        }
+    }
 }
