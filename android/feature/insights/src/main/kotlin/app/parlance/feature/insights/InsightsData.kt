@@ -150,7 +150,7 @@ internal data class StoredInsightsState(
 
 /** Preset app chips shown in the version form; the owner can also type any other app name. */
 internal object InsightsPlatforms {
-    val presets: List<String> = listOf("Hinge", "Tinder", "Bumble", "SDC")
+    val presets: List<String> = listOf("SDC", "BLK", "Hinge", "Tinder", "Bumble")
 
     fun normalize(raw: String): String = raw.trim().replace(Regex("\\s+"), " ")
 }

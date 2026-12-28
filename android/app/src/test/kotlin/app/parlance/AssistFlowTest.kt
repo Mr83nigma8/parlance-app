@@ -192,7 +192,7 @@ class AssistFlowTest {
         assertTrue(reader.metaData.getInt("android.accessibilityservice") != 0)
         // The bubble's pictures need this, and Android reads it from here.
         val abilities = context.resources.getXml(reader.metaData.getInt("android.accessibilityservice"))
-        while (abilities.next() != XmlPullParser.START_TAG) Unit
+        do { val event = abilities.next() } while (event != XmlPullParser.START_TAG)
         assertTrue(abilities.getAttributeBooleanValue("http://schemas.android.com/apk/res/android", "canTakeScreenshot", false))
 
         @Suppress("DEPRECATION")

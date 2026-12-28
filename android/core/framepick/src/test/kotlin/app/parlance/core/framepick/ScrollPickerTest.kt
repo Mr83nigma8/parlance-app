@@ -55,6 +55,36 @@ class ScrollPickerTest {
         return Page(width, rows)
     }
 
+    /** A chat: gray bubbles on either side, whose lines of thin text look much alike. */
+    private fun chat(seed: Int, tall: Int = 6_000): Page {
+        val random = Random(seed)
+        val rows = IntArray(WIDTH * tall) { 0xFF0B141A.toInt() }
+        var y = 12
+        while (y < tall) {
+            val mine = random.nextBoolean()
+            val lines = 1 + random.nextInt(6)
+            val wide = if (lines == 1) 60 + random.nextInt(190) else 235 + random.nextInt(20)
+            val left = if (mine) WIDTH - 10 - wide else 10
+            val bubble = if (mine) 0xFF005C4B.toInt() else 0xFF202C33.toInt()
+            val bottom = minOf(tall, y + 12 + lines * 17)
+            for (row in y until bottom) {
+                rows.fill(bubble, row * WIDTH + left, row * WIDTH + left + wide)
+                val line = (row - y - 6) / 17
+                if (row < y + 6 || line >= lines || (row - y - 6) % 17 >= 11) continue
+                // Letters cover about a fifth of a line, a little differently on every row of it.
+                val written = if (line == lines - 1 && lines > 1) wide / 2 + seed * 7 % 40 else wide - 20
+                val letters = Random(seed * 100_000 + y * 7 + line)
+                var x = left + 10
+                while (x < left + 10 + written) {
+                    if (letters.nextInt(5) == 0) rows[row * WIDTH + x] = 0xFFE9EDEF.toInt()
+                    x++
+                }
+            }
+            y = bottom + if (random.nextInt(3) == 0) 14 else 4
+        }
+        return Page(WIDTH, rows)
+    }
+
     /** The screen while [page] is scrolled [at] rows down, under a menu [top] rows tall and buttons [bottom] rows tall. */
     private fun screen(page: Page, at: Int, top: Int = 0, bottom: Int = 0, height: Int = HEIGHT): ArgbImage {
         val width = page.width
@@ -155,6 +185,37 @@ class ScrollPickerTest {
         val filled = picker().apply { scroll(page, jumped + uneven(3_100, 500, seed = 9)) }.finish()
         assertCovers(filled, 0, 3_100)
         assertEquals("nothing twice", filled.places().distinct(), filled.places())
+    }
+
+    @Test
+    fun oneMessageLooksMuchLikeAnotherButPlacesArentMixedUp() {
+        for (seed in 1..12) {
+            val chat = chat(seed)
+            val slowly = picker().apply { scroll(chat, uneven(0, 3_000, seed), top = 70, bottom = 60) }.finish()
+            assertCovers(slowly, 0, 3_000, top = 70, bottom = 60)
+
+            val places = uneven(0, 700, seed) + uneven(1_700, 2_300, seed + 1) + uneven(3_400, 4_100, seed + 2) + uneven(5_100, 5_200, seed + 3)
+            val jumped = picker().apply { scroll(chat, places, top = 70, bottom = 60) }.finish()
+            assertEquals("chat $seed", jumped.places().sorted(), jumped.places())
+            assertEquals("chat $seed: ${jumped.places()}", 3, jumped.count { it.gapBefore })
+        }
+    }
+
+    @Test
+    fun aListOfRowsThatLookAlikeIsFollowedToo() {
+        val random = Random(3)
+        val rows = IntArray(WIDTH * 4_000) { PAPER }
+        for (top in 20 until 3_950 step 37) {
+            val label = 40 + random.nextInt(70)
+            val value = 30 + random.nextInt(110)
+            for (y in top until top + 9) {
+                rows.fill(INK, y * WIDTH + 14, y * WIDTH + 14 + label)
+                rows.fill(INK, y * WIDTH + WIDTH - 14 - value, y * WIDTH + WIDTH - 14)
+            }
+            rows.fill(grey(200), (top + 22) * WIDTH, (top + 23) * WIDTH)
+        }
+        val pictures = picker().apply { scroll(Page(WIDTH, rows), uneven(0, 3_000), top = 60, bottom = 50) }.finish()
+        assertCovers(pictures, 0, 3_000, top = 60, bottom = 50)
     }
 
     @Test

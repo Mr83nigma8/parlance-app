@@ -14,6 +14,9 @@ private const val MOST_LINES = 1024
 /** How different two lines may be, over all columns, and still show the same thing. */
 private const val CLOSE = 40
 
+/** How different a line may be that hasn't moved at all. In a chat, one line of a message looks much like another. */
+private const val UNCHANGED = 12
+
 /** How many lines a place worked out over many moves may be off by. */
 private const val NEARBY = 4
 
@@ -36,15 +39,18 @@ internal class ScreenLines private constructor(
 ) {
     private fun sameSize(other: ScreenLines) = pictureWidth == other.pictureWidth && pictureHeight == other.pictureHeight
 
-    private fun close(line: Int, other: ScreenLines, otherLine: Int): Boolean {
+    private fun close(line: Int, other: ScreenLines, otherLine: Int): Boolean = difference(line, other, otherLine, CLOSE) <= CLOSE
+
+    /** How much two lines differ, over all columns. Past [enough], how much more doesn't matter. */
+    private fun difference(line: Int, other: ScreenLines, otherLine: Int, enough: Int = Int.MAX_VALUE): Int {
         val a = line * COLUMNS
         val b = otherLine * COLUMNS
         var difference = 0
         for (column in 0 until COLUMNS) {
             difference += abs(values[a + column] - other.values[b + column])
-            if (difference > CLOSE) return false
+            if (difference > enough) break
         }
-        return true
+        return difference
     }
 
     /** The page hasn't moved, though something small on it may have changed: a cursor, or a banner that moves. */
@@ -62,11 +68,11 @@ internal class ScreenLines private constructor(
         var busyLines = 0
         var busySame = 0
         for (line in 0 until height) {
-            val close = close(line, other, line)
-            if (close) same++
+            val unchanged = difference(line, other, line, UNCHANGED) <= UNCHANGED
+            if (unchanged) same++
             if (busy[line] || other.busy[line]) {
                 busyLines++
-                if (close) busySame++
+                if (unchanged) busySame++
             }
         }
         return same * 100 >= 75 * height && busySame * 100 >= 70 * busyLines
@@ -116,12 +122,7 @@ internal class ScreenLines private constructor(
             var sum = 0f
             var longest = 0f
             for (line in from until until) {
-                sum += when {
-                    !close(line + offset, other, line) -> -1f
-                    busy[line + offset] || other.busy[line] -> 1f
-                    // Empty space matches anywhere, so it proves next to nothing.
-                    else -> 0.1f
-                }
+                sum += if (close(line + offset, other, line)) worth(line + offset, other, line) else -1f
                 if (sum < 0f) sum = 0f else if (sum > longest) longest = sum
             }
             scores[offset + reach] = longest
@@ -130,11 +131,43 @@ internal class ScreenLines private constructor(
                 distance = offset
             }
         }
+        if (best < height * 0.06f) return null
         var second = 0f
+        var elsewhere = 0
         for (index in scores.indices) {
-            if (abs(index - reach - distance) > height / 100 && scores[index] > second) second = scores[index]
+            if (abs(index - reach - distance) > height / 100 && scores[index] > second) {
+                second = scores[index]
+                elsewhere = index - reach
+            }
         }
-        return if (best >= height * 0.06f && best >= 2 * second) Move(distance, best, top, bottom) else null
+        val possible = (max(top, top - distance) until min(end, end - distance)).sumOf { worth(it + distance, other, it).toDouble() }
+        // The less of what both pictures show matches in one go, the more it has to stand out from the next best place.
+        val standsOut = when {
+            best >= 0.45 * possible -> 2f
+            best >= 0.28 * possible -> 2.25f
+            else -> 2.8f
+        }
+        val sure = best >= standsOut * second || run {
+            // Rows that look alike, such as a list, nearly match one row further on. The real place matches closely.
+            val here = averageDifference(other, distance, top, end)
+            here <= CLOSE / 2 && 2 * here <= averageDifference(other, elsewhere, top, end)
+        }
+        return if (sure) Move(distance, best, top, bottom) else null
+    }
+
+    /** How much two lines that look the same prove: empty space matches anywhere, so next to nothing. */
+    private fun worth(line: Int, other: ScreenLines, otherLine: Int): Float = if (busy[line] || other.busy[otherLine]) 1f else 0.1f
+
+    /** How much the lines with something on them differ, between the bars, if the page moved by [offset]. */
+    private fun averageDifference(other: ScreenLines, offset: Int, top: Int, end: Int): Float {
+        var total = 0L
+        var lines = 0
+        for (line in max(top, top - offset) until min(end, end - offset)) {
+            if (!busy[line + offset] && !other.busy[line]) continue
+            total += difference(line + offset, other, line)
+            lines++
+        }
+        return if (lines == 0) Float.MAX_VALUE else total.toFloat() / lines
     }
 
     companion object {

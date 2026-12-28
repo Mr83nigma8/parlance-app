@@ -40,13 +40,14 @@ class NoPersonalTextInToStringTest {
         ),
     ).associateBy { it.javaClass }
 
-    /** Classes that hold no personal text: random IDs and app IDs. */
+    /** Classes that hold no personal text: random IDs, app IDs and apps' names. */
     private val holdNoPersonalText: Set<Class<*>> = setOf(
         ConnectionId::class.java,
         ChannelLinkId::class.java,
         FactId::class.java,
         SessionId::class.java,
         Channel::class.java,
+        ListedApps::class.java,
     )
 
     @Test

@@ -12,11 +12,13 @@ import java.util.Locale
  */
 object ListedApps {
 
-    /** SDC, the owner's main dating site (owner request, 2026-12-27). */
+    /** SDC, one of the two places the owner uses most, with BLK (owner request, 2026-12-27). */
     val SDC: Channel = Channel("sdc")
+    val BLK: Channel = Channel("com.affinityapps.blk")
 
     private val names: Map<Channel, String> = linkedMapOf(
         SDC to "SDC",
+        BLK to "BLK",
         Channel("com.whatsapp") to "WhatsApp",
         Channel("com.instagram.android") to "Instagram",
         Channel("com.facebook.orca") to "Messenger",

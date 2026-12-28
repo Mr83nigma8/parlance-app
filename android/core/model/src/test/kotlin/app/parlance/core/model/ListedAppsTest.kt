@@ -8,8 +8,10 @@ import org.junit.Test
 class ListedAppsTest {
 
     @Test
-    fun sdcComesFirstAndEveryListedAppHasItsOwnName() {
-        assertEquals(ListedApps.SDC, ListedApps.channels.first())
+    fun sdcAndBlkComeFirstAndEveryListedAppHasItsOwnName() {
+        assertEquals(listOf(ListedApps.SDC, ListedApps.BLK), ListedApps.channels.take(2))
+        assertEquals("BLK", ListedApps.nameOf(Channel("com.affinityapps.blk")))
+        assertEquals(ListedApps.BLK, ListedApps.named("blk"))
         ListedApps.channels.forEach { assertNotNull("${it.key} has a name", ListedApps.nameOf(it)) }
         val names = ListedApps.channels.map { ListedApps.nameOf(it) }
         assertEquals("No name twice", names.size, names.toSet().size)

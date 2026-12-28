@@ -159,7 +159,7 @@ class RecordingScreenTest {
         show()
         pick()
         composeRule.onNodeWithTag(RecordingTags.READ_CHAT).performClick()
-        settle("the chat") { chatsReady > 0 }
+        settle("the chat") { model.handedOver }
         composeRule.runOnIdle { assertEquals("It opens once", 1, chatsReady) }
         assertEquals("See you on the ferry", world.handoff.take()!!.messages.single().text)
     }
@@ -192,7 +192,8 @@ class RecordingScreenTest {
 
         // First messages, from the same reading.
         composeRule.onNodeWithTag(RecordingTags.FIRST_MESSAGES).assertIsEnabled().performScrollTo().performClick()
-        settle("the profile") { chatsReady > 0 }
+        settle("the profile") { model.handedOver }
+        composeRule.runOnIdle { assertEquals("Reply ideas opens once", 1, chatsReady) }
         assertEquals("TEST Salsa nights", world.profiles.take()!!.lines.single().text)
         assertEquals("Read once", 1, world.profileReadings.size)
     }
