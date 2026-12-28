@@ -9,6 +9,7 @@ mkdir -p "$out/sent"
 tools="$ANDROID_HOME/cmdline-tools/latest/bin"
 app="app.parlance.debug"
 
+sudo apt-get -qq update && sudo apt-get -qq install -y libpulse0 > /dev/null || true
 (yes || true) | "$tools/sdkmanager" --licenses > /dev/null 2>&1 || true
 "$tools/sdkmanager" --list 2>/dev/null | grep -oE 'system-images;android-[0-9.]+;google_apis;x86_64' | sort -u > "$work/images.txt"
 image="$(sed -E 's/.*android-([0-9.]+);.*/\1 &/' "$work/images.txt" | sort -V | tail -1 | cut -d' ' -f2)"
@@ -16,9 +17,10 @@ echo "Android image: $image"
 "$tools/sdkmanager" --install emulator platform-tools "$image" > /dev/null
 export PATH="$ANDROID_HOME/platform-tools:$PATH"
 
+export ANDROID_AVD_HOME="$work/avd"
+mkdir -p "$ANDROID_AVD_HOME"
 echo no | "$tools/avdmanager" create avd -f -n phone -k "$image" -d pixel_6 > /dev/null
-config="$HOME/.android/avd/phone.avd/config.ini"
-[ -f "$config" ] || config="$(find "$HOME" -path '*phone.avd/config.ini' 2>/dev/null | head -1)"
+config="$ANDROID_AVD_HOME/phone.avd/config.ini"
 sed -i -E '/^(hw.lcd.width|hw.lcd.height|hw.lcd.density|hw.ramSize|hw.keyboard|disk.dataPartition.size)=/d' "$config"
 printf 'hw.lcd.width=1940\nhw.lcd.height=2570\nhw.lcd.density=420\nhw.ramSize=4096\nhw.keyboard=yes\ndisk.dataPartition.size=6G\n' >> "$config"
 
