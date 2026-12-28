@@ -81,6 +81,13 @@ class AssistSetupTest {
     }
 
     @Test
+    fun hePicturesAreCheckedUntilHeSaysOtherwise() {
+        assertFalse(setup.goesStraightToIdeas())
+        setup.setGoesStraightToIdeas(true)
+        assertTrue(setup.goesStraightToIdeas())
+    }
+
+    @Test
     fun theSettingsButtonsOpenThePhonesScreens() {
         assertTrue(openScreenReadingSettings(app))
         assertEquals(Settings.ACTION_ACCESSIBILITY_SETTINGS, shadowOf(app).nextStartedActivity.action)

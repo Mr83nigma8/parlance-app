@@ -154,7 +154,7 @@ fun RecordingScreen(
             RecordingStep.READING -> Page {
                 val (done, all) = viewModel.reading
                 Working(
-                    text = stringResource(R.string.recording_reading, done + 1, all),
+                    text = stringResource(R.string.recording_reading, minOf(done + 1, all), all),
                     note = null,
                     progress = done.toFloat() / maxOf(1, all),
                     onCancel = { viewModel.onBack() },
@@ -316,6 +316,13 @@ private fun ReviewStep(viewModel: RecordingViewModel, onOpenSettings: () -> Unit
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                if (viewModel.fromBubble) {
+                    Text(
+                        text = stringResource(R.string.recording_skip_check),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
         }
         items(count = viewModel.frames.size) { index ->

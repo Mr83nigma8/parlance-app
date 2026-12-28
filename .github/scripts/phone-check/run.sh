@@ -55,6 +55,9 @@ adb shell getprop ro.build.version.release
 python3 -I "$here/fake_gemini.py" "$out/sent" "$work/ca.pem" "$work/key.pem" > "$out/fake.log" 2>&1 &
 python3 -I -m http.server 8080 --directory "$here/site" > "$out/site.log" 2>&1 &
 
+sleep 2
+echo "Gemini's stand-in: $(curl -s -m 10 --noproxy '*' --cacert "$work/ca.pem" --resolve x:8443:127.0.0.1 -k -X POST -d '{"generationConfig":{},"contents":[]}' https://127.0.0.1:8443/v1beta/models/x:generateContent | head -c 200)"
+cat "$out/fake.log"
 for scale in window_animation_scale transition_animation_scale; do adb shell settings put global "$scale" 0; done
 adb shell settings put system screen_off_timeout 1800000
 adb shell svc power stayon true
@@ -85,5 +88,7 @@ grep -E "FATAL EXCEPTION" -A 25 "$out/logcat.txt" | head -80 || true
 grep -q "^OK (" "$out/results.txt" || status=1
 cat "$out/start-times.txt" || true
 grep -aE "AndroidRuntime|ActivityTaskManager: START|parlance.*(E|W) |ANR in" "$out/logcat.txt" | grep -avE "chrome" | cut -c1-260 | tail -60 || true
+echo "== Gemini's stand-in"; tail -20 "$out/fake.log" || true
+grep -aE "javax.net.ssl|CertPath|SSLHandshake|okhttp" "$out/logcat.txt" | head -20 || true
 python3 -I "$here/sheets.py" "$out" || true
 exit "$status"

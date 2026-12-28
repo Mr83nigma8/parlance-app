@@ -84,6 +84,11 @@ jobs:
           testDebugUnitTest
           lintDebug
 
+      # Errors inside coroutines, which otherwise only show as a screen that never changes.
+      - name: Show errors the tests swallowed
+        if: ${{ !cancelled() }}
+        run: find android -name lost-errors.txt -exec cat {} + | head -200
+
       # Even after a failure: what passed needn't run again.
       - name: Save build results
         if: ${{ !cancelled() }}

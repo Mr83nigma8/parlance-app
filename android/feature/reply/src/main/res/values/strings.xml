@@ -123,7 +123,7 @@
     <string name="reply_profile_show_all">Show all %1$d</string>
 
     <!-- No stale ideas (issue #62). -->
-    <string name="reply_stale_notice">The chat or person changed since these ideas were made.</string>
+    <string name="reply_stale_notice">You\'ve changed something since these ideas were made.</string>
     <string name="reply_refresh_ideas">Refresh ideas</string>
 
     <!-- Learning from the chat (issue #62). -->
@@ -222,6 +222,7 @@
     <string name="reply_spice_note_hot">Bold and steamy, for when it\'s already hot between you. It stays suggestive, because Gemini doesn\'t allow explicit messages.</string>
     <string name="reply_spice_note_first">First messages go up to Warm it up. Hot and heavy starts once they\'ve written back.</string>
     <string name="reply_make_spicier">Make them spicier</string>
+    <string name="reply_cooled_down">Gemini wouldn\'t go as hot as you asked, so these are cooler.</string>
     <string name="reply_get_different">Get different ideas</string>
 
     <!-- The chat Parlance read, folded away so the ideas come first. -->

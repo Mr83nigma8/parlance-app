@@ -101,7 +101,7 @@ class PhoneCheckTest {
         shot("profile-taking")
         scrollThrough(9)
         shot("profile-end")
-        bubble().click()
+        done()
         see(By.pkg(APP).textContains("pictures ticked"), 90_000)
         shot("profile-pictures")
         tapText("Write first messages")
@@ -118,7 +118,7 @@ class PhoneCheckTest {
         Thread.sleep(1_500)
         scrollThrough(4)
         shot("chat-end")
-        bubble().click()
+        done()
         see(By.pkg(APP).textContains("pictures ticked"), 90_000)
         shot("chat-pictures")
         tapText("Read the chat")
@@ -141,6 +141,12 @@ class PhoneCheckTest {
 
     private fun openParlance() {
         shell("am start -W -n $APP/app.parlance.MainActivity")
+        // Back to its first screen, wherever the last check left it.
+        repeat(4) {
+            if (device.wait(Until.hasObject(By.pkg(APP).textStartsWith("Version ")), 4_000) || device.hasObject(By.pkg(APP).text("Get reply ideas"))) return@repeat
+            device.pressBack()
+            shell("am start -W -n $APP/app.parlance.MainActivity")
+        }
         see(By.pkg(APP).desc("Settings"), 30_000)
         Thread.sleep(1_000)
     }
@@ -156,6 +162,9 @@ class PhoneCheckTest {
     }
 
     private fun bubble(): UiObject2 = see(By.descStartsWith("Parlance bubble"), 20_000)
+
+    /** The bubble while it takes pictures: a count, and Done. */
+    private fun done() = see(By.pkg(APP).textContains("Done"), 20_000).click()
 
     /** Drags the page up about half a screen at a time, as slowly as a person reading. */
     private fun scrollThrough(times: Int) {

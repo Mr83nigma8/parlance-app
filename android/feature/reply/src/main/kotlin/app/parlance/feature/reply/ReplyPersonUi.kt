@@ -532,14 +532,14 @@ private fun ConfirmNewLinkStep(
 @Composable
 internal fun StaleIdeasBanner(onRefresh: () -> Unit, canSend: Boolean) {
     Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
         modifier = Modifier.fillMaxWidth().testTag(ReplyScreenTags.STALE_BANNER),
     ) {
         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
                 text = stringResource(R.string.reply_stale_notice),
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onErrorContainer,
+                color = MaterialTheme.colorScheme.onSecondaryContainer,
             )
             Button(
                 onClick = onRefresh,

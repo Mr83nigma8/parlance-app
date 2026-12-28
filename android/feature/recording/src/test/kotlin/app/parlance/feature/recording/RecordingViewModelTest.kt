@@ -167,6 +167,25 @@ class RecordingViewModelTest {
         assertEquals(4, world.handoff.take()!!.messages.size)
     }
 
+    /** A long chat doesn't wait for each part in turn (2026-12-28), and comes out in order whichever answers first. */
+    @Test
+    fun severalPartsAreReadTogetherAndComeOutInOrder() {
+        val gate = CompletableDeferred<Unit>()
+        world.chatGate = gate
+        world.chatAnswer = { shown -> ChatReadOutcome.Read(listOf(them("Part with frame ${shown.first()} in it"))) }
+        val model = reviewing(frames = 40)
+        model.onReadChat()
+        assertEquals("Three at a time", 3, world.chatReadings.size)
+        assertEquals(0 to 5, model.reading)
+
+        gate.complete(Unit)
+        assertEquals(5, world.chatReadings.size)
+        assertEquals(RecordingStep.CHAT_READY, model.step)
+        val starts = model.chat!!.messages.map { it.text.filter(Char::isDigit).toInt() }
+        assertEquals(starts.sorted(), starts)
+        assertEquals(5, starts.size)
+    }
+
     @Test
     fun tryingAgainAfterAProblemPaysOnlyForTheRest() {
         var working = false
@@ -387,6 +406,39 @@ class RecordingViewModelTest {
         assertEquals(setOf(0, 1, 2), model.ticked)
         assertNull("They're handed over once", world.live.take())
         assertTrue(world.chatReadings.isEmpty() && world.profileReadings.isEmpty())
+    }
+
+    /** His own switch (2026-12-28): the pictures are read at once, as a chat, or else as a profile. */
+    @Test
+    fun goingStraightToIdeasReadsAChatOrElseAProfile() {
+        world.straight = true
+        world.chatAnswer = { ChatReadOutcome.Read(listOf(ConversationMessage(Speaker.THEM, "TEST See you Friday?"))) }
+        world.picturesFromTheBubble(2)
+        val chat = world.viewModel()
+        chat.open(null)
+        waitUntil("the chat") { chat.handedOver }
+        val handed = world.handoff.take()!!
+        assertTrue(handed.messages.isNotEmpty())
+        assertEquals("sdc.com", handed.source?.site)
+        assertTrue("A chat isn't read as a profile too", world.profileReadings.isEmpty())
+
+        world.chatAnswer = { ChatReadOutcome.NothingFound }
+        world.profileAnswer = { couple() }
+        world.picturesFromTheBubble(2)
+        val profile = world.viewModel()
+        profile.open(null)
+        waitUntil("the profile") { profile.handedOver }
+        assertEquals("sdc.com", world.profiles.take()!!.source?.site)
+    }
+
+    @Test
+    fun anUploadedRecordingIsAlwaysCheckedFirst() {
+        world.straight = true
+        val model = world.viewModel()
+        model.open(null)
+        model.onPicked(TEST_VIDEO)
+        waitUntil("the pictures") { model.step == RecordingStep.REVIEW }
+        assertTrue(world.chatReadings.isEmpty())
     }
 
     @Test

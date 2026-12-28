@@ -133,6 +133,14 @@ class FakeAssistSetup(
         this.pictures = pictures
     }
 
+    var straight = false
+
+    override fun goesStraightToIdeas(): Boolean = straight
+
+    override fun setGoesStraightToIdeas(straight: Boolean) {
+        this.straight = straight
+    }
+
     override fun showBubbleIfWanted() {
         showRequests++
         if (wantsBubble && canAppearOnTop) showing = true
