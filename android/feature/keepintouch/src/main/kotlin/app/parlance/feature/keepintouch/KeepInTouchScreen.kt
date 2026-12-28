@@ -109,7 +109,8 @@ private fun Heading(res: Int) = Text(
 )
 
 @Composable
-private fun Person.label() = name + " · " + (handle ?: stringResource(R.string.keepintouch_number, ordinal))
+private fun Person.label(): String =
+    listOfNotNull(name, handle ?: number?.let { stringResource(R.string.keepintouch_number, it) }).joinToString(" · ")
 
 @Composable
 private fun Overview.time(at: Long) = dateTimeLabel(Instant.ofEpochMilli(at).atZone(now.zone).toLocalDateTime())

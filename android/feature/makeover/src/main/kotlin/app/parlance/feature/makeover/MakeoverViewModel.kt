@@ -97,13 +97,13 @@ internal class MakeoverViewModel @Inject constructor(
     var storageUnreadable: Boolean by mutableStateOf(false)
         private set
 
-    var draft: StoredMakeoverDraft by mutableStateOf(StoredMakeoverDraft())
+    var draft: StoredMakeoverDraft by mutableStateOf(StoredMakeoverDraft().orForSdc())
         private set
 
-    var bioLimitText: String by mutableStateOf(MakeoverAppPreset.HINGE.approxBioLimit.toString())
+    var bioLimitText: String by mutableStateOf(MakeoverAppPreset.SDC.approxBioLimit.toString())
         private set
 
-    var promptLimitText: String by mutableStateOf(MakeoverAppPreset.HINGE.approxPromptLimit.toString())
+    var promptLimitText: String by mutableStateOf(MakeoverAppPreset.SDC.approxPromptLimit.toString())
         private set
 
     var snapshots: List<SavedMakeoverSnapshot> by mutableStateOf(emptyList())
@@ -541,12 +541,12 @@ internal class MakeoverViewModel @Inject constructor(
     }
 
     private fun applyLoadedState(state: StoredMakeoverState) {
-        draft = state.draft
-        bioLimitText = state.draft.bioLimit.toString()
-        promptLimitText = state.draft.promptLimit.toString()
+        draft = state.draft.orForSdc()
+        bioLimitText = draft.bioLimit.toString()
+        promptLimitText = draft.promptLimit.toString()
         snapshots = state.snapshots
         selectedCompareSnapshotId = state.snapshots.firstOrNull()?.id
-        evaluation = MakeoverEngineBridge.evaluate(state.draft, connectedLineup)
+        evaluation = MakeoverEngineBridge.evaluate(draft, connectedLineup)
         recomputeComparison()
     }
 
