@@ -59,6 +59,9 @@ internal class JourneyVault : ConnectionVault by unexpected<ConnectionVault>(), 
         execSQL("CREATE TABLE people (id TEXT PRIMARY KEY, display TEXT NOT NULL, link TEXT NOT NULL)")
     }
 
+    /** Nobody here has a username. */
+    override suspend fun findByChannel(channel: Channel, handle: String): ConnectionId? = null
+
     override suspend fun createConnection(displayName: String): Connection {
         val id = ConnectionId.random()
         val values = ContentValues().apply {

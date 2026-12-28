@@ -80,10 +80,12 @@ import app.parlance.feature.topics.TopicsRoute
 import app.parlance.feature.topics.TopicsScreen
 import app.parlance.feature.voice.VoiceRoute
 import app.parlance.feature.voice.VoiceScreen
+import app.parlance.feature.welcome.HomeIcon
 import app.parlance.feature.welcome.HomeLink
 import app.parlance.feature.welcome.HomeSection
 import app.parlance.feature.welcome.WelcomeRoute
 import app.parlance.feature.welcome.WelcomeScreen
+import java.time.LocalTime
 
 /**
  * The app's screens. Each feature module provides its route key and screen; this maps keys to screens.
@@ -158,47 +160,51 @@ fun ParlanceNavHost(
                                 if (backStack.lastOrNull() != ReplyRoute) backStack.add(ReplyRoute)
                             },
                             onOpenPeople = { open(PeopleRoute) },
+                            onAddRecording = { openRecording(RecordingRoute()) },
+                            greeting = stringResource(greetingAt(LocalTime.now())),
+                            places = rememberHomePlaces(),
+                            bubble = rememberHomeBubble(openSettings),
                             notes = notes,
                             sections = listOf(
                                 HomeSection(
                                     stringResource(R.string.home_section_chats),
                                     listOf(
-                                        HomeLink(stringResource(R.string.home_chat_check)) { open(ChatCheckRoute) },
-                                        HomeLink(stringResource(R.string.home_voice)) { open(VoiceRoute) },
-                                        HomeLink(stringResource(R.string.home_topics)) { open(TopicsRoute) },
-                                        HomeLink(stringResource(R.string.home_keep_in_touch)) { open(KeepInTouchRoute) },
+                                        HomeLink(stringResource(R.string.home_chat_check), HomeIcon.CHAT_CHECK) { open(ChatCheckRoute) },
+                                        HomeLink(stringResource(R.string.home_voice), HomeIcon.STYLE) { open(VoiceRoute) },
+                                        HomeLink(stringResource(R.string.home_topics), HomeIcon.TOPICS) { open(TopicsRoute) },
+                                        HomeLink(stringResource(R.string.home_keep_in_touch), HomeIcon.IN_TOUCH) { open(KeepInTouchRoute) },
                                     ),
                                 ),
                                 HomeSection(
                                     stringResource(R.string.home_section_dates),
                                     listOf(
-                                        HomeLink(stringResource(R.string.home_dashboard)) { open(DashboardRoute) },
-                                        HomeLink(stringResource(R.string.home_dates)) { open(DatesRoute) },
-                                        HomeLink(stringResource(R.string.home_plan_finder)) {
+                                        HomeLink(stringResource(R.string.home_dashboard), HomeIcon.DASHBOARD) { open(DashboardRoute) },
+                                        HomeLink(stringResource(R.string.home_dates), HomeIcon.DATES) { open(DatesRoute) },
+                                        HomeLink(stringResource(R.string.home_plan_finder), HomeIcon.PLANS) {
                                             planChat.clear()
                                             open(PlanFinderRoute)
                                         },
-                                        HomeLink(stringResource(R.string.home_safe_date)) { open(SafeDateRoute) },
+                                        HomeLink(stringResource(R.string.home_safe_date), HomeIcon.SAFE) { open(SafeDateRoute) },
                                     ),
                                 ),
                                 HomeSection(
                                     stringResource(R.string.home_section_photos),
                                     listOf(
-                                        HomeLink(stringResource(R.string.home_photos)) { open(PhotosRoute) },
-                                        HomeLink(stringResource(R.string.home_studio)) { open(StudioRoute) },
-                                        HomeLink(stringResource(R.string.home_camera)) { open(PoseRoute) },
-                                        HomeLink(stringResource(R.string.home_face_off)) { open(FaceOffRoute) },
-                                        HomeLink(stringResource(R.string.home_makeover)) { open(MakeoverRoute) },
-                                        HomeLink(stringResource(R.string.home_insights)) { open(InsightsRoute) },
+                                        HomeLink(stringResource(R.string.home_photos), HomeIcon.PHOTOS) { open(PhotosRoute) },
+                                        HomeLink(stringResource(R.string.home_studio), HomeIcon.STUDIO) { open(StudioRoute) },
+                                        HomeLink(stringResource(R.string.home_camera), HomeIcon.CAMERA) { open(PoseRoute) },
+                                        HomeLink(stringResource(R.string.home_face_off), HomeIcon.FACE_OFF) { open(FaceOffRoute) },
+                                        HomeLink(stringResource(R.string.home_makeover), HomeIcon.MAKEOVER) { open(MakeoverRoute) },
+                                        HomeLink(stringResource(R.string.home_insights), HomeIcon.INSIGHTS) { open(InsightsRoute) },
                                     ),
                                 ),
                                 HomeSection(
                                     stringResource(R.string.home_section_app),
                                     listOf(
-                                        HomeLink(stringResource(R.string.home_setup)) { open(SetupRoute) },
-                                        HomeLink(stringResource(R.string.home_keyboard_rules)) { open(KeyboardRulesRoute) },
-                                        HomeLink(stringResource(R.string.home_backup)) { open(BackupRoute) },
-                                        HomeLink(stringResource(R.string.home_help)) { open(HelpRoute) },
+                                        HomeLink(stringResource(R.string.home_setup), HomeIcon.SETUP) { open(SetupRoute) },
+                                        HomeLink(stringResource(R.string.home_keyboard_rules), HomeIcon.KEYBOARD) { open(KeyboardRulesRoute) },
+                                        HomeLink(stringResource(R.string.home_backup), HomeIcon.BACKUP) { open(BackupRoute) },
+                                        HomeLink(stringResource(R.string.home_help), HomeIcon.HELP) { open(HelpRoute) },
                                     ),
                                 ),
                             ),
