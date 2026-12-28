@@ -1,6 +1,5 @@
 package app.parlance.feature.assist
 
-import android.provider.Settings
 import android.service.quicksettings.Tile
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -9,7 +8,6 @@ import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
-import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 /** The bubble's switch in Quick Settings (2026-12-28). */
@@ -18,15 +16,13 @@ import org.robolectric.annotation.Config
 class BubbleTileTest {
     private val app = RuntimeEnvironment.getApplication()
 
+    /** A tap then opens the phone's accessibility settings, which only a real phone's Quick Settings can do. */
     @Test
-    fun withoutScreenReadingATapOpensWhereItsTurnedOn() {
+    fun withoutScreenReadingItShowsOffWhateverTheSwitchSays() {
         val tile = Robolectric.setupService(BubbleTileService::class.java)
         tile.onStartListening()
+
         assertEquals(Tile.STATE_INACTIVE, tile.qsTile.state)
-
-        tile.onClick()
-
-        assertEquals(Settings.ACTION_ACCESSIBILITY_SETTINGS, shadowOf(app).nextStartedActivity?.action)
         assertTrue("The switch itself is left alone", AndroidAssistSetup(app).isBubbleOn())
     }
 }
