@@ -11,6 +11,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -27,6 +28,9 @@ class AppUpdateTest {
 
     private fun release(name: String = "Parlance build 300", url: String = page, digest: String = "sha256:" + "a".repeat(64)) =
         """{"name":"$name","assets":[{"name":"Parlance.apk","size":1000,"digest":"$digest","browser_download_url":"$url"}]}"""
+
+    @Before
+    fun installsAreNotAllowedYet() = shadowOf(RuntimeEnvironment.getApplication().packageManager).setCanRequestPackageInstalls(false)
 
     private fun file(number: Int) = """{"name":"Parlance build $number","size":1000,"digest":"sha256:${"a".repeat(64)}"}"""
 
