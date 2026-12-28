@@ -211,6 +211,49 @@ class PhoneCheckTest {
         shell("cmd statusbar remove-tile $tile")
     }
 
+    /** Someone saved in People is still there after Parlance is closed: the encrypted X Vault works. */
+    @Test
+    fun a_keepsAPerson() {
+        openParlance()
+        tapText("People")
+        tapText("Add person")
+        val name = see(By.clazz("android.widget.EditText").pkg(APP), 20_000)
+        name.text = "TEST Sage"
+        device.waitForIdle()
+        shot("person-new")
+        tapText("SDC")
+        tapExact("Add")
+        see(By.pkg(APP).textContains("TEST Sage"), 20_000)
+        Thread.sleep(1_000)
+        shot("person-saved")
+        shell("am force-stop $APP")
+        serviceOn()
+        openParlance()
+        tapText("People")
+        see(By.pkg(APP).textContains("TEST Sage"), 20_000)
+        shot("person-kept")
+    }
+
+    /** Every tile on the home screen opens its screen, and Back comes home again. */
+    @Test
+    fun g_everyScreenOpens() {
+        openParlance()
+        for (tile in TILES) {
+            tapText(tile)
+            check(device.wait(Until.gone(By.pkg(APP).desc("Settings")), 5_000)) { "“$tile” didn't open anything." }
+            Thread.sleep(1_500)
+            check(device.hasObject(By.pkg(APP))) { "“$tile” closed Parlance." }
+            shot("screen-" + tile.lowercase().replace(' ', '-'))
+            device.pressBack()
+            if (!device.wait(Until.hasObject(By.pkg(APP).desc("Settings")), 5_000)) {
+                // Some screens ask something first; the second Back leaves them.
+                device.pressBack()
+                see(By.pkg(APP).desc("Settings"), 10_000)
+            }
+            Thread.sleep(700)
+        }
+    }
+
     private fun messageBox(): UiObject2 = see(By.clazz("android.widget.EditText").pkg(BROWSER).hint("Write a message"), 20_000)
 
     private fun openParlance() {
@@ -284,6 +327,21 @@ class PhoneCheckTest {
         Thread.sleep(700)
     }
 
+    private fun tapExact(text: String) {
+        repeat(6) {
+            device.findObject(By.pkg(APP).text(text))?.let { found ->
+                tap(found)
+                device.waitForIdle()
+                Thread.sleep(700)
+                return
+            }
+            val x = device.displayWidth / 2
+            device.swipe(x, device.displayHeight * 7 / 10, x, device.displayHeight * 4 / 10, 25)
+            Thread.sleep(500)
+        }
+        error("Couldn't find “$text” to tap.")
+    }
+
     private fun shot(name: String) {
         count++
         shell("screencap -p /data/local/tmp/check/%02d-%s.png".format(count, name))
@@ -294,6 +352,11 @@ class PhoneCheckTest {
     private companion object {
         const val APP = "app.parlance.debug"
         const val BROWSER = "com.android.chrome"
+        val TILES = listOf(
+            "Screen recording", "People", "Chat check", "Your style", "Things to talk about", "Keep in touch",
+            "Dashboard", "Date ideas", "Plan finder", "Safe date", "Photos", "Photo editor", "Camera",
+            "Photo face-off", "Profile makeover", "What works", "Setup", "Keyboard rules", "Backup", "Help",
+        )
         var count = 0
     }
 }
