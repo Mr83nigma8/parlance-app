@@ -4,7 +4,6 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.view.accessibility.AccessibilityManager
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -52,20 +51,15 @@ internal fun rememberHomePlaces(): List<HomePlace> {
     }
 }
 
-/** Whether the bubble can read chats and profiles right now, checked again whenever that may have changed. */
+/** Whether the bubble can read chats and profiles, checked again whenever he comes back to the home screen. */
 @Composable
 internal fun rememberHomeBubble(onOpenSettings: () -> Unit): HomeBubble {
     val context = LocalContext.current
     val assist = remember(context) { context.assistSetup() }
     var ready by remember { mutableStateOf(assist.isBubbleOn() && assist.isScreenReadingOn()) }
     LifecycleResumeEffect(assist) {
-        val look = { ready = assist.isBubbleOn() && assist.isScreenReadingOn() }
-        look()
-        // Android can still be starting the screen reader, such as right after an update or a restart.
-        val manager = context.getSystemService(AccessibilityManager::class.java)
-        val listener = AccessibilityManager.AccessibilityStateChangeListener { look() }
-        manager?.addAccessibilityStateChangeListener(listener)
-        onPauseOrDispose { manager?.removeAccessibilityStateChangeListener(listener) }
+        ready = assist.isBubbleOn() && assist.isScreenReadingOn()
+        onPauseOrDispose {}
     }
     return HomeBubble(ready, onOpenSettings)
 }
