@@ -103,7 +103,8 @@ class ReplyScreenTest {
     }
 
     private fun getReplyIdeas() {
-        composeRule.onNodeWithTag(ReplyScreenTags.GET_IDEAS).performScrollTo().performClick()
+        // Twice, in case something above it was still coming in.
+        composeRule.onNodeWithTag(ReplyScreenTags.GET_IDEAS).performScrollTo().performScrollTo().performClick()
     }
 
     private fun clipboardText(): String? =
