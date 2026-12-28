@@ -12,6 +12,7 @@ import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
 import java.util.regex.Pattern
+import kotlin.concurrent.thread
 import org.junit.Before
 import org.junit.FixMethodOrder
 import org.junit.Rule
@@ -276,8 +277,11 @@ class PhoneCheckTest {
         see(By.pkg(APP).textStartsWith("Drag the frame"), 40_000)
         shot("words-frame")
         see(By.pkg(APP).text("Done")).click()
-        see(By.pkg(APP).textContains("best chili in Austin"), 40_000)
+        see(By.pkg(APP).textStartsWith("Read from your screen"), 40_000)
+        checkNotNull(find("Okay your profile says")) { "The first message wasn't read." }
+        check(!device.hasObject(By.pkg(APP).textContains("test site"))) { "The page's title came in as a message." }
         shot("words")
+        repeat(3) { device.swipe(device.displayWidth / 2, device.displayHeight * 3 / 10, device.displayWidth / 2, device.displayHeight * 9 / 10, 15) }
         tapText("Wrong or missing?")
         // Android asks first whether Parlance may see the screen.
         val yes = By.pkg("com.android.systemui").clazz("android.widget.Button").text(Pattern.compile("(?i)(share|start|next).*"))
@@ -290,8 +294,51 @@ class PhoneCheckTest {
         shot("words-android-asks")
         device.wait(Until.findObject(yes), 10_000)?.let(::tap)
         see(By.pkg(APP).textStartsWith("Read from a screenshot"), 60_000)
-        see(By.pkg(APP).textContains("chili in Austin"))
+        checkNotNull(find("Self-awarded ribbons")) { "The words in the screenshot weren't read." }
         shot("words-from-a-screenshot")
+    }
+
+    /** His own screen recording of a chat, chosen in Android's picker: Parlance takes the clear pictures from it. */
+    @Test
+    fun i_readsARecording() {
+        openSite("chat.html")
+        val film = thread { shell("screenrecord --time-limit 14 --bit-rate 6000000 /sdcard/Movies/parlance-check.mp4") }
+        Thread.sleep(1_500)
+        scrollThrough(4)
+        film.join()
+        shell("content call --uri content://media --method scan_volume --arg external_primary")
+        Thread.sleep(2_000)
+        openParlance()
+        tapText("Screen recording")
+        tapText("Choose a recording")
+        // The only video there is: the first square of the picker's grid.
+        see(By.pkg(PICKER), 30_000)
+        Thread.sleep(3_000)
+        shot("recording-picker")
+        val third = device.displayWidth / 3
+        val video = device.findObjects(By.pkg(PICKER).clickable(true)).map { it.visibleBounds }
+            .firstOrNull { it.left < third / 2 && it.width() in third * 3 / 4..third * 5 / 4 && it.height() in third * 3 / 4..third * 3 / 2 }
+        checkNotNull(video) { "No video in Android's picker." }
+        device.click(video.centerX(), video.centerY())
+        // Some versions of the picker ask once more.
+        device.wait(Until.findObject(By.text(Pattern.compile("(?i)(add|done|select).*")).clickable(true)), 4_000)?.let(::tap)
+        see(By.pkg(APP).textContains("pictures ticked"), 180_000)
+        shot("recording-pictures")
+    }
+
+    /** The camera shows a picture, takes one with the timer, and forgets it again. */
+    @Test
+    fun j_takesAPhoto() {
+        openParlance()
+        tapText("Camera")
+        val take = By.pkg(APP).text("Take photo").enabled(true)
+        see(take, 30_000)
+        Thread.sleep(2_000)
+        shot("camera")
+        tap(see(take))
+        see(By.pkg(APP).text("Delete"), 40_000)
+        shot("camera-photo")
+        tapExact("Delete")
     }
 
     /** The owner's way to a new build: this copy is older than the published one, so Parlance offers that. */
@@ -305,7 +352,7 @@ class PhoneCheckTest {
         shot("update-offered")
         tapExact("Update")
         // Android first wants him to allow installs from Parlance. After that it goes on by itself.
-        device.wait(Until.findObject(By.textContains("Allow from this source")), 15_000)?.let { allow ->
+        device.wait(Until.findObject(By.text(Pattern.compile("(?i)allow from this source|always allow"))), 15_000)?.let { allow ->
             shot("update-allow")
             tap(allow)
             Thread.sleep(1_500)
@@ -439,6 +486,7 @@ class PhoneCheckTest {
     private companion object {
         const val APP = "app.parlance"
         const val BROWSER = "com.android.chrome"
+        val PICKER: Pattern = Pattern.compile(".*photopicker.*|.*providers\\.media.*")
         val TILES = listOf(
             "Screen recording", "People", "Chat check", "Your style", "Things to talk about", "Keep in touch",
             "Dashboard", "Date ideas", "Plan finder", "Safe date", "Photos", "Photo editor", "Camera",

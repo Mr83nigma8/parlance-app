@@ -25,6 +25,9 @@ object ChatExtractor {
     /** A list inside another list wins if it holds at least this share of the outer list's lines. */
     private const val INNER_LIST_SHARE = 0.6
 
+    /** Something that holds this many other texts is the page around them, and its own text is only its title. */
+    private const val PAGE_TEXTS = 5
+
     /** A description on a button this short is an icon label ("Send", "Video call"). */
     private const val BUTTON_LABEL_MAX_WORDS = 3
 
@@ -106,7 +109,7 @@ object ChatExtractor {
         val here = if (node.list && shown) ListArea(node.bounds, list).also { lists += it } else list
         val before = pieces.size
         for (child in node.children) collect(child, here, pieces, lists, messageBoxes)
-        if (!shown) return
+        if (!shown || pieces.size - before >= PAGE_TEXTS) return
         val text = TextCleanup.normalize(node.text.orEmpty())
         if (text.isNotEmpty()) {
             pieces += Piece(text, node.bounds, here, buttonLabel = false)
