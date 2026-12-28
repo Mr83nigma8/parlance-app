@@ -4,6 +4,7 @@ Newest first. "Owner" means the product owner decided. "Technical" means Claude 
 
 | Date | Area | Decision | Decided by |
 | --- | --- | --- | --- |
+| 2026-12-28 | Importing text messages works on a phone | Your style couldn't import an SMS Backup file on a real phone: it read XML with code that exists only on computers, where the tests run. Found while making the app smaller. It now uses Android's own XML reader, still refuses document types, and understands how that backup app writes emoji. | Technical |
 | 2026-12-28 | Small things a walk through every screen showed | Profile makeover starts on SDC, a draft he began stays on its app. Keep in touch says Parlance notes who wrote last by itself, and numbers only people of the same name. Safe date's boxes fill the screen, and the phone number box opens the number keyboard. | Owner-delegated |
 | 2026-12-28 | The gold button stays put | The What now card was worked out in the background, so it appeared a moment after the chat and pushed **Get reply ideas** down, just as it could be tapped. Up to 40 messages it now comes with the chat, which takes a few thousandths of a second. This also stopped about every second CI run from failing. | Owner-delegated |
 | 2026-12-28 | A view-model test on the app's own main thread | With a test dispatcher, answers came back on the database's threads and the test read a half-changed state, so it failed now and then. | Technical |
