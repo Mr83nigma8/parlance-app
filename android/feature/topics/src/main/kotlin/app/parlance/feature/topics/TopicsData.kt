@@ -89,6 +89,7 @@ internal object TopicInterestMatcher {
         register("coffee", "espresso", "cafes", "latte", "tea", "matcha")
         register("comedy", "standup", "stand-up", "improv", "comedy shows")
         register("cooking", "baking", "sourdough", "recipes", "kitchen")
+        register("couples", "couple", "meeting couples", "swinging", "swingers", "the lifestyle")
         register("family", "family time")
         register("fitness", "gym", "yoga", "pilates", "running", "weightlifting", "workout", "workouts")
         register("food", "foodie", "restaurants", "brunch", "tacos", "sushi", "ramen", "pizza")

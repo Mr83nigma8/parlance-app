@@ -10,6 +10,9 @@ internal enum class MakeoverAppPreset(
     val approxBioLimit: Int,
     val approxPromptLimit: Int,
 ) {
+    // The two he uses most come first (owner, 2026-12-28). Neither publishes its limits, so these are a safe start.
+    SDC("SDC", approxBioLimit = 1000, approxPromptLimit = 250),
+    BLK("BLK", approxBioLimit = 500, approxPromptLimit = 150),
     HINGE("Hinge", approxBioLimit = 300, approxPromptLimit = 150),
     TINDER("Tinder", approxBioLimit = 500, approxPromptLimit = 140),
     BUMBLE("Bumble", approxBioLimit = 300, approxPromptLimit = 160),

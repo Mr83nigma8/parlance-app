@@ -106,6 +106,7 @@ internal object ReplyPrompt {
         } else {
             rules += "You help the user write their next message in a dating or social chat."
             rules += "Write $count different reply suggestions the user could send next, written as the user (\"me\")."
+            rules += "If the messages come from a couple, answer both of them."
         }
         // A rewrite keeps the user's own purpose, so the goal doesn't apply.
         if (draft == null) {

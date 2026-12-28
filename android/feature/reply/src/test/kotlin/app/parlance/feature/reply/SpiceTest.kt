@@ -109,16 +109,30 @@ class SpiceTest {
         composeRule.runOnIdle { assertEquals(ReplySpice.HOT, model.state.spiceUsed) }
     }
 
+    /** A refusal costs him a tap no more: the same is asked for again, one step cooler (2026-12-28). */
     @Test
-    fun whenGeminiSaysNoHeKnowsWhatToTry() {
+    fun whenGeminiWontGoThatHotHeGetsCoolerOnes() {
+        show()
+        replies.blocksAbove = ReplySpice.WARM_UP
+        tap(ReplyScreenTags.spice(ReplySpice.HOT))
+        tap(ReplyScreenTags.GET_IDEAS)
+
+        assertEquals(listOf(ReplySpice.HOT, ReplySpice.WARM_UP), replies.requests.map { it.spice })
+        composeRule.onNodeWithTag(ReplyScreenTags.suggestion(0)).assertExists()
+        composeRule.onNodeWithTag(ReplyScreenTags.COOLED_DOWN).performScrollTo().assertTextEquals("Gemini wouldn't go as hot as you asked, so these are cooler.")
+        composeRule.onNodeWithTag(ReplyScreenTags.MAKE_SPICIER).assertDoesNotExist()
+        composeRule.runOnIdle { assertEquals("His own choice stays", ReplySpice.HOT, model.state.spice) }
+    }
+
+    @Test
+    fun whenGeminiSaysNoAtAnyHeatItSaysSoOnce() {
         show()
         replies.outcome = ReplyOutcome.Blocked
-        tap(ReplyScreenTags.GET_IDEAS)
-        composeRule.onNodeWithTag(ReplyScreenTags.PROBLEM).performScrollTo().assertTextEquals("Gemini wouldn't suggest replies for this conversation.")
-
         tap(ReplyScreenTags.spice(ReplySpice.HOT))
-        composeRule.onNodeWithTag(ReplyScreenTags.PROBLEM).performScrollTo()
-            .assertTextEquals("Gemini wouldn't write these this spicy. Turn Spice down a step and try again.")
+        tap(ReplyScreenTags.GET_IDEAS)
+
+        assertEquals("At most three tries", ReplySpice.entries.reversed(), replies.requests.map { it.spice })
+        composeRule.onNodeWithTag(ReplyScreenTags.PROBLEM).performScrollTo().assertTextEquals("Gemini wouldn't suggest replies for this conversation.")
     }
 
     @Test

@@ -114,6 +114,7 @@ object ReplyScreenTags {
     const val CUSTOM_TONE = "reply_custom_tone"
     const val SPICE_NOTE = "reply_spice_note"
     const val MAKE_SPICIER = "reply_make_spicier"
+    const val COOLED_DOWN = "reply_cooled_down"
 
     // The chat Parlance read for him, folded away so the ideas come first (2026-12-28).
     const val CHAT_CARD = "reply_chat_card"
@@ -1469,6 +1470,14 @@ private fun Results(
                 onOpenSettings = onOpenSettings,
                 onDismissSuggestionTip = onDismissSuggestionTip,
             )
+            if (state.cooledDown) {
+                Text(
+                    text = stringResource(R.string.reply_cooled_down),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.testTag(ReplyScreenTags.COOLED_DOWN),
+                )
+            }
             if (state.canMakeSpicier) {
                 OutlinedButton(onClick = onMakeSpicier, modifier = Modifier.fillMaxWidth().testTag(ReplyScreenTags.MAKE_SPICIER)) {
                     Text(stringResource(R.string.reply_make_spicier))
@@ -1487,7 +1496,8 @@ private fun Results(
 
         outcome != null -> Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
-                text = problemText(outcome, spicy = state.spiceUsed != ReplySpice.OFF),
+                // Cooler ones were tried too, so turning Spice down wouldn't help.
+                text = problemText(outcome),
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.error,
                 modifier = Modifier.testTag(ReplyScreenTags.PROBLEM),

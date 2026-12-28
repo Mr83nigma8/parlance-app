@@ -67,6 +67,7 @@
     <string name="settings_assist_bubble_on">The bubble is on. Drag it anywhere, or drop it on the ✕ at the bottom to turn it off.</string>
     <string name="settings_assist_bubble_needs_top">The bubble is on, but it can\'t show until you allow Appear on top (below).</string>
     <string name="settings_assist_bubble_off">The bubble is off.</string>
+    <string name="settings_assist_tile">Add it to Quick Settings</string>
     <string name="settings_assist_pictures_switch">Take pictures while you scroll</string>
     <string name="settings_assist_pictures_on">Works like a screen recording: tap the bubble, scroll through it slowly, then tap Done on the bubble. Check the pictures, then read the chat, get first messages or save details. The pictures stay on your phone until you choose.</string>
     <string name="settings_assist_pictures_off">The bubble reads only the words on the screen at that moment, and opens Reply ideas with them.</string>

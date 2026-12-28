@@ -112,6 +112,7 @@ internal object DateIdeaPrompt {
                 "Suggest up to ${DateIdeaLimits.MAX_IDEAS} different dates. Base each on something specific in that list, and " +
                     "respect every dislike, diet, allergy, fear and limit in it. A detail never means they like something it says they don't.",
             )
+            add("If the details are about a couple, each date has to suit both of them and the user together.")
             if (wishes.isNotEmpty()) add("It has to fit this: ${wishes.joinToString("; ")}.")
             add("For a first date, or when it isn't said how well they know each other, only suggest public places, never a home.")
             add(

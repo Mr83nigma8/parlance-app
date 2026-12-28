@@ -22,6 +22,7 @@
     <string name="assist_pictures_protected">This app doesn\'t allow pictures of its screen, so Parlance reads the words on it instead.</string>
     <string name="assist_pictures_not_allowed">Android isn\'t letting Parlance take pictures yet. Turn Parlance Assist off and on again in Accessibility settings. For now, it reads the words on the screen.</string>
     <string name="assist_pictures_failed">Parlance couldn\'t take pictures here, so it reads the words on the screen instead.</string>
+    <string name="assist_tile_label">Parlance bubble</string>
     <string name="assist_dismiss_target">✕</string>
     <string name="assist_dismiss_target_description">Drop the bubble here to turn it off</string>
     <string name="assist_bubble_hidden_toast">Bubble turned off. Turn it on again in Parlance\'s Settings.</string>

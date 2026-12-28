@@ -16,6 +16,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
 import androidx.navigation3.runtime.NavKey
 import app.parlance.core.designsystem.theme.ParlanceTheme
 import app.parlance.feature.assist.AssistReader
@@ -32,6 +33,8 @@ import dagger.hilt.android.AndroidEntryPoint
 import java.util.Collections
 import java.util.WeakHashMap
 import javax.inject.Inject
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 /**
  * The app's only activity. Folding or unfolding the phone doesn't restart it: the manifest says it
@@ -88,8 +91,10 @@ class MainActivity : ComponentActivity() {
         val startRoute: NavKey = when {
             sharedVideo != null || intent?.action == ACTION_CHECK_PICTURES -> RecordingRoute()
             openedByShare || openedByBubble -> ReplyRoute
-            else -> WelcomeRoute
+            else -> shortcutFor(intent?.action)?.route ?: WelcomeRoute
         }
+        // Not needed for anything on screen, so it waits until there is something on it.
+        if (savedInstanceState == null) window.decorView.post { lifecycleScope.launch(Dispatchers.Default) { offerShortcuts() } }
         setContent {
             ParlanceTheme {
                 Surface(modifier = Modifier.fillMaxSize()) {

@@ -224,6 +224,8 @@ data class ReplyUiState(
     val spiceUsed: ReplySpice = ReplySpice.OFF,
     /** The ideas on screen could be asked for again, one step hotter. */
     val canMakeSpicier: Boolean = false,
+    /** Gemini wouldn't go as hot as he asked, so these are cooler. */
+    val cooledDown: Boolean = false,
     /** Ideas were asked for from further away, so they should come into view. */
     val jumpToIdeas: Boolean = false,
     /** The ideas come first and the chat is folded away, because Parlance read it for him. */
@@ -327,6 +329,9 @@ class ReplyViewModel @Inject constructor(
     /** How much heat he wants (owner request, 2026-12-27). It stays until he changes it or clears the screen. */
     private var spice by mutableStateOf(ReplySpice.OFF)
     private var jumpToIdeas by mutableStateOf(false)
+
+    /** Gemini wouldn't write them as hot as he asked, so the ideas on screen are cooler. */
+    private var cooledDown by mutableStateOf(false)
     private var work by mutableStateOf<ChatWork?>(null)
 
     /** Senders are being worked out on the way to reply ideas, after Get reply ideas was tapped. */
@@ -589,7 +594,8 @@ class ReplyViewModel @Inject constructor(
             calendarFailed = calendarFailed,
             spice = spice,
             spiceUsed = spiceUsed,
-            canMakeSpicier = outcome is ReplyOutcome.Suggestions && !ideasAreStale && work == null && nextSpice != null,
+            canMakeSpicier = outcome is ReplyOutcome.Suggestions && !ideasAreStale && !cooledDown && work == null && nextSpice != null,
+            cooledDown = cooledDown && outcome is ReplyOutcome.Suggestions && !ideasAreStale,
             jumpToIdeas = jumpToIdeas,
             tucked = tucked,
             theirName = theirName ?: profileUsername,
@@ -1666,6 +1672,7 @@ class ReplyViewModel @Inject constructor(
         maskPerson: Boolean,
         style: String? = null,
         seen: List<String> = emptyList(),
+        heat: ReplySpice = spice,
     ): PreparedReplyRequest? =
         ReplyRequestBuilder.build(
             messages = messages.mapNotNull { message -> message.speaker?.let { ConversationMessage(it, message.text) } },
@@ -1681,7 +1688,7 @@ class ReplyViewModel @Inject constructor(
             seenIdeas = seen,
             fromProfile = profile.isNotEmpty(),
             freeTimes = timesToOffer.map { it.inWords() },
-            spice = spice,
+            spice = heat,
         )
 
     /** Ideas still come without his style if it can't be read. */
@@ -1759,13 +1766,21 @@ class ReplyViewModel @Inject constructor(
                 return@launch
             }
             work = ChatWork.GETTING_IDEAS
-            val result = repository.suggestReplies(prepared).withoutRepeats(seen)
+            var answer = repository.suggestReplies(prepared)
+            var heat = prepared.spice
+            // Gemini may not want to write it this hot. Cooler ideas are worth more to him than none.
+            while (answer == ReplyOutcome.Blocked && heat != ReplySpice.OFF && selectedPerson?.id == targetPersonId) {
+                heat = ReplySpice.entries[heat.ordinal - 1]
+                answer = repository.suggestReplies(buildRequestFor(verifiedPerson, targetMask, style, seen, heat) ?: break)
+            }
+            val result = answer.withoutRepeats(seen)
             // Never show suggestions or learned facts if the owner switched to a different person mid-request.
             if (selectedPerson?.id != targetPersonId) {
                 work = null
                 return@launch
             }
             outcome = result
+            cooledDown = result is ReplyOutcome.Suggestions && heat < prepared.spice
             dismissedSuggestionTips = emptyMap()
             if (result is ReplyOutcome.Suggestions) {
                 ideasSignature = signatureAtSend

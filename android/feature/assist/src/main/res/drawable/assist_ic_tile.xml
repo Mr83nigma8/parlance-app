@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A speech bubble with a P. Android tints it. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M12,2.500a9.500,9.500 0 1,0 0,19a9.500,9.500 0 0,0 0,-19zM9,7h3.700a3.300,3.300 0 0,1 0,6.600H10.800V17H9zM10.800,8.600v3.400h1.800a1.700,1.700 0 0,0 0,-3.400z" />
+</vector>
