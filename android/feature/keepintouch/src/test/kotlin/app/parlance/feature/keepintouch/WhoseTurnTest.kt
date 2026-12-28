@@ -10,6 +10,7 @@ import java.util.UUID
 import javax.crypto.KeyGenerator
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -43,6 +44,18 @@ class WhoseTurnTest {
         turns.answered(nia)
         assertTrue(turns.waitingForYou().isEmpty())
         assertEquals(1, store.load().turns.getValue(nia).unanswered)
+        vault.close()
+    }
+
+    @Test
+    fun onlyPeopleOfTheSameNameGetANumber() = runBlocking {
+        val vault = unencryptedVaultForTests(context, context.getDatabasePath("test-${UUID.randomUUID()}.db"), AndroidSQLiteDriver())
+        listOf("TEST Nia", "TEST Omar", "test nia").forEach { vault.createConnection(it) }
+
+        val people = vault.people()
+
+        assertNull(people.single { it.name == "TEST Omar" }.number)
+        assertEquals(2, people.filter { it.name.equals("TEST Nia", ignoreCase = true) }.mapNotNull { it.number }.distinct().size)
         vault.close()
     }
 

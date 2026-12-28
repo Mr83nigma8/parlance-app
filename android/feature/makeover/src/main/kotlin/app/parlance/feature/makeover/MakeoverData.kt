@@ -105,6 +105,16 @@ internal data class StoredMakeoverDraft(
         "StoredMakeoverDraft(app=$appPreset, prompts=${prompts.size}, photos=${photoSlots.size})"
 }
 
+/**
+ * A profile he hasn't started on is for SDC, where he meets most people (owner, 2026-12-28). The defaults
+ * above stay as they are: a saved draft leaves out whatever equals them.
+ */
+internal fun StoredMakeoverDraft.orForSdc(): StoredMakeoverDraft = if (this != StoredMakeoverDraft()) this else copy(
+    appPreset = MakeoverAppPreset.SDC,
+    bioLimit = MakeoverAppPreset.SDC.approxBioLimit,
+    promptLimit = MakeoverAppPreset.SDC.approxPromptLimit,
+)
+
 /** A saved Makeover report snapshot, holding [MakeoverReport.toJson] for later comparison. */
 @Serializable
 internal data class SavedMakeoverSnapshot(

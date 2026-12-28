@@ -88,7 +88,7 @@ internal class KeepInTouchViewModel @Inject constructor(
         busy = true
         viewModelScope.launch {
             try {
-                val current = vault.person(id, 0)
+                val current = vault.person(id)
                 if (current == null) {
                     busy = false
                     refresh()

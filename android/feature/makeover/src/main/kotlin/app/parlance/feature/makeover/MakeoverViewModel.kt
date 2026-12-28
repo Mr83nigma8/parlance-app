@@ -541,12 +541,12 @@ internal class MakeoverViewModel @Inject constructor(
     }
 
     private fun applyLoadedState(state: StoredMakeoverState) {
-        draft = state.draft
-        bioLimitText = state.draft.bioLimit.toString()
-        promptLimitText = state.draft.promptLimit.toString()
+        draft = state.draft.orForSdc()
+        bioLimitText = draft.bioLimit.toString()
+        promptLimitText = draft.promptLimit.toString()
         snapshots = state.snapshots
         selectedCompareSnapshotId = state.snapshots.firstOrNull()?.id
-        evaluation = MakeoverEngineBridge.evaluate(state.draft, connectedLineup)
+        evaluation = MakeoverEngineBridge.evaluate(draft, connectedLineup)
         recomputeComparison()
     }
 
