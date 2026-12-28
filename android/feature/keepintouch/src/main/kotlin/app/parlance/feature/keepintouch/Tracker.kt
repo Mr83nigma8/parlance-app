@@ -11,11 +11,12 @@ import java.time.Instant
 import java.time.ZonedDateTime
 import kotlinx.serialization.Serializable
 
-internal class Person(val id: ConnectionId, val name: String, val handle: String?, val ordinal: Int) {
+/** @property number tells two people of the same name apart; null for everyone else. */
+internal class Person(val id: ConnectionId, val name: String, val handle: String?, val number: Int? = null) {
     override fun toString() = "Person()"
 }
 
-internal suspend fun ConnectionVault.person(id: ConnectionId, ordinal: Int): Person? = try {
+internal suspend fun ConnectionVault.person(id: ConnectionId): Person? = try {
     withConnection(id) { scope ->
         check(scope.connectionId == id)
         val person = scope.connection()
@@ -23,14 +24,18 @@ internal suspend fun ConnectionVault.person(id: ConnectionId, ordinal: Int): Per
         val links = scope.links.all()
         check(links.all { it.connectionId == id })
         val link = links.firstOrNull { it.channel != Channel.SMS } ?: links.firstOrNull()
-        Person(id, person.displayName, link?.handle, ordinal)
+        Person(id, person.displayName, link?.handle)
     }
 } catch (_: ConnectionNotFoundException) {
     null
 }
 
-internal suspend fun ConnectionVault.people(): List<Person> =
-    connections().mapIndexedNotNull { index, row -> person(row.id, index + 1) }
+internal suspend fun ConnectionVault.people(): List<Person> {
+    val everyone = connections().mapNotNull { person(it.id) }
+    return everyone.mapIndexed { index, one ->
+        if (everyone.count { it.name.equals(one.name, ignoreCase = true) } < 2) one else Person(one.id, one.name, one.handle, index + 1)
+    }
+}
 
 @Serializable
 internal data class Turn(

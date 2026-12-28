@@ -3,9 +3,9 @@
     <string name="keepintouch_title">Keep in touch</string>
     <string name="keepintouch_back">Back</string>
     <string name="keepintouch_people">Choose from People</string>
-    <string name="keepintouch_explain">Record who wrote last. No message text is saved.</string>
+    <string name="keepintouch_explain">Parlance notes who wrote last whenever it reads a chat with someone from People. You can record it yourself too. No message text is saved.</string>
     <string name="keepintouch_none">Add someone in People first.</string>
-    <string name="keepintouch_empty">Pick someone and record a message to get started.</string>
+    <string name="keepintouch_empty">Nobody\'s here yet. Read a chat with someone from People, or pick them here.</string>
     <string name="keepintouch_add">Record a message</string>
     <string name="keepintouch_cancel">Cancel</string>
     <string name="keepintouch_me">I just wrote</string>
