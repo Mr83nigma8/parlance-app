@@ -152,6 +152,8 @@ object BubbleController {
 
     /** Parlance itself fills the screen: there's nothing to read there, and the bubble would only cover its buttons. */
     fun setParlanceInFront(inFront: Boolean) {
+        // He came here instead of placing the frame, which would lie over Parlance's own screen.
+        if (inFront && !parlanceInFront) ChatAreaEditor.cancel()
         parlanceInFront = inFront
         updateVisibility()
     }

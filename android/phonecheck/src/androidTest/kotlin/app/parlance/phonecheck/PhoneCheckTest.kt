@@ -272,6 +272,10 @@ class PhoneCheckTest {
         shot("words-only")
         openSite("chat.html")
         bubble().click()
+        // The first time in an app or on a website, it asks where the messages are.
+        see(By.pkg(APP).textStartsWith("Drag the frame"), 40_000)
+        shot("words-frame")
+        see(By.pkg(APP).text("Done")).click()
         see(By.pkg(APP).textContains("best chili in Austin"), 40_000)
         shot("words")
         tapText("Wrong or missing?")
@@ -285,6 +289,8 @@ class PhoneCheckTest {
     fun z_updatesItself() {
         val before = installedVersion()
         openParlance()
+        // The notes are at the top.
+        repeat(4) { device.swipe(device.displayWidth / 2, device.displayHeight * 3 / 10, device.displayWidth / 2, device.displayHeight * 9 / 10, 15) }
         see(By.pkg(APP).text("New Parlance ready"), 60_000)
         shot("update-offered")
         tapExact("Update")

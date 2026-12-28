@@ -59,7 +59,7 @@ python3 -I -m http.server 8080 --directory "$here/site" > "$out/site.log" 2>&1 &
 sleep 2
 echo "Gemini's stand-in: $(curl -s -m 10 --noproxy '*' --cacert "$work/ca.pem" --resolve x:8443:127.0.0.1 -k -X POST -d '{"generationConfig":{},"contents":[]}' https://127.0.0.1:8443/v1beta/models/x:generateContent | head -c 200)"
 cat "$out/fake.log"
-echo "The release page from Android: $(adb shell curl -s -m 20 -o /dev/null -w '%{http_code}' https://api.github.com/repos/Mr83nigma8/parlance-app/releases/tags/parlance-latest || true)"
+echo "The internet from Android: $(adb shell ping -c 1 -W 5 api.github.com 2>&1 | head -1 || true)"
 for scale in window_animation_scale transition_animation_scale; do adb shell settings put global "$scale" 0; done
 adb shell settings put system screen_off_timeout 1800000
 adb shell svc power stayon true

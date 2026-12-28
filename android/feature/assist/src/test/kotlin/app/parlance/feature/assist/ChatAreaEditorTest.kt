@@ -121,6 +121,24 @@ class ChatAreaEditorTest {
         assertNull(stored())
     }
 
+    /** It lay over Parlance's own home screen (2026-12-28). */
+    @Test
+    fun openingParlanceItselfPutsTheFrameAway() {
+        try {
+            open()
+            BubbleController.setParlanceInFront(true)
+            assertFalse(ChatAreaEditor.isShowing)
+            assertNull("Nothing is remembered", stored())
+
+            // Adjust chat area opens the frame while Parlance is still closing.
+            open()
+            BubbleController.setParlanceInFront(true)
+            assertTrue(ChatAreaEditor.isShowing)
+        } finally {
+            BubbleController.setParlanceInFront(false)
+        }
+    }
+
     @Test
     fun aForgottenFrameClosesByItselfAfterThreeMinutesWithoutATouch() {
         open()
