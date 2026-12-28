@@ -1,0 +1,38 @@
+name: Flake hunt (temporary, never merged)
+on:
+  push:
+    branches: ["check-flake"]
+permissions:
+  contents: read
+jobs:
+  hunt:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: corretto
+          java-version: "27"
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          gradle-version: "9.9.2"
+          cache-disabled: true
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.m2/repository/org/robolectric
+          key: android-libraries-${{ hashFiles('android/gradle/libs.versions.toml') }}
+          restore-keys: android-libraries-
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.gradle/caches/build-cache-1
+          key: android-results-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: android-results-
+      - working-directory: android
+        run: |
+          (while true; do :; done) & (while true; do :; done) & (while true; do :; done) &
+          gradle :feature:reply:testDebugUnitTest --tests '*FlakeHunt*' -i 2>&1 | grep -E "HUNT|FlakeHunt|BUILD|^e: |Exception|	at app" | cut -c1-300 | head -300
