@@ -18,6 +18,7 @@ tasks.withType<Test>().configureEach {
 
 dependencies {
     implementation(project(":core:backupparts"))
+    implementation(project(":core:common"))
     implementation(project(":core:designsystem"))
     implementation(project(":core:followups"))
     implementation(project(":core:momentum"))

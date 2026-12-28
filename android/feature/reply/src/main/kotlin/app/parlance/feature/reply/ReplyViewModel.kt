@@ -8,17 +8,20 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.parlance.core.common.CaptureMethod
 import app.parlance.core.common.CapturedConversation
 import app.parlance.core.common.ChatAreaFrames
 import app.parlance.core.common.ChatSource
 import app.parlance.core.common.ConversationHandoff
 import app.parlance.core.common.FreeTime
 import app.parlance.core.common.MyUsernames
+import app.parlance.core.common.NoTurnLog
 import app.parlance.core.common.NoUseLearning
 import app.parlance.core.common.OwnUsername
 import app.parlance.core.common.ProfileHandoff
 import app.parlance.core.common.RecordedProfile
 import app.parlance.core.common.ReplyHandoff
+import app.parlance.core.common.TurnLog
 import app.parlance.core.common.UseLearning
 import app.parlance.core.common.Usernames
 import app.parlance.core.common.freeTimes
@@ -223,6 +226,18 @@ data class ReplyUiState(
     val canMakeSpicier: Boolean = false,
     /** Ideas were asked for from further away, so they should come into view. */
     val jumpToIdeas: Boolean = false,
+    /** The ideas come first and the chat is folded away, because Parlance read it for him. */
+    val tucked: Boolean = false,
+    /** The name or username the chat or profile shows for the other person. */
+    val theirName: String? = null,
+    /** The app or website it came from, such as "SDC". */
+    val place: String? = null,
+    /** He came from that app with the bubble, so there's a chat to go back to. */
+    val canGoBack: Boolean = false,
+    /** Ideas come once he has said whose profile to use, or that it's nobody he saved. */
+    val waitsForPerson: Boolean = false,
+    /** The goal, tone and spice are the ones he used last there. */
+    val sameAsLastTime: Boolean = false,
 ) {
     /** Nothing in the chat is from him, so it could be someone's profile instead. */
     val couldBeProfile: Boolean get() = messages.isNotEmpty() && messages.none { it.speaker == Speaker.ME }
@@ -235,6 +250,9 @@ data class ReplyUiState(
 
     /** No request is running, so another may start. */
     val canSend: Boolean get() = work == null
+
+    /** There are ideas, so everything that led to them can be folded away. */
+    val canFoldAway: Boolean get() = !tucked && outcome is ReplyOutcome.Suggestions && (messages.isNotEmpty() || profile.isNotEmpty())
 
     override fun toString(): String =
         "ReplyUiState(${messages.size} messages, ${screenshots.size} screenshots, ${names.size} names, " +
@@ -280,6 +298,8 @@ class ReplyViewModel @Inject constructor(
     private val calendar: PhoneCalendar = PhoneCalendar { _, _ -> null },
     private val learning: UseLearning = NoUseLearning,
     private val profiles: ProfileHandoff = ProfileHandoff(),
+    private val lastChoices: LastChoices = NoLastChoices,
+    private val turns: TurnLog = NoTurnLog,
 ) : ViewModel() {
 
     /** The chat read from the screen or from screenshots. */
@@ -323,6 +343,18 @@ class ReplyViewModel @Inject constructor(
 
     /** The app or website the chat was read from (issue #61). */
     private var chatSource by mutableStateOf<ChatSource?>(null)
+
+    /** The name or username the chat shows for the other person, as Gemini read it from its pictures. */
+    private var theirName by mutableStateOf<String?>(null)
+
+    /** The ideas come first, and the rest is folded away until he opens it. */
+    private var tucked by mutableStateOf(false)
+
+    /** Ideas wait until he has answered whose profile to use. */
+    private var waitsForPerson by mutableStateOf(false)
+
+    /** The goal, tone and spice came from last time in this app. */
+    private var sameAsLastTime by mutableStateOf(false)
 
     /** Usernames found in the chat, as it writes them, in order. */
     private var chatNames by mutableStateOf<List<String>>(emptyList())
@@ -559,6 +591,12 @@ class ReplyViewModel @Inject constructor(
             spiceUsed = spiceUsed,
             canMakeSpicier = outcome is ReplyOutcome.Suggestions && !ideasAreStale && work == null && nextSpice != null,
             jumpToIdeas = jumpToIdeas,
+            tucked = tucked,
+            theirName = theirName ?: profileUsername,
+            place = chatSource?.let(ReplyPlatforms::placeName),
+            canGoBack = chatSource != null,
+            waitsForPerson = waitsForPerson,
+            sameAsLastTime = sameAsLastTime,
         )
     }
 
@@ -584,6 +622,7 @@ class ReplyViewModel @Inject constructor(
             // Screenshots shared from another app (issue #57) are read into memory now, exactly as
             // if they'd been picked with Add screenshots, and nothing is sent until Read is tapped.
             sharedScreenshots.isNotEmpty() -> addScreenshots(sharedScreenshots)
+            captured?.method == CaptureMethod.RECORDING -> showRecordedChat(captured, startingTone)
             captured != null -> {
                 // Usernames on lines of their own leave the chat and name the messages below them (issue #61).
                 val found = captured.names.filter { it.isNotBlank() }
@@ -613,14 +652,72 @@ class ReplyViewModel @Inject constructor(
         chatNotice = null
         recorded.personId?.let { id -> runCatching { ConnectionId(id) }.getOrNull() }?.let(::onSelectPerson)
         if (messages.isNotEmpty() || work != null) return
+        chatSource = recorded.source
+        recallChoices(forProfile = true)
+        writeAtOnce(startingTone)
+    }
+
+    /** Starts where he left off in this app: the same goal, tone and spice. A first message keeps its own goal. */
+    private fun recallChoices(forProfile: Boolean) {
+        val last = chatSource?.let(lastChoices::on) ?: return
+        if (!forProfile) goal = last.goal
+        tone = last.tone
+        toneChosen = true
+        spice = last.spice
+        sameAsLastTime = true
+    }
+
+    /** Keeps the choices behind ideas that worked. A goal for one awkward chat, or his own words, isn't a habit. */
+    private fun rememberChoices() {
+        val place = chatSource ?: return
+        val before = lastChoices.on(place)
+        lastChoices.remember(
+            place,
+            LastChoice(
+                goal = goal.takeIf { it in LASTING_GOALS && messages.isNotEmpty() } ?: before?.goal ?: DEFAULT_GOAL,
+                tone = tone.takeIf { it != ReplyTone.CUSTOM } ?: before?.tone ?: DEFAULT_TONE,
+                spice = spice,
+            ),
+        )
+    }
+
+    /**
+     * He just had this chat or profile read, so its ideas come without another tap (owner-delegated,
+     * 2026-12-28). When it could be someone he saved, his answer to that comes first: their details make
+     * the ideas better, and only he can say it's them.
+     */
+    private fun writeAtOnce(startingTone: Job? = null) {
+        tucked = true
         viewModelScope.launch {
             // His usual tone, and what he knows about the person, are still on their way.
             startingTone?.join()
             personJob?.join()
-            if (messages.isNotEmpty() || work != null) return@launch
-            jumpToIdeas = true
-            onGetReplies()
+            if (work != null) return@launch
+            if (selectedPerson == null) {
+                val match = profileFor(listOfNotNull(theirName ?: profileUsername))
+                if (match != null && selectedPerson == null) {
+                    detectedPerson = match
+                    waitsForPerson = true
+                    return@launch
+                }
+            }
+            if (state.canAsk) onGetReplies()
         }
+    }
+
+    /** He has said whose chat it is: now the ideas can be written. */
+    private fun writeAfterAnswer() {
+        if (!waitsForPerson) return
+        waitsForPerson = false
+        viewModelScope.launch {
+            personJob?.join()
+            if (state.canAsk) onGetReplies()
+        }
+    }
+
+    /** Opens the chat and every setting, or folds them away again. */
+    fun onToggleTucked() {
+        tucked = !tucked
     }
 
     /** Leaves out what he meant to bring up. */
@@ -1095,15 +1192,18 @@ class ReplyViewModel @Inject constructor(
     }
 
     fun onGoalChange(goal: ReplyGoal) {
+        sameAsLastTime = false
         this.goal = goal
     }
 
     fun onToneChange(tone: ReplyTone) {
         toneChosen = true
+        sameAsLastTime = false
         this.tone = tone
     }
 
     fun onSpiceChange(spice: ReplySpice) {
+        sameAsLastTime = false
         this.spice = spice
     }
 
@@ -1111,6 +1211,7 @@ class ReplyViewModel @Inject constructor(
     fun onMakeSpicier() {
         if (!state.canMakeSpicier) return
         spice = nextSpice ?: return
+        sameAsLastTime = false
         jumpToIdeas = true
         onGetReplies()
     }
@@ -1202,6 +1303,7 @@ class ReplyViewModel @Inject constructor(
             clearLearnedFacts()
         }
         loadSelectedPerson(id, resetMask = true)
+        writeAfterAnswer()
     }
 
     /** Stops using a profile on this reply screen. */
@@ -1234,6 +1336,7 @@ class ReplyViewModel @Inject constructor(
         val match = detectedPerson ?: return
         dismissedDetectedIds = dismissedDetectedIds + match.id
         detectedPerson = null
+        writeAfterAnswer()
     }
 
     /** Starts creating a new person on the spot, prefilled with the chat's platform and THEM username when present. */
@@ -1241,13 +1344,19 @@ class ReplyViewModel @Inject constructor(
         cancelPickerProposal()
         val theirUsername = chatNames.firstOrNull { nameRoles[Usernames.key(it)] == Speaker.THEM }
             ?: chatNames.firstOrNull { nameRoles[Usernames.key(it)] == null }
+            ?: theirName?.takeUnless { goesByFirstName }
         val onTheirProfile = theirUsername == null && (profileUsername != null || profilePlatform != null)
+        val shownName = theirName?.takeIf { goesByFirstName } ?: readProfile.firstOrNull { it.category == "nickname" }?.text
         personPicker = PersonPickerStep.CreatePerson(
-            name = readProfile.firstOrNull { it.category == "nickname" }?.text.orEmpty().take(Connection.MAX_NAME_LENGTH),
+            name = shownName.orEmpty().take(Connection.MAX_NAME_LENGTH),
             platform = profilePlatform?.takeIf { onTheirProfile }?.let(ReplyPlatforms::choiceFor) ?: ReplyPlatforms.defaultChoiceFor(chatSource),
             handle = theirUsername ?: profileUsername.orEmpty().take(ChannelLink.MAX_HANDLE_LENGTH),
         )
     }
+
+    /** The chat shows what they're called rather than a username: apps such as BLK do, and usernames have no spaces. */
+    private val goesByFirstName: Boolean
+        get() = theirName?.trim()?.contains(' ') == true || chatSource?.let(ReplyPlatforms::showsFirstNames) == true
 
     fun onCreatePersonNameChange(name: String) {
         val step = personPicker as? PersonPickerStep.CreatePerson ?: return
@@ -1499,38 +1608,53 @@ class ReplyViewModel @Inject constructor(
      */
     private fun detectPersonFromChat() {
         if (selectedPerson != null) return
-        val source = chatSource ?: return
         val theirNames = chatNames.filter { nameRoles[Usernames.key(it)] == Speaker.THEM }
         if (theirNames.isEmpty()) return
-        val channels = ReplyPlatforms.candidateChannels(source)
-        if (channels.isEmpty()) return
         viewModelScope.launch {
-            for (username in theirNames) {
-                for (channel in channels) {
-                    val found = attemptVault { vault.findByChannel(channel, username) }.getOrNull() ?: continue
-                    if (found in dismissedDetectedIds || selectedPerson != null) return@launch
-                    val snapshot = readPersonSnapshot(found).getOrNull() ?: continue
-                    if (selectedPerson == null) {
-                        detectedPerson = DetectedPersonMatch(
-                            id = snapshot.id,
-                            displayName = snapshot.displayName,
-                            matchedHandle = username,
-                            channel = channel,
-                        )
-                    }
-                    return@launch
-                }
-            }
+            val match = profileFor(theirNames) ?: return@launch
+            if (selectedPerson == null) detectedPerson = match
         }
     }
 
+    /**
+     * Whose profile this could be, for him to confirm: someone whose username on this same app or website
+     * is one of [theirNames], or else the one person of exactly that name he knows from here, where chats
+     * show first names. Null when there's nobody, more than one, or he said it isn't them. A name that's
+     * only similar is never enough (specification, X Vault).
+     */
+    private suspend fun profileFor(theirNames: List<String>): DetectedPersonMatch? {
+        val source = chatSource ?: return null
+        val channels = ReplyPlatforms.candidateChannels(source)
+        for (username in theirNames) {
+            for (channel in channels) {
+                val found = attemptVault { vault.findByChannel(channel, username) }.getOrNull() ?: continue
+                if (found in dismissedDetectedIds) return null
+                val snapshot = readPersonSnapshot(found).getOrNull() ?: continue
+                return DetectedPersonMatch(snapshot.id, snapshot.displayName, matchedHandle = username, channel = channel)
+            }
+        }
+        val firstNameHere = channels.firstOrNull(ListedApps::showsFirstNames) ?: return null
+        val name = theirNames.singleOrNull()?.let(ReplyPersonSearch::fold) ?: return null
+        val sameName = attemptVault {
+            vault.connections().filter { ReplyPersonSearch.fold(it.displayName) == name }
+                .mapNotNull { readPersonSnapshot(it.id).getOrNull() }
+                .filter { person -> channels.any { person.isKnownFrom(it) } }
+        }.getOrNull().orEmpty()
+        val only = sameName.singleOrNull()?.takeIf { it.id !in dismissedDetectedIds } ?: return null
+        return DetectedPersonMatch(only.id, only.displayName, matchedHandle = theirNames.single(), channel = firstNameHere, byName = true)
+    }
+
+    private fun ReplyPerson.isKnownFrom(channel: Channel): Boolean =
+        handles.any { it.channel == channel } || confirmedFacts.any { it.text == ListedApps.knownFrom(channel) }
+
     private fun effectiveHiddenNames(person: ReplyPerson?, maskPerson: Boolean): List<String> {
-        if (person == null) return names + chatNames + listOfNotNull(profileUsername)
+        val shownNames = chatNames + listOfNotNull(theirName)
+        if (person == null) return names + shownNames + listOfNotNull(profileUsername)
         val personNames = person.namesToMask()
         return if (maskPerson) {
-            personNames + names + chatNames + listOfNotNull(profileUsername)
+            personNames + names + shownNames + listOfNotNull(profileUsername)
         } else {
-            val filteredChatNames = chatNames.filter { candidate ->
+            val filteredChatNames = shownNames.filter { candidate ->
                 personNames.none { Usernames.same(it, candidate) }
             }
             names + filteredChatNames
@@ -1579,6 +1703,7 @@ class ReplyViewModel @Inject constructor(
         if (work != null) return
         val sorting = sortRequest
         if (sorting == null && request == null) return
+        waitsForPerson = false
         settleRemoval()
         val targetPersonId = selectedPerson?.id
         val targetMask = maskPersonName
@@ -1645,6 +1770,10 @@ class ReplyViewModel @Inject constructor(
             if (result is ReplyOutcome.Suggestions) {
                 ideasSignature = signatureAtSend
                 seenIdeas = seen
+                rememberChoices()
+                // They're ready in the chat too, for as long as a chosen one would be.
+                if (tucked) keyboardHandoff.offer(result.suggestions.map { it.text })
+                if (targetPersonId != null && messages.isNotEmpty()) logTurn(targetPersonId)
                 if (targetPersonId != null && result.learnedFacts.isNotEmpty()) {
                     learnedFactsPersonId = targetPersonId
                     learnedFacts = result.learnedFacts.map { suggested ->
@@ -1663,6 +1792,14 @@ class ReplyViewModel @Inject constructor(
     fun onCopied(index: Int) {
         copiedIndex = index
         learnTone()
+        val person = selectedPerson?.id ?: return
+        if (chatSource != null) viewModelScope.launch { turns.answered(person.value) }
+    }
+
+    /** Whose turn it is, for Keep in touch: how many of his messages the chat ends with. */
+    private fun logTurn(person: ConnectionId) {
+        val unanswered = messages.takeLastWhile { it.speaker == Speaker.ME }.size
+        viewModelScope.launch { turns.chatRead(person.value, unanswered) }
     }
 
     private fun learnTone() {
@@ -1699,7 +1836,7 @@ class ReplyViewModel @Inject constructor(
     }
 
     /** A chat read from a screen recording (issue #118) replaces the chat read before. The text field and the person stay. */
-    private fun showRecordedChat(recorded: CapturedConversation) {
+    private fun showRecordedChat(recorded: CapturedConversation, startingTone: Job? = null) {
         job?.cancel()
         job = null
         work = null
@@ -1707,16 +1844,22 @@ class ReplyViewModel @Inject constructor(
         settleRemoval()
         setProfileTextAside()
         readChat = ConversationParser.fromCapture(recorded.messages).takeLast(MAX_MESSAGES)
-        chatSource = null
+        chatSource = recorded.source
+        theirName = recorded.person
         chatNames = emptyList()
         nameRoles = emptyMap()
         settledNames = emptySet()
+        detectedPerson = null
+        waitsForPerson = false
         origin = ChatOrigin.RECORDING
         chatNotice = null
         // Ideas for the chat read before don't fit this one.
         outcome = null
         copiedIndex = null
         savedForKeyboardIndex = null
+        recallChoices(forProfile = false)
+        // Not when some senders are still open: then he looks at who said what first.
+        if (messages.isNotEmpty() && sortRequest == null) writeAtOnce(startingTone)
     }
 
     /** Forgets the conversation, the chosen person, screenshots, names, suggestions and any reply waiting for the keyboard. */
@@ -1815,6 +1958,10 @@ class ReplyViewModel @Inject constructor(
         readChat = emptyList()
         origin = null
         chatSource = null
+        theirName = null
+        tucked = false
+        waitsForPerson = false
+        sameAsLastTime = false
         chatNames = emptyList()
         nameRoles = emptyMap()
         settledNames = emptySet()
@@ -1870,6 +2017,9 @@ class ReplyViewModel @Inject constructor(
         private const val REWRITES = 3
         private const val FREE_DAYS = 7
         private val PLANNING_GOALS = setOf(ReplyGoal.ASK_THEM_OUT, ReplyGoal.MAKE_PLANS)
+
+        /** Goals worth starting from next time in the same app. The rest fit one conversation. */
+        private val LASTING_GOALS = setOf(ReplyGoal.KEEP_IT_GOING, ReplyGoal.FLIRT, ReplyGoal.ASK_THEM_OUT, ReplyGoal.MAKE_PLANS)
     }
 }
 

@@ -3,6 +3,7 @@ package app.parlance.feature.reply
 import android.Manifest
 import android.content.ActivityNotFoundException
 import android.content.pm.PackageManager
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -113,6 +114,19 @@ object ReplyScreenTags {
     const val CUSTOM_TONE = "reply_custom_tone"
     const val SPICE_NOTE = "reply_spice_note"
     const val MAKE_SPICIER = "reply_make_spicier"
+
+    // The chat Parlance read for him, folded away so the ideas come first (2026-12-28).
+    const val CHAT_CARD = "reply_chat_card"
+    const val SHOW_ALL = "reply_show_all"
+    const val HIDE_CHAT = "reply_hide_chat"
+    const val STYLE_BAR = "reply_style_bar"
+    const val WAITS_FOR_PERSON = "reply_waits_for_person"
+    const val SAVE_THEM = "reply_save_them"
+
+    fun stylePill(part: String): String = "reply_style_$part"
+
+    /** Copies an idea and goes back to the app the chat came from. */
+    fun copyAndGoBack(index: Int): String = "reply_copy_back_$index"
     const val TOPIC = "reply_topic"
     const val FIND_PLAN = "reply_find_plan"
     const val FIND_DATES = "reply_find_dates"
@@ -350,6 +364,18 @@ fun ReplyScreen(
             copyToClipboard(context, clipLabel, text)
             viewModel.onCopied(index)
         },
+        // Beside the chat there's nowhere to go back to: it's already on the screen.
+        onCopyAndGoBack = if (viewModel.state.canGoBack && activity?.isInMultiWindowMode == false) {
+            { index, text ->
+                copyToClipboard(context, clipLabel, text)
+                viewModel.onCopied(index)
+                Toast.makeText(context.applicationContext, R.string.reply_copied_go_paste, Toast.LENGTH_LONG).show()
+                activity.moveTaskToBack(true)
+            }
+        } else {
+            null
+        },
+        onToggleTucked = viewModel::onToggleTucked,
         onUseWithKeyboard = viewModel::onUseWithKeyboard,
         onOpenKeyboardList = { openKeyboardList(context) },
         onReadScreenshotInstead = onReadScreenshotInstead,
@@ -427,6 +453,8 @@ private fun ReplyContent(
     onUseRewrite: (Int) -> Unit,
     onGetReplies: () -> Unit,
     onCopy: (index: Int, text: String) -> Unit,
+    onCopyAndGoBack: ((index: Int, text: String) -> Unit)?,
+    onToggleTucked: () -> Unit,
     onUseWithKeyboard: (Int) -> Unit,
     onOpenKeyboardList: () -> Unit,
     onReadScreenshotInstead: (() -> Unit)?,
@@ -502,6 +530,7 @@ private fun ReplyContent(
             onToggleMaskPersonName = onToggleMaskPersonName,
             onConfirmDetected = onConfirmDetectedPerson,
             onDismissDetected = onDismissDetectedPerson,
+            onSaveThem = onStartCreatePerson,
         )
         AdaptivePanes(
             paneLayout = paneLayout,
@@ -512,101 +541,102 @@ private fun ReplyContent(
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
             spacing = 16.dp,
             first = {
-                Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    state.origin?.let { origin ->
-                        CaptureNote(origin, onReadScreenshotInstead, onAdjustChatArea.takeIf { state.canAdjustChatArea })
-                    }
-                    if (state.names.isNotEmpty()) WhoIsWho(state, onMarkName)
-                    ConversationInput(
-                        text = state.conversationText,
-                        hasMessages = state.messages.isNotEmpty(),
-                        canAddScreenshots = state.canSend && state.screenshots.size < ChatReadLimits.MAX_SCREENSHOTS,
-                        onChange = onConversationChange,
-                        onPaste = onPaste,
-                        onAddScreenshots = onAddScreenshots,
-                        canAddRecording = state.canSend,
-                        onAddRecording = onAddRecording,
-                    )
-                    if (state.screenshots.isNotEmpty() || state.pickNote != null) {
-                        ScreenshotStrip(state, onRemoveScreenshot, onReadScreenshots, onReadProfile)
-                    }
-                    ChatStatus(state, onOpenSettings)
-                    if (state.messages.isNotEmpty()) {
-                        MessageList(state, onSwitchSpeaker, onRemoveMessage, onSwapSpeakers, onSortSenders, onTextIsProfile)
-                    }
-                    if (state.messages.isNotEmpty()) WhatNow(state, onGoalChange)
-                    if (state.profile.isNotEmpty() || state.textIsProfile) {
-                        TheirProfile(state, onRemoveProfileLine, onTextIsChat)
-                    }
-                    NamesInput(
-                        text = state.namesText,
-                        tooLongCount = state.namesTooLongCount,
-                        overLimitCount = state.namesOverLimitCount,
-                        onChange = onNamesChange,
-                    )
-                    ChoiceGroup(R.string.reply_goal_title, ReplyGoal.entries, state.goal, { it.labelRes() }, onGoalChange)
-                    if (state.goal == ReplyGoal.ASK_THEM_OUT || state.goal == ReplyGoal.MAKE_PLANS) {
-                        FreeTimes(state, onUseFreeTimes, onCalendarDenied, onRemoveFreeTime)
-                    }
-                    ChoiceGroup(R.string.reply_tone_title, ReplyTone.entries, state.tone, { it.labelRes() }, onToneChange)
-                    if (state.tone == ReplyTone.CUSTOM) {
-                        OutlinedTextField(
-                            value = state.customTone,
-                            onValueChange = onCustomToneChange,
-                            label = { Text(stringResource(R.string.reply_tone_custom_label)) },
-                            placeholder = { Text(stringResource(R.string.reply_tone_custom_hint)) },
-                            modifier = Modifier.fillMaxWidth().testTag(ReplyScreenTags.CUSTOM_TONE),
-                        )
-                    }
-                    if (state.goal.takesSpice) Spice(state, onSpiceChange)
-                    val topic = state.topic
-                    if (topic != null) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                text = stringResource(R.string.reply_topic, topic),
-                                style = MaterialTheme.typography.bodyMedium,
-                                modifier = Modifier.weight(1f).testTag(ReplyScreenTags.TOPIC),
-                            )
-                            TextButton(onClick = onRemoveTopic) { Text(stringResource(R.string.reply_topic_remove)) }
+                if (state.tucked) {
+                    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        ChatCard(state, onToggleTucked)
+                        ChatStatus(state, onOpenSettings)
+                        StyleBar(state, onGoalChange, onToneChange, onCustomToneChange, onSpiceChange)
+                        if (state.goal == ReplyGoal.ASK_THEM_OUT || state.goal == ReplyGoal.MAKE_PLANS) {
+                            FreeTimes(state, onUseFreeTimes, onCalendarDenied, onRemoveFreeTime)
+                        }
+                        // The inner screen has room for the chat itself beside the ideas.
+                        if (paneLayout == PaneLayout.TWO_PANE && state.messages.isNotEmpty()) {
+                            MessageList(state, onSwitchSpeaker, onRemoveMessage, onSwapSpeakers, onSortSenders, onTextIsProfile)
+                        }
+                        if (paneLayout == PaneLayout.TWO_PANE && state.profile.isNotEmpty()) {
+                            TheirProfile(state, onRemoveProfileLine, onTextIsChat)
                         }
                     }
-                    val selectedPerson = state.selectedPerson
-                    if (state.isOpenerMode && state.profile.isNotEmpty()) {
-                        Text(
-                            text = stringResource(R.string.reply_opener_hint_profile),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.testTag(ReplyScreenTags.OPENER_HINT),
+                } else {
+                    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                        if (state.canFoldAway) {
+                            TextButton(onClick = onToggleTucked, modifier = Modifier.testTag(ReplyScreenTags.HIDE_CHAT)) {
+                                Text(stringResource(R.string.reply_hide_chat))
+                            }
+                        }
+                        state.origin?.let { origin ->
+                            CaptureNote(origin, onReadScreenshotInstead, onAdjustChatArea.takeIf { state.canAdjustChatArea })
+                        }
+                        if (state.names.isNotEmpty()) WhoIsWho(state, onMarkName)
+                        ConversationInput(
+                            text = state.conversationText,
+                            hasMessages = state.messages.isNotEmpty(),
+                            canAddScreenshots = state.canSend && state.screenshots.size < ChatReadLimits.MAX_SCREENSHOTS,
+                            onChange = onConversationChange,
+                            onPaste = onPaste,
+                            onAddScreenshots = onAddScreenshots,
+                            canAddRecording = state.canSend,
+                            onAddRecording = onAddRecording,
                         )
-                    } else if (state.isOpenerMode && selectedPerson != null) {
-                        Text(
-                            text = stringResource(
-                                if (selectedPerson.confirmedFacts.isNotEmpty()) {
-                                    R.string.reply_opener_hint_with_details
-                                } else {
-                                    R.string.reply_opener_hint_empty
-                                },
-                                selectedPerson.displayName,
-                            ),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.testTag(ReplyScreenTags.OPENER_HINT),
+                        if (state.screenshots.isNotEmpty() || state.pickNote != null) {
+                            ScreenshotStrip(state, onRemoveScreenshot, onReadScreenshots, onReadProfile)
+                        }
+                        ChatStatus(state, onOpenSettings)
+                        if (state.messages.isNotEmpty()) {
+                            MessageList(state, onSwitchSpeaker, onRemoveMessage, onSwapSpeakers, onSortSenders, onTextIsProfile)
+                        }
+                        if (state.messages.isNotEmpty()) WhatNow(state, onGoalChange)
+                        if (state.profile.isNotEmpty() || state.textIsProfile) {
+                            TheirProfile(state, onRemoveProfileLine, onTextIsChat)
+                        }
+                        NamesInput(
+                            text = state.namesText,
+                            tooLongCount = state.namesTooLongCount,
+                            overLimitCount = state.namesOverLimitCount,
+                            onChange = onNamesChange,
                         )
-                    }
-                    Button(
-                        onClick = onGetReplies,
-                        enabled = state.canAsk,
-                        modifier = Modifier.fillMaxWidth().testTag(ReplyScreenTags.GET_IDEAS),
-                    ) {
-                        Text(
-                            stringResource(
-                                when {
-                                    state.outcome is ReplyOutcome.Suggestions && !state.ideasAreStale -> R.string.reply_get_different
-                                    state.isOpenerMode -> R.string.reply_start_conversation
-                                    else -> R.string.reply_get_ideas
-                                },
-                            ),
-                        )
+                        ChoiceGroup(R.string.reply_goal_title, ReplyGoal.entries, state.goal, { it.labelRes() }, onGoalChange)
+                        if (state.goal == ReplyGoal.ASK_THEM_OUT || state.goal == ReplyGoal.MAKE_PLANS) {
+                            FreeTimes(state, onUseFreeTimes, onCalendarDenied, onRemoveFreeTime)
+                        }
+                        ChoiceGroup(R.string.reply_tone_title, ReplyTone.entries, state.tone, { it.labelRes() }, onToneChange)
+                        if (state.tone == ReplyTone.CUSTOM) CustomTone(state.customTone, onCustomToneChange)
+                        if (state.goal.takesSpice) Spice(state, onSpiceChange)
+                        val topic = state.topic
+                        if (topic != null) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    text = stringResource(R.string.reply_topic, topic),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    modifier = Modifier.weight(1f).testTag(ReplyScreenTags.TOPIC),
+                                )
+                                TextButton(onClick = onRemoveTopic) { Text(stringResource(R.string.reply_topic_remove)) }
+                            }
+                        }
+                        val selectedPerson = state.selectedPerson
+                        if (state.isOpenerMode && state.profile.isNotEmpty()) {
+                            Text(
+                                text = stringResource(R.string.reply_opener_hint_profile),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.testTag(ReplyScreenTags.OPENER_HINT),
+                            )
+                        } else if (state.isOpenerMode && selectedPerson != null) {
+                            Text(
+                                text = stringResource(
+                                    if (selectedPerson.confirmedFacts.isNotEmpty()) {
+                                        R.string.reply_opener_hint_with_details
+                                    } else {
+                                        R.string.reply_opener_hint_empty
+                                    },
+                                    selectedPerson.displayName,
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.testTag(ReplyScreenTags.OPENER_HINT),
+                            )
+                        }
+                        GetIdeas(state, onGetReplies)
                     }
                 }
             },
@@ -620,12 +650,24 @@ private fun ReplyContent(
                         onRefreshIdeas = onGetReplies,
                         onMakeSpicier = onMakeSpicier,
                         onCopy = onCopy,
+                        onCopyAndGoBack = onCopyAndGoBack,
                         onUseWithKeyboard = onUseWithKeyboard,
                         onOpenKeyboardList = onOpenKeyboardList,
                         onSaveLearnedFact = onSaveLearnedFact,
                         onDismissLearnedFact = onDismissLearnedFact,
                         onDismissSuggestionTip = onDismissSuggestionTip,
                     )
+                    if (state.tucked) {
+                        if (state.waitsForPerson) {
+                            Text(
+                                text = stringResource(R.string.reply_waits_for_person),
+                                style = MaterialTheme.typography.bodyLarge,
+                                modifier = Modifier.testTag(ReplyScreenTags.WAITS_FOR_PERSON),
+                            )
+                        }
+                        if (!state.isLoading) GetIdeas(state, onGetReplies)
+                        if (state.messages.isNotEmpty()) WhatNow(state, onGoalChange)
+                    }
                     CheckMyOwnMessageCard(
                         draftText = state.draftCheckText,
                         tips = state.draftCheckTips,
@@ -673,6 +715,26 @@ private fun ReplyContent(
                 )
             }
         }
+    }
+}
+
+/** The gold button that asks for ideas, or for other ones. */
+@Composable
+private fun GetIdeas(state: ReplyUiState, onGetReplies: () -> Unit) {
+    Button(
+        onClick = onGetReplies,
+        enabled = state.canAsk,
+        modifier = Modifier.fillMaxWidth().testTag(ReplyScreenTags.GET_IDEAS),
+    ) {
+        Text(
+            stringResource(
+                when {
+                    state.outcome is ReplyOutcome.Suggestions && !state.ideasAreStale -> R.string.reply_get_different
+                    state.isOpenerMode -> R.string.reply_start_conversation
+                    else -> R.string.reply_get_ideas
+                },
+            ),
+        )
     }
 }
 
@@ -1313,7 +1375,7 @@ private fun Bubble(index: Int, message: ChatBubble, canRemove: Boolean, onSwitch
 
 /** How much heat the replies carry (owner request, 2026-12-27), and what each choice does. */
 @Composable
-private fun Spice(state: ReplyUiState, onChange: (ReplySpice) -> Unit) {
+internal fun Spice(state: ReplyUiState, onChange: (ReplySpice) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         ChoiceGroup(R.string.reply_spice_title, ReplySpice.entries, state.spice, { it.labelRes() }, onChange, ReplyScreenTags::spice)
         val note = when {
@@ -1333,7 +1395,7 @@ private fun Spice(state: ReplyUiState, onChange: (ReplySpice) -> Unit) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun <T> ChoiceGroup(
+internal fun <T> ChoiceGroup(
     @StringRes title: Int,
     options: List<T>,
     selected: T,
@@ -1365,6 +1427,7 @@ private fun Results(
     onRefreshIdeas: () -> Unit,
     onMakeSpicier: () -> Unit,
     onCopy: (Int, String) -> Unit,
+    onCopyAndGoBack: ((Int, String) -> Unit)?,
     onUseWithKeyboard: (Int) -> Unit,
     onOpenKeyboardList: () -> Unit,
     onSaveLearnedFact: (Int) -> Unit,
@@ -1399,6 +1462,8 @@ private fun Results(
                 savedForKeyboardIndex = state.savedForKeyboardIndex,
                 keyboardReadiness = state.keyboardReadiness,
                 onCopy = onCopy,
+                onCopyAndGoBack = onCopyAndGoBack,
+                inKeyboardToo = state.tucked && state.keyboardReadiness != KeyboardReadiness.TURNED_OFF,
                 onUseWithKeyboard = onUseWithKeyboard,
                 onOpenKeyboardList = onOpenKeyboardList,
                 onOpenSettings = onOpenSettings,
@@ -1435,7 +1500,7 @@ private fun Results(
         }
 
         // In two panes, the suggestions pane says what it's for until the first request.
-        showEmptyHint -> Text(
+        showEmptyHint && !state.waitsForPerson -> Text(
             text = stringResource(R.string.reply_suggestions_hint),
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1476,6 +1541,8 @@ private fun SuggestionList(
     savedForKeyboardIndex: Int?,
     keyboardReadiness: KeyboardReadiness,
     onCopy: (Int, String) -> Unit,
+    onCopyAndGoBack: ((Int, String) -> Unit)?,
+    inKeyboardToo: Boolean,
     onUseWithKeyboard: (Int) -> Unit,
     onOpenKeyboardList: () -> Unit,
     onOpenSettings: () -> Unit,
@@ -1491,6 +1558,7 @@ private fun SuggestionList(
                 savedForKeyboard = savedForKeyboardIndex == index,
                 keyboardReadiness = keyboardReadiness,
                 onCopy = { onCopy(index, suggestion.text) },
+                onCopyAndGoBack = onCopyAndGoBack?.let { back -> { back(index, suggestion.text) } },
                 onUseWithKeyboard = { onUseWithKeyboard(index) },
                 onOpenKeyboardList = onOpenKeyboardList,
                 onOpenSettings = onOpenSettings,
@@ -1498,13 +1566,14 @@ private fun SuggestionList(
             )
         }
         Text(
-            text = stringResource(R.string.reply_never_sends),
+            text = stringResource(if (inKeyboardToo) R.string.reply_never_sends_keyboard else R.string.reply_never_sends),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SuggestionCard(
     index: Int,
@@ -1514,6 +1583,7 @@ private fun SuggestionCard(
     savedForKeyboard: Boolean,
     keyboardReadiness: KeyboardReadiness,
     onCopy: () -> Unit,
+    onCopyAndGoBack: (() -> Unit)?,
     onUseWithKeyboard: () -> Unit,
     onOpenKeyboardList: () -> Unit,
     onOpenSettings: () -> Unit,
@@ -1536,22 +1606,30 @@ private fun SuggestionCard(
                 )
             }
             val why = suggestion.why
-            if (why != null) {
-                TextButton(onClick = { showWhy = !showWhy }, modifier = Modifier.testTag(ReplyScreenTags.why(index))) {
-                    Text(stringResource(if (showWhy) R.string.reply_why_hide else R.string.reply_why_show))
-                }
-                if (showWhy) {
-                    Text(why, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
+            if (why != null && showWhy) {
+                Text(why, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Button(onClick = onCopy, modifier = Modifier.fillMaxWidth().testTag(ReplyScreenTags.copy(index))) {
-                Text(stringResource(if (copied) R.string.reply_copied else R.string.reply_copy))
+            val copyText = stringResource(if (copied) R.string.reply_copied else R.string.reply_copy)
+            if (onCopyAndGoBack != null) {
+                Button(onClick = onCopyAndGoBack, modifier = Modifier.fillMaxWidth().testTag(ReplyScreenTags.copyAndGoBack(index))) {
+                    Text(stringResource(R.string.reply_copy_and_go_back))
+                }
+            } else {
+                Button(onClick = onCopy, modifier = Modifier.fillMaxWidth().testTag(ReplyScreenTags.copy(index))) { Text(copyText) }
             }
-            OutlinedButton(
-                onClick = onUseWithKeyboard,
-                modifier = Modifier.fillMaxWidth().testTag(ReplyScreenTags.useWithKeyboard(index)),
-            ) {
-                Text(stringResource(if (savedForKeyboard) R.string.reply_keyboard_ready else R.string.reply_use_with_keyboard))
+            // One gold button per idea; the rest are quieter, so three ideas fit where one and a half did.
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (onCopyAndGoBack != null) {
+                    TextButton(onClick = onCopy, modifier = Modifier.testTag(ReplyScreenTags.copy(index))) { Text(copyText) }
+                }
+                TextButton(onClick = onUseWithKeyboard, modifier = Modifier.testTag(ReplyScreenTags.useWithKeyboard(index))) {
+                    Text(stringResource(if (savedForKeyboard) R.string.reply_keyboard_ready else R.string.reply_use_with_keyboard))
+                }
+                if (why != null) {
+                    TextButton(onClick = { showWhy = !showWhy }, modifier = Modifier.testTag(ReplyScreenTags.why(index))) {
+                        Text(stringResource(if (showWhy) R.string.reply_why_hide else R.string.reply_why_show))
+                    }
+                }
             }
             if (savedForKeyboard) {
                 KeyboardGuide(keyboardReadiness, onOpenKeyboardList, onOpenSettings)
@@ -1596,7 +1674,7 @@ private fun KeyboardGuide(readiness: KeyboardReadiness, onOpenKeyboardList: () -
 }
 
 @StringRes
-private fun ReplyGoal.labelRes(): Int = when (this) {
+internal fun ReplyGoal.labelRes(): Int = when (this) {
     ReplyGoal.KEEP_IT_GOING -> R.string.reply_goal_keep_it_going
     ReplyGoal.ASK_THEM_OUT -> R.string.reply_goal_ask_them_out
     ReplyGoal.MAKE_PLANS -> R.string.reply_goal_make_plans
@@ -1607,14 +1685,14 @@ private fun ReplyGoal.labelRes(): Int = when (this) {
 }
 
 @StringRes
-private fun ReplySpice.labelRes(): Int = when (this) {
+internal fun ReplySpice.labelRes(): Int = when (this) {
     ReplySpice.OFF -> R.string.reply_spice_off
     ReplySpice.WARM_UP -> R.string.reply_spice_warm_up
     ReplySpice.HOT -> R.string.reply_spice_hot
 }
 
 @StringRes
-private fun ReplyTone.labelRes(): Int = when (this) {
+internal fun ReplyTone.labelRes(): Int = when (this) {
     ReplyTone.PLAYFUL -> R.string.reply_tone_playful
     ReplyTone.WARM -> R.string.reply_tone_warm
     ReplyTone.CONFIDENT -> R.string.reply_tone_confident

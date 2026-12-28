@@ -42,12 +42,14 @@ data class ProfileLine(val category: String, val text: String) {
  *
  * @property personId the person in People it was opened for, as their random ID, or null.
  * @property username their username, and [platform] the app or website it's for, when they showed.
+ * @property source the app, and in a browser the website, the bubble's pictures were taken in.
  */
 class RecordedProfile(
     val lines: List<ProfileLine>,
     val personId: String? = null,
     val username: String? = null,
     val platform: String? = null,
+    val source: ChatSource? = null,
 ) {
     override fun toString(): String = "RecordedProfile(${lines.size} lines)"
 }

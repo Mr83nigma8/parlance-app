@@ -47,14 +47,14 @@
         <item quantity="one">Reading them uses %1$d Gemini request. You have %2$d left today.</item>
         <item quantity="other">Reading them uses %1$d Gemini requests. You have %2$d left today.</item>
     </plurals>
-    <string name="recording_requests_more">First messages take one more.</string>
+    <string name="recording_requests_more">Reply ideas or first messages take one more.</string>
     <string name="recording_read_chat">Read the chat</string>
     <string name="recording_first_messages">Write first messages</string>
     <string name="recording_build_profile">Suggest details for a person</string>
     <string name="recording_suggest_for">Suggest details for %1$s</string>
     <string name="recording_save_to_gallery">Save as screenshots</string>
     <string name="recording_start_over">Choose another recording</string>
-    <string name="recording_review_privacy">Reading sends the ticked pictures to Gemini. Parlance can\'t hide the names in them. Screenshots you save go to your gallery, where Google Photos may back them up.</string>
+    <string name="recording_review_privacy">Reading sends the ticked pictures to Gemini, and then asks it for reply ideas. Parlance can\'t hide the names in them. Screenshots you save go to your gallery, where Google Photos may back them up.</string>
     <string name="recording_frame">Picture %1$d</string>
     <string name="recording_gap">Something may be missing before this one.</string>
 

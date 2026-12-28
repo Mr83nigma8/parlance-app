@@ -26,6 +26,13 @@
     <string name="home_section_photos">Your profile</string>
     <string name="home_section_app">Parlance</string>
 
+    <!-- The top of the home screen. -->
+    <string name="home_good_morning">Good morning</string>
+    <string name="home_good_afternoon">Good afternoon</string>
+    <string name="home_good_evening">Good evening</string>
+    <string name="home_open_sdc">Open SDC</string>
+    <string name="home_open_blk">Open BLK</string>
+
     <!-- One-tap updates. -->
     <string name="update_title">New Parlance ready</string>
     <string name="update_ready">Build %1$d. You have build %2$d.</string>
@@ -36,6 +43,8 @@
 
     <!-- Buttons under Coming up on the home screen. -->
     <string name="home_note_write">Write to them</string>
+    <string name="home_note_your_turn">Your turn with %1$s</string>
+    <string name="home_note_your_turn_since">They wrote last · %1$s</string>
     <string name="home_note_get_ready">Things to ask</string>
 
     <!-- The optional lock on the whole app. -->

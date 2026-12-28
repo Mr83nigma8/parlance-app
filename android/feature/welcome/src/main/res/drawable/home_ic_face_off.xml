@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Drawn for Parlance. Tinted gold where it's used. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:pathData="M4,5.6h8a1.5,1.5 0 0,1 1.5,1.5v9.4a1.5,1.5 0 0,1 -1.5,1.5H4A1.5,1.5 0 0,1 2.5,16.5V7.1A1.5,1.5 0 0,1 4,5.6z"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="1.5" />
+    <path
+        android:pathData="M16.4,7.3l3.8,0.9a1.4,1.4 0 0,1 1.1,1.7l-2.1,8.6a1.4,1.4 0 0,1 -1.7,1.1l-3.6,-0.9"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="1.5" />
+    <path
+        android:pathData="M8,9l0.9,1.8 2,0.3 -1.5,1.4 0.4,2L8,13.5l-1.8,1 0.4,-2 -1.5,-1.4 2,-0.3z"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="1.5" />
+</vector>

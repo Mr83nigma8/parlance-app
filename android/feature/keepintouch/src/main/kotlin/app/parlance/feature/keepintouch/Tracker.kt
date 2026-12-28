@@ -81,6 +81,21 @@ internal data class Tracker(
         else copy(turns = turns + (id to next))
     }
 
+    /**
+     * A chat was read, and [unanswered] messages of his end it. The time stays when it says nothing new, so
+     * how long someone has waited keeps counting.
+     */
+    fun chatRead(id: String, unanswered: Int, now: Instant): Tracker {
+        val count = unanswered.coerceIn(0, 3)
+        val old = turns[id]
+        if (old != null && old.unanswered == count && !old.done) return this
+        return copy(turns = turns + (id to Turn(maxOf(now.toEpochMilli(), old?.at ?: 0), count)))
+    }
+
+    /** He took a reply back to the chat. Taking another one along changes nothing. */
+    fun answered(id: String, now: Instant): Tracker =
+        if ((turns[id]?.unanswered ?: 0) > 0) this else chatRead(id, 1, now)
+
     fun plan(now: ZonedDateTime): FollowUpPlan {
         val threads = turns.filterValues { !it.done }.map { (id, turn) -> turn.thread(id) }
         return FollowUpPlanner.build(threads, now)

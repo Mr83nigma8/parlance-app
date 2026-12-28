@@ -30,6 +30,20 @@ class ReplyHandoffTest {
     }
 
     @Test
+    fun severalIdeasWaitAndNextGoesAround() {
+        handoff.offer(listOf("First", "Second", "Third"), first = 1)
+
+        assertEquals(3, handoff.count)
+        assertEquals("Second", handoff.peek())
+        assertEquals("Third", handoff.next())
+        assertEquals(2, handoff.position)
+        assertEquals("First", handoff.next())
+        now = 1_001
+        assertNull("They expire together", handoff.next())
+        assertEquals(0, handoff.count)
+    }
+
+    @Test
     fun aReplyIsStillFreshAtTheLimit() {
         handoff.offer("Friday works!")
         now = 1_000

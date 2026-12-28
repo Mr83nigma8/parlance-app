@@ -6,6 +6,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import app.parlance.core.common.ConversationHandoff
 import app.parlance.core.common.ProfileHandoff
@@ -77,6 +78,7 @@ class RecordedProfileTest {
         // He came for these, so they're in view without scrolling.
         composeRule.onNodeWithText("TEST Who taught you two to salsa?").assertIsDisplayed()
         composeRule.runOnIdle { assertFalse(model.state.jumpToIdeas) }
+        composeRule.onNodeWithTag(ReplyScreenTags.SHOW_ALL).performScrollTo().performClick()
         composeRule.onNodeWithTag(ReplyScreenTags.PROFILE).performScrollTo().assertIsDisplayed()
         assertNull("It's handed over once", profiles.take())
     }

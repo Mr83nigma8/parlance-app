@@ -41,4 +41,20 @@ class TrackerTest {
         val replied = resumed.change("test", Choice.THEM, later)
         assertEquals("test", replied.plan(later).suggestedFollowUps.single().personId)
     }
+
+    @Test
+    fun aChatSaysWhoseTurnItIsAndKeepsHowLongTheyveWaited() {
+        val now = noon.toInstant()
+        val theirs = Tracker().chatRead("test", 0, now)
+        assertEquals(Turn(now.toEpochMilli(), 0), theirs.turns["test"])
+        assertEquals("Read again with nothing new", theirs, theirs.chatRead("test", 0, now.plusSeconds(3600)))
+
+        val answered = theirs.answered("test", now.plusSeconds(60))
+        assertEquals(1, answered.turns.getValue("test").unanswered)
+        assertEquals("A second idea isn't a second message", answered, answered.answered("test", now.plusSeconds(90)))
+        assertEquals(3, answered.chatRead("test", 7, now.plusSeconds(120)).turns.getValue("test").unanswered)
+
+        val done = theirs.change("test", Choice.DONE, noon)
+        assertFalse("A new chat brings them back", done.chatRead("test", 0, now.plusSeconds(60)).turns.getValue("test").done)
+    }
 }

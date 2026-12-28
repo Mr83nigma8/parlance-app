@@ -55,7 +55,7 @@ class KeyboardSession(
      * open, and [inflater] then has the new screen's size, so the panel fits the screen it's on.
      */
     fun createView(inflater: LayoutInflater): View {
-        val panel = KeyboardPanel.inflate(inflater, onInsert = { insert() }, onBack = { returnToKeyboard() })
+        val panel = KeyboardPanel.inflate(inflater, onInsert = { insert() }, onBack = { returnToKeyboard() }, onNext = { next() })
         this.panel = panel
         return panel.root
     }
@@ -82,8 +82,18 @@ class KeyboardSession(
     /** What the panel should show for the current box. */
     fun panelState(): PanelState {
         blockReason()?.let { return PanelState.Refused(it) }
+        return waiting()
+    }
+
+    private fun waiting(notTaken: Boolean = false): PanelState {
         val reply = handoff.peek() ?: return PanelState.NoReply
-        return PanelState.Ready(reply)
+        return PanelState.Ready(reply, notTaken, number = handoff.position + 1, count = handoff.count)
+    }
+
+    /** Next idea: shows the next one that's waiting for this chat. Nothing is inserted. */
+    fun next() {
+        handoff.next()
+        startView()
     }
 
     /**
@@ -102,7 +112,7 @@ class KeyboardSession(
         }
         val connection = target.connection()
         if (connection == null || !connection.commitText(reply, NEW_CURSOR_AFTER_TEXT)) {
-            panel?.show(PanelState.Ready(reply, notTaken = true))
+            panel?.show(waiting(notTaken = true))
             return InsertResult.NOT_TAKEN
         }
         handoff.clear()

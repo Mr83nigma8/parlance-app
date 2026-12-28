@@ -59,6 +59,7 @@ internal fun PersonHeaderBar(
     onToggleMaskPersonName: (Boolean) -> Unit,
     onConfirmDetected: () -> Unit,
     onDismissDetected: () -> Unit,
+    onSaveThem: () -> Unit,
 ) {
     val smsLabel = stringResource(R.string.reply_person_platform_sms)
     Column(
@@ -119,12 +120,14 @@ internal fun PersonHeaderBar(
                             Text(stringResource(R.string.reply_person_clear))
                         }
                     }
-                    FilterChip(
-                        selected = state.maskPersonName,
-                        onClick = { onToggleMaskPersonName(!state.maskPersonName) },
-                        label = { Text(stringResource(R.string.reply_person_mask_name)) },
-                        modifier = Modifier.testTag(ReplyScreenTags.MASK_PERSON_TOGGLE),
-                    )
+                    if (!state.tucked) {
+                        FilterChip(
+                            selected = state.maskPersonName,
+                            onClick = { onToggleMaskPersonName(!state.maskPersonName) },
+                            label = { Text(stringResource(R.string.reply_person_mask_name)) },
+                            modifier = Modifier.testTag(ReplyScreenTags.MASK_PERSON_TOGGLE),
+                        )
+                    }
                 }
             }
         } else {
@@ -133,12 +136,20 @@ internal fun PersonHeaderBar(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
+                val shownName = state.theirName.takeIf { state.detectedPerson == null }
                 Text(
-                    text = stringResource(R.string.reply_person_prompt),
+                    text = if (shownName == null) stringResource(R.string.reply_person_prompt) else stringResource(R.string.reply_person_not_saved, shownName),
                     style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
+                if (shownName != null) {
+                    TextButton(onClick = onSaveThem, modifier = Modifier.testTag(ReplyScreenTags.SAVE_THEM)) {
+                        Text(stringResource(R.string.reply_person_save))
+                    }
+                }
                 OutlinedButton(
                     onClick = onOpenPicker,
                     modifier = Modifier.testTag(ReplyScreenTags.CHOOSE_PERSON),
@@ -155,13 +166,13 @@ internal fun PersonHeaderBar(
                         modifier = Modifier.padding(12.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
+                        val where = ReplyPlatforms.displayName(match.channel, smsLabel)
                         Text(
-                            text = stringResource(
-                                R.string.reply_person_detected,
-                                match.displayName,
-                                match.matchedHandle,
-                                ReplyPlatforms.displayName(match.channel, smsLabel),
-                            ),
+                            text = if (match.byName) {
+                                stringResource(R.string.reply_person_same_name, match.displayName, where)
+                            } else {
+                                stringResource(R.string.reply_person_detected, match.displayName, match.matchedHandle, where)
+                            },
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onTertiaryContainer,
                         )

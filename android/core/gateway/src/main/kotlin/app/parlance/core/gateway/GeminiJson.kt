@@ -123,7 +123,7 @@ internal class ModelLearnedFactDto(val category: String, val text: String)
 
 /** The messages Gemini read from screenshots, oldest first. */
 @Serializable
-internal class ModelMessagesDto(val messages: List<ModelMessageDto>)
+internal class ModelMessagesDto(val messages: List<ModelMessageDto>, val person: String? = null)
 
 @Serializable
 internal class ModelMessageDto(val sender: String, val text: String)
