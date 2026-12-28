@@ -14,9 +14,12 @@ import android.widget.TextView
 
 /** What Parlance Keyboard's panel shows. [toString] never includes the reply. */
 sealed interface PanelState {
-    /** A reply is waiting and this box accepts it. [notTaken]: the app didn't take it last time. */
-    class Ready(val reply: String, val notTaken: Boolean = false) : PanelState {
-        override fun toString(): String = "Ready(notTaken=$notTaken)"
+    /**
+     * A reply is waiting and this box accepts it: the [number]th of [count]. [notTaken]: the app didn't
+     * take it last time.
+     */
+    class Ready(val reply: String, val notTaken: Boolean = false, val number: Int = 1, val count: Int = 1) : PanelState {
+        override fun toString(): String = "Ready($number of $count, notTaken=$notTaken)"
     }
 
     /** The reply went into the box and the phone is switching back to the owner's keyboard. */
@@ -40,6 +43,7 @@ class KeyboardPanel private constructor(val root: View) {
     private val message: TextView = root.findViewById(R.id.keyboard_message)
     private val reply: TextView = root.findViewById(R.id.keyboard_reply)
     private val insert: Button = root.findViewById(R.id.keyboard_insert)
+    private val next: Button = root.findViewById(R.id.keyboard_next)
     private val back: Button = root.findViewById(R.id.keyboard_back)
 
     /** What the panel shows now. */
@@ -57,9 +61,12 @@ class KeyboardPanel private constructor(val root: View) {
             reply.scrollTo(0, 0)
             reply.visibility = View.VISIBLE
             insert.visibility = View.VISIBLE
+            next.text = root.resources.getString(R.string.keyboard_next, state.number, state.count)
+            next.visibility = if (state.count > 1) View.VISIBLE else View.GONE
         } else {
             forgetReply()
             insert.visibility = View.GONE
+            next.visibility = View.GONE
         }
         back.visibility = View.VISIBLE
     }
@@ -71,21 +78,26 @@ class KeyboardPanel private constructor(val root: View) {
     }
 
     companion object {
-        /** Builds the panel. Its buttons call [onInsert] and [onBack]. */
+        /** Builds the panel. Its buttons call [onInsert], [onBack] and [onNext]. */
         // A keyboard's panel has no parent until Android puts it in the keyboard's window.
         @SuppressLint("InflateParams")
-        fun inflate(inflater: LayoutInflater, onInsert: () -> Unit, onBack: () -> Unit): KeyboardPanel {
+        fun inflate(inflater: LayoutInflater, onInsert: () -> Unit, onBack: () -> Unit, onNext: () -> Unit = {}): KeyboardPanel {
             val panel = KeyboardPanel(inflater.inflate(R.layout.keyboard_panel, null))
             panel.reply.movementMethod = ScrollingMovementMethod()
             panel.insert.setOnClickListener { onInsert() }
             panel.back.setOnClickListener { onBack() }
+            panel.next.setOnClickListener { onNext() }
             keepAboveNavigationBar(panel.root)
             panel.show(PanelState.NoReply)
             return panel
         }
 
         private fun messageFor(state: PanelState): Int = when (state) {
-            is PanelState.Ready -> if (state.notTaken) R.string.keyboard_not_taken else R.string.keyboard_ready
+            is PanelState.Ready -> when {
+                state.notTaken -> R.string.keyboard_not_taken
+                state.count > 1 -> R.string.keyboard_ready_ideas
+                else -> R.string.keyboard_ready
+            }
             PanelState.Inserted -> R.string.keyboard_inserted
             PanelState.NoReply -> R.string.keyboard_no_reply
             is PanelState.Refused -> when (state.reason) {

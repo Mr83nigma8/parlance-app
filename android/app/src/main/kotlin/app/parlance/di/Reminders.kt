@@ -3,6 +3,7 @@ package app.parlance.di
 import android.content.Context
 import app.parlance.feature.dashboard.HomeAgenda
 import app.parlance.feature.dashboard.QuickReminder
+import app.parlance.feature.keepintouch.WhoseTurn
 import app.parlance.update.AppUpdater
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
@@ -16,6 +17,8 @@ internal interface QuickReminderEntryPoint {
 
     fun homeAgenda(): HomeAgenda
 
+    fun whoseTurn(): WhoseTurn
+
     fun appUpdater(): AppUpdater
 }
 
@@ -26,6 +29,10 @@ internal fun Context.quickReminder(): QuickReminder =
 /** What's coming up, for the home screen. */
 internal fun Context.homeAgenda(): HomeAgenda =
     EntryPointAccessors.fromApplication(applicationContext, QuickReminderEntryPoint::class.java).homeAgenda()
+
+/** Who is waiting for his answer, for the home screen. */
+internal fun Context.whoseTurn(): WhoseTurn =
+    EntryPointAccessors.fromApplication(applicationContext, QuickReminderEntryPoint::class.java).whoseTurn()
 
 /** One-tap updates, for the home screen. */
 internal fun Context.appUpdater(): AppUpdater =

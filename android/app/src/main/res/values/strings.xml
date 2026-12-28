@@ -36,6 +36,8 @@
 
     <!-- Buttons under Coming up on the home screen. -->
     <string name="home_note_write">Write to them</string>
+    <string name="home_note_your_turn">Your turn with %1$s</string>
+    <string name="home_note_your_turn_since">They wrote last · %1$s</string>
     <string name="home_note_get_ready">Things to ask</string>
 
     <!-- The optional lock on the whole app. -->

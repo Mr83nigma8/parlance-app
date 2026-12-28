@@ -75,6 +75,9 @@
     <string name="reply_person_no_details">No confirmed details yet</string>
     <string name="reply_person_mask_name">Hide their name from Gemini</string>
     <string name="reply_person_detected">Looks like %1$s (%2$s · %3$s). Use their profile?</string>
+    <string name="reply_person_same_name">Is this the %1$s you know from %2$s? Say yes only if you\'re sure: names repeat.</string>
+    <string name="reply_person_not_saved">%1$s isn\'t in People yet.</string>
+    <string name="reply_person_save">Save them</string>
     <string name="reply_person_detected_confirm">Yes, that\'s them</string>
     <string name="reply_person_detected_dismiss">Not them</string>
     <string name="reply_person_handle_with_platform">%1$s · %2$s</string>
@@ -221,6 +224,28 @@
     <string name="reply_make_spicier">Make them spicier</string>
     <string name="reply_get_different">Get different ideas</string>
 
+    <!-- The chat Parlance read, folded away so the ideas come first. -->
+    <string name="reply_card_chat">Your chat</string>
+    <string name="reply_card_profile">Their profile</string>
+    <plurals name="reply_card_messages">
+        <item quantity="one">%1$d message</item>
+        <item quantity="other">%1$d messages</item>
+    </plurals>
+    <plurals name="reply_card_details">
+        <item quantity="one">%1$d detail from their profile</item>
+        <item quantity="other">%1$d details from their profile</item>
+    </plurals>
+    <string name="reply_card_they_wrote">They wrote: %1$s</string>
+    <string name="reply_card_you_wrote">You wrote: %1$s</string>
+    <string name="reply_card_last">Last: %1$s</string>
+    <string name="reply_show_all">Show all</string>
+    <string name="reply_hide_chat">Show just the ideas</string>
+    <string name="reply_style_spice">Spice: %1$s</string>
+    <string name="reply_same_as_last_time">Same as last time on %1$s.</string>
+    <string name="reply_waits_for_person">First say whether that\'s them, at the top. Then your ideas are written.</string>
+    <string name="reply_copy_and_go_back">Copy and go back</string>
+    <string name="reply_copied_go_paste">Copied. Touch and hold the message box, then tap Paste.</string>
+
     <string name="reply_get_ideas">Get reply ideas</string>
     <string name="reply_loading">Getting reply ideas…</string>
     <string name="reply_suggestions_hint">Your reply ideas show up here after you tap Get reply ideas.</string>
@@ -237,6 +262,7 @@
     <string name="reply_open_keyboard_list">Open keyboard list</string>
     <string name="reply_why_show">Why this works</string>
     <string name="reply_why_hide">Hide the explanation</string>
+    <string name="reply_never_sends_keyboard">These ideas are in Parlance Keyboard too, for 10 minutes. Parlance never sends anything for you.</string>
     <string name="reply_never_sends">Copy a reply and paste it into your chat, or insert it with Parlance Keyboard. Parlance never sends anything for you.</string>
 
     <!-- Problems, in plain words. -->

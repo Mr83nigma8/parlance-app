@@ -43,6 +43,20 @@ object ListedApps {
         Channel("com.sdcmedia.swingers.g4") to SDC,
     )
 
+    /** Apps whose chats show a first name rather than a username, so a name there says little about who it is. */
+    private val firstNames: Set<Channel> = setOf(
+        BLK,
+        Channel("co.hinge.app"),
+        Channel("com.tinder"),
+        Channel("com.bumble.app"),
+        Channel("com.okcupid.okcupid"),
+        Channel("com.badoo.mobile"),
+        Channel("com.ftw_and_co.happn"),
+        Channel("com.coffeemeetsbagel"),
+    )
+
+    fun showsFirstNames(channel: Channel): Boolean = canonical(channel) in firstNames
+
     /** What's offered, in order. */
     val channels: List<Channel> = names.keys.toList()
 

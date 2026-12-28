@@ -103,6 +103,19 @@ class ChatReaderTest {
         return Json.parseToJsonElement(body).jsonObject
     }
 
+    @Test
+    fun theNameOnTheChatComesBackButAScreensTitleIsntAName() {
+        fun named(written: String?): String? {
+            val person = if (written == null) "" else ""","person":"$written""""
+            respond(200, answer("""{"messages":[{"sender":"them","text":"Free on Friday?"}]$person}"""))
+            return (read() as ChatReadOutcome.Read).person
+        }
+        assertEquals("CanyonSage42", named(" CanyonSage42 "))
+        assertEquals("Ana & Luis", named("Ana & Luis"))
+        for (none in listOf(null, "", " ", "Messages", "chat", "BLK", "…", "x".repeat(ReplyLimits.MAX_NAME_LENGTH + 1))) assertNull("“$none”", named(none))
+        assertFalse("CanyonSage42" in ChatReadOutcome.Read(emptyList(), "CanyonSage42").toString())
+    }
+
     private val twoMessages = """{"messages":[{"sender":"them","text":"Free on Friday?"},{"sender":"me","text":" Maybe! What did you have in mind? "}]}"""
 
     @Test

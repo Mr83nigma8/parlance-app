@@ -48,12 +48,16 @@ data class ReplyPerson(
 /**
  * A person Parlance matched automatically by confirmed username in a captured chat (issue #61 + #62).
  * Their profile is NOT used until the owner confirms. [toString] hides all personal text.
+ *
+ * @property byName the chat shows only a first name, and this is the only person of exactly that name he
+ *   knows from there. That alone is never proof, so the question says so.
  */
 data class DetectedPersonMatch(
     val id: ConnectionId,
     val displayName: String,
     val matchedHandle: String,
     val channel: Channel,
+    val byName: Boolean = false,
 ) {
     override fun toString(): String = "DetectedPersonMatch(id=${id.value})"
 }
@@ -222,6 +226,13 @@ internal object ReplyPlatforms {
         if (listed in choices) return ReplyPlatformChoice(listed = listed)
         return choiceFor(source.appName?.trim()?.takeIf { it.isNotEmpty() } ?: source.app)
     }
+
+    /** What to call the app or website [source], such as "SDC", or its own name when it isn't listed. */
+    fun placeName(source: ChatSource): String =
+        candidateChannels(source).firstNotNullOfOrNull(ListedApps::nameOf) ?: source.platform
+
+    /** Chats there show a first name rather than a username. */
+    fun showsFirstNames(source: ChatSource): Boolean = candidateChannels(source).any(ListedApps::showsFirstNames)
 
     /** The listed app or site that [name] means, or Other with the name filled in. */
     fun choiceFor(name: String): ReplyPlatformChoice {

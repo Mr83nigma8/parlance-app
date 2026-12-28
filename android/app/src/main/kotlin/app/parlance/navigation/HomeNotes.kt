@@ -1,5 +1,6 @@
 package app.parlance.navigation
 
+import android.text.format.DateUtils
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -15,8 +16,10 @@ import app.parlance.core.model.ConnectionId
 import app.parlance.di.appUpdater
 import app.parlance.di.deliverReplyStart
 import app.parlance.di.homeAgenda
+import app.parlance.di.whoseTurn
 import app.parlance.feature.dashboard.AgendaItem
 import app.parlance.feature.dashboard.AgendaStep
+import app.parlance.feature.keepintouch.WaitingForYou
 import app.parlance.feature.reply.ReplyStart
 import app.parlance.feature.welcome.HomeNote
 import app.parlance.update.NewBuild
@@ -35,8 +38,12 @@ internal fun rememberHomeNotes(onOpen: () -> Unit, onReply: () -> Unit, onGetRea
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var items by remember { mutableStateOf<List<AgendaItem>>(emptyList()) }
+    var waiting by remember { mutableStateOf<List<WaitingForYou>>(emptyList()) }
     LifecycleResumeEffect(Unit) {
-        val reading = scope.launch { items = context.homeAgenda().items() }
+        val reading = scope.launch {
+            items = context.homeAgenda().items()
+            waiting = context.whoseTurn().waitingForYou()
+        }
         onPauseOrDispose { reading.cancel() }
     }
     val updater = remember(context) { context.appUpdater() }
@@ -46,8 +53,16 @@ internal fun rememberHomeNotes(onOpen: () -> Unit, onReply: () -> Unit, onGetRea
     }
     val update = updateNote(updater.state) { build -> scope.launch { updater.update(build) } }
     val write = stringResource(R.string.home_note_write)
+    val yourTurn = waiting.map { person ->
+        val message = {
+            context.deliverReplyStart(ReplyStart(ConnectionId(person.personId), null))
+            onReply()
+        }
+        val since = DateUtils.getRelativeTimeSpanString(person.since.toEpochMilli(), System.currentTimeMillis(), DateUtils.DAY_IN_MILLIS)
+        HomeNote(stringResource(R.string.home_note_your_turn, person.name), stringResource(R.string.home_note_your_turn_since, since), message, write, message)
+    }
     val getReady = stringResource(R.string.home_note_get_ready)
-    return listOfNotNull(update) + items.map { item ->
+    return listOfNotNull(update) + yourTurn + items.map { item ->
         val person = item.personId?.let { ConnectionId(it) }
         val close = {
             items = items - item

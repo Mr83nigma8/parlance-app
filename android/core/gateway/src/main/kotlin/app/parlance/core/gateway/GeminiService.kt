@@ -482,7 +482,7 @@ private fun readMessages(body: String): ChatReadOutcome {
         if (text.isNotEmpty()) messages += ConversationMessage(speaker, text)
     }
     val merged = dropRepeatedRuns(messages).takeLast(ChatReadLimits.MAX_READ_MESSAGES)
-    return if (merged.isEmpty()) ChatReadOutcome.NothingFound else ChatReadOutcome.Read(merged)
+    return if (merged.isEmpty()) ChatReadOutcome.NothingFound else ChatReadOutcome.Read(merged, personFrom(written.person))
 }
 
 /**

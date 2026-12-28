@@ -41,14 +41,18 @@ data class CapturedMessage(val text: String, val sender: CapturedSender) {
  * @property names usernames Parlance found among the messages, in order: each on a line of its own
  *   above the messages it names, or written before them as "name: message". The reply screen offers
  *   them as "That's me" and "That's them".
+ * @property person the name or username the chat shows for the other person, as Gemini read it from
+ *   its pictures. It's only what the screen said: whose profile to use is always the owner's answer.
  */
 data class CapturedConversation(
     val messages: List<CapturedMessage>,
     val method: CaptureMethod,
     val source: ChatSource? = null,
     val names: List<String> = emptyList(),
+    val person: String? = null,
 ) {
-    override fun toString(): String = "CapturedConversation(${messages.size} messages, method=$method, ${names.size} names)"
+    override fun toString(): String =
+        "CapturedConversation(${messages.size} messages, method=$method, ${names.size} names, named=${person != null})"
 }
 
 /**
