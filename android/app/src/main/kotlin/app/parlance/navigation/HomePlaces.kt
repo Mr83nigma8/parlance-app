@@ -52,7 +52,11 @@ internal fun rememberHomePlaces(): List<HomePlace> {
     }
 }
 
+<<<<<<< HEAD
 /** Whether the bubble can read chats and profiles right now, checked again whenever that may have changed. */
+=======
+/** Whether the bubble can read chats and profiles, checked again whenever he comes back to the home screen. */
+>>>>>>> revamp/steady
 @Composable
 internal fun rememberHomeBubble(onOpenSettings: () -> Unit): HomeBubble {
     val context = LocalContext.current

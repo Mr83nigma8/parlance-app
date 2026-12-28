@@ -4,6 +4,11 @@ Newest first. "Owner" means the product owner decided. "Technical" means Claude 
 
 | Date | Area | Decision | Decided by |
 | --- | --- | --- | --- |
+<<<<<<< HEAD
+=======
+| 2026-12-28 | A long chat is read faster | Reading more than ten pictures takes several requests. Up to three now go out together instead of one after another, and the parts are still put in order. The same number of requests, and after a problem only the missing parts are asked for again. | Technical |
+| 2026-12-28 | The bubble steps aside | While Parlance fills the screen the bubble is out of sight, because it covered buttons there and has nothing to read. It shows in Settings and Setup, where he turns it on, and beside another app. Seen on an Android 17 emulator, where it covered **Save as screenshots**. | Owner-delegated |
+>>>>>>> revamp/steady
 | 2026-12-28 | Go straight to ideas | A switch in Settings, off until he turns it on: tapping **Done** on the bubble then sends its pictures to Gemini at once and opens the ideas, with no check in between. They're read as a chat, or else as a profile, which takes one more request. A chat with gaps or unclear senders still stops to be looked at, and an uploaded recording is always checked first. It's off because the pictures can show other people's words and faces, and seeing them first is his protection. | Owner-delegated |
 | 2026-12-28 | A choice asks again by itself | With the chat folded away, picking another goal, tone or spice writes new ideas without tapping **Refresh ideas**, one request each. When Gemini refuses ideas because of the heat, the same is asked again one step cooler, at most twice, and the screen says they're cooler. That replaces a message telling him to turn Spice down himself. | Owner-delegated |
 | 2026-12-28 | Made for SDC and BLK | Profile makeover starts its list with SDC (1,000 characters) and BLK (500), as a safe start: neither publishes its limits, and he can change them. Reading a profile keeps prompts with their answers and counts stickers and badges as interests. **Things to talk about** gains Couples: 15 questions, with comfort and limits before a first meet. Date ideas for a couple suit everyone who comes along, and a reply to a couple answers both. | Owner-delegated |

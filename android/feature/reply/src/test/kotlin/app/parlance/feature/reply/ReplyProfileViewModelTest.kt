@@ -24,11 +24,6 @@ import app.parlance.core.model.Provenance
 import app.parlance.core.vault.ConnectionVault
 import java.io.File
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.test.UnconfinedTestDispatcher
-import kotlinx.coroutines.test.resetMain
-import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -47,8 +42,10 @@ import org.robolectric.annotation.Config
  * profile selection, auto-detection, wrong-person firewall, openers, masking toggle, stale-ideas
  * detection, names-to-hide validation, quick-create, learned facts, and privacy.
  * All people, handles, notes and messages are invented TEST DATA.
+ *
+ * The view model runs on Android's own main thread, as in the app: with a test dispatcher its answers came
+ * back on the database's threads, and the test read its state halfway through a change (2026-12-28).
  */
-@OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [37])
 class ReplyProfileViewModelTest {
@@ -59,14 +56,12 @@ class ReplyProfileViewModelTest {
 
     @Before
     fun setUp() {
-        Dispatchers.setMain(UnconfinedTestDispatcher())
         testVault = ReplyTestVault()
     }
 
     @After
     fun tearDown() {
         testVault.close()
-        Dispatchers.resetMain()
     }
 
     private fun viewModel(

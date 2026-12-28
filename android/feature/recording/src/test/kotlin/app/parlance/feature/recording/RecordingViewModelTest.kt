@@ -167,6 +167,25 @@ class RecordingViewModelTest {
         assertEquals(4, world.handoff.take()!!.messages.size)
     }
 
+    /** A long chat doesn't wait for each part in turn (2026-12-28), and comes out in order whichever answers first. */
+    @Test
+    fun severalPartsAreReadTogetherAndComeOutInOrder() {
+        val gate = CompletableDeferred<Unit>()
+        world.chatGate = gate
+        world.chatAnswer = { shown -> ChatReadOutcome.Read(listOf(them("Part with frame ${shown.first()} in it"))) }
+        val model = reviewing(frames = 40)
+        model.onReadChat()
+        assertEquals("Three at a time", 3, world.chatReadings.size)
+        assertEquals(0 to 5, model.reading)
+
+        gate.complete(Unit)
+        assertEquals(5, world.chatReadings.size)
+        assertEquals(RecordingStep.CHAT_READY, model.step)
+        val starts = model.chat!!.messages.map { it.text.filter(Char::isDigit).toInt() }
+        assertEquals(starts.sorted(), starts)
+        assertEquals(5, starts.size)
+    }
+
     @Test
     fun tryingAgainAfterAProblemPaysOnlyForTheRest() {
         var working = false
