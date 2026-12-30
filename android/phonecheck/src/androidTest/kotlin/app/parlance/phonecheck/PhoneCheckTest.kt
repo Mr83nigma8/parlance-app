@@ -181,7 +181,8 @@ class PhoneCheckTest {
         Thread.sleep(2_500)
         shot("own-words-shorter")
         tapText("Copy and go back")
-        see(By.textContains("CanyonSage42").pkg(BROWSER), 20_000)
+        // Back where he left the profile: at its end, with the name far above.
+        see(By.textContains("My perfect weekend").pkg(BROWSER), 20_000)
         shot("own-words-back")
     }
 
