@@ -57,25 +57,7 @@ class GeminiService internal constructor(
             }
             if (!cap.tryUse()) return ReplyOutcome.DailyLimitReached(cap.status().limit)
             val masker = Masker(request.names)
-            val prompt = ReplyPrompt.build(
-                messages = request.messages.map { it.copy(text = masker.mask(it.text)) },
-                goal = request.goal,
-                tone = request.tone,
-                count = request.count,
-                nonce = nonce(),
-                profileFacts = request.profileFacts.map { it.copy(text = masker.mask(it.text)) },
-                askForLearnedFacts = request.askForLearnedFacts,
-                writingStyle = request.writingStyle?.let(masker::mask),
-                topic = request.topic?.let(masker::mask),
-                customTone = request.customTone?.let(masker::mask),
-                draft = request.draft?.let(masker::mask),
-                seenIdeas = request.seenIdeas.map(masker::mask),
-                fromProfile = request.fromProfile,
-                freeTimes = request.freeTimes,
-                spice = request.spice,
-                about = request.about.map { AboutNote(masker.mask(it.text), it.topic?.let(masker::mask)) },
-                turn = request.turn,
-            )
+            val prompt = request.toPrompt(masker, nonce())
             when (val result = http.generateContent(key, suggestionsRequestBody(prompt))) {
                 is CallResult.Answered -> readSuggestions(result.body, masker, request)
                 is CallResult.Failed -> result.failure.toReplyOutcome()
@@ -413,28 +395,12 @@ private fun modelAnswer(body: String): ModelAnswer {
 }
 
 /** Usable suggestions (and optional unconfirmed learned facts) from a successful answer, or what went wrong. */
-private fun readSuggestions(body: String, masker: Masker, request: PreparedReplyRequest): ReplyOutcome {
-    val answer = when (val read = modelAnswer(body)) {
-        is ModelAnswer.Written -> read
-        ModelAnswer.Blocked -> return ReplyOutcome.Blocked
-        ModelAnswer.Unreadable -> return ReplyOutcome.Unavailable
+private fun readSuggestions(body: String, masker: Masker, request: PreparedReplyRequest): ReplyOutcome =
+    when (val read = modelAnswer(body)) {
+        is ModelAnswer.Written -> suggestionsFrom(read.text, read.safetyStop, masker, request)
+        ModelAnswer.Blocked -> ReplyOutcome.Blocked
+        ModelAnswer.Unreadable -> ReplyOutcome.Unavailable
     }
-    val written = try {
-        SuggestionsJson.decodeFromString(ModelSuggestionsDto.serializer(), answer.text)
-    } catch (malformed: IllegalArgumentException) {
-        return if (answer.safetyStop) ReplyOutcome.Blocked else ReplyOutcome.Unavailable
-    }
-    // The rules tell Gemini to write nothing when it shouldn't.
-    if (written.suggestions.isEmpty()) return ReplyOutcome.Blocked
-    val usable = usableSuggestions(written.suggestions, masker, request.count, request.maxSuggestionLength)
-    if (usable.isEmpty()) return ReplyOutcome.Unavailable
-    val learned = if (request.askForLearnedFacts) {
-        usableLearnedFacts(written.learnedFacts, masker, request.profileFacts)
-    } else {
-        emptyList()
-    }
-    return ReplyOutcome.Suggestions(usable, learned)
-}
 
 /**
  * Learned facts from Gemini: unmasked, trimmed, checked against allowed categories and length

@@ -113,12 +113,19 @@ data class SuggestedFact(val category: String, val text: String) {
 
 /** What came back from asking for reply suggestions. */
 sealed interface ReplyOutcome {
-    /** Between one and [ReplyLimits.MAX_SUGGESTIONS] usable suggestions from Gemini, plus optional unconfirmed profile suggestions. */
+    /**
+     * Between one and [ReplyLimits.MAX_SUGGESTIONS] usable suggestions, plus optional unconfirmed profile suggestions.
+     *
+     * @property writer who wrote them.
+     * @property insteadOf why ChatGPT couldn't, when he chose it and Gemini wrote these in its place.
+     */
     data class Suggestions(
         val suggestions: List<ReplySuggestion>,
         val learnedFacts: List<SuggestedFact> = emptyList(),
+        val writer: Writer = Writer.GEMINI,
+        val insteadOf: ChatGptProblem? = null,
     ) : ReplyOutcome {
-        override fun toString(): String = "Suggestions(${suggestions.size} suggestions, ${learnedFacts.size} learned)"
+        override fun toString(): String = "Suggestions(${suggestions.size} suggestions, ${learnedFacts.size} learned, $writer)"
     }
 
     /** No Gemini API key is saved in Settings yet. Nothing was sent. */
