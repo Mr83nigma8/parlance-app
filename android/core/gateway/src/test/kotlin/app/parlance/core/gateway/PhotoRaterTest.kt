@@ -49,7 +49,7 @@ class PhotoRaterTest {
     }
 
     private fun service() = GeminiService(
-        config = GeminiConfig(baseUrl = server.url("/").toString()),
+        config = GeminiConfig(baseUrl = server.url("/").toString(), olderModel = null),
         keys = keys,
         cap = cap,
         // The app's client, minus its HTTPS-only rule: the local stand-in speaks plain HTTP.
@@ -92,7 +92,7 @@ class PhotoRaterTest {
     private fun sentJson(): JsonObject {
         val sent = server.takeRequest()
         assertEquals("POST", sent.method)
-        assertEquals("/v1beta/models/gemini-4-hydrogen:generateContent", sent.target)
+        assertEquals("/v1beta/models/gemini-helium:generateContent", sent.target)
         assertEquals(RATING_TEST_KEY, sent.headers[API_KEY_HEADER])
         assertFalse("The key is in the address", RATING_TEST_KEY in sent.target)
         val body = sent.body!!.utf8()

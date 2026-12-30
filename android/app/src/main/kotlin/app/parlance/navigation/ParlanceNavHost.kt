@@ -28,6 +28,8 @@ import app.parlance.di.deliverReplyStart
 import app.parlance.di.openNotificationSettings
 import app.parlance.di.quickReminder
 import app.parlance.di.setupStatus
+import app.parlance.feature.aboutyou.AboutYouRoute
+import app.parlance.feature.aboutyou.AboutYouScreen
 import app.parlance.feature.assist.openAppearOnTopSettings
 import app.parlance.feature.assist.openScreenReadingSettings
 import app.parlance.feature.backup.BackupRoute
@@ -180,6 +182,7 @@ fun ParlanceNavHost(
                                     stringResource(R.string.home_section_chats),
                                     listOf(
                                         HomeLink(stringResource(R.string.home_chat_check), HomeIcon.CHAT_CHECK) { open(ChatCheckRoute) },
+                                        HomeLink(stringResource(R.string.home_about_you), HomeIcon.ABOUT_YOU) { open(AboutYouRoute) },
                                         HomeLink(stringResource(R.string.home_voice), HomeIcon.STYLE) { open(VoiceRoute) },
                                         HomeLink(stringResource(R.string.home_topics), HomeIcon.TOPICS) { open(TopicsRoute) },
                                         HomeLink(stringResource(R.string.home_keep_in_touch), HomeIcon.IN_TOUCH) { open(KeepInTouchRoute) },
@@ -240,7 +243,12 @@ fun ParlanceNavHost(
                             planChat.offer(chat, person)
                             open(PlanFinderRoute)
                         },
+                        onOpenAboutYou = { open(AboutYouRoute) },
                     )
+                }
+                // Who he is, for ideas that sound like him (owner request, 2026-12-30).
+                AboutYouRoute -> NavEntry(key) {
+                    AboutYouScreen(onBack = goBack)
                 }
 
                 SettingsRoute -> NavEntry(key) {
@@ -407,6 +415,7 @@ private fun HelpTarget.route(): NavKey = when (this) {
     HelpTarget.KEYBOARD_RULES -> KeyboardRulesRoute
     HelpTarget.CHAT_CHECK -> ChatCheckRoute
     HelpTarget.VOICE -> VoiceRoute
+    HelpTarget.ABOUT_YOU -> AboutYouRoute
     HelpTarget.TOPICS -> TopicsRoute
     HelpTarget.KEEP_IN_TOUCH -> KeepInTouchRoute
     HelpTarget.DASHBOARD -> DashboardRoute

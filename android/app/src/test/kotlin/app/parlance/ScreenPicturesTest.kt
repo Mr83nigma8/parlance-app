@@ -293,6 +293,7 @@ class ScreenPicturesTest {
 
         // 07..09
         captureSimpleHomeScreen(size, "07-voice", "Your style")
+        captureSimpleHomeScreen(size, "07-aboutyou", "About you")
         captureSimpleHomeScreen(size, "08-topics", "Things to talk about")
         captureSimpleHomeScreen(size, "09-keepintouch", "Keep in touch")
 
@@ -313,7 +314,7 @@ class ScreenPicturesTest {
         openHome("Help")
         await(hasText("Help"))
         tap(hasText("What's new"))
-        await(hasText("Ideas come by themselves"))
+        await(hasText("Rewrites that get them"))
         draw("$size-34-state-whats-new")
         backOnce()
         await(hasText("Search help"))

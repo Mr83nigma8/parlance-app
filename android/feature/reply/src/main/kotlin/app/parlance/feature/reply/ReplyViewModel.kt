@@ -25,6 +25,8 @@ import app.parlance.core.common.TurnLog
 import app.parlance.core.common.UseLearning
 import app.parlance.core.common.Usernames
 import app.parlance.core.common.freeTimes
+import app.parlance.core.gateway.AboutNote
+import app.parlance.core.gateway.AboutUser
 import app.parlance.core.gateway.ChatLine
 import app.parlance.core.gateway.ChatReadLimits
 import app.parlance.core.gateway.ChatReadOutcome
@@ -44,6 +46,7 @@ import app.parlance.core.gateway.ReplyRequestBuilder
 import app.parlance.core.gateway.ReplySpice
 import app.parlance.core.gateway.ReplySuggestion
 import app.parlance.core.gateway.ReplyTone
+import app.parlance.core.gateway.RewriteTurn
 import app.parlance.core.gateway.ScreenshotReading
 import app.parlance.core.gateway.SenderSortOutcome
 import app.parlance.core.gateway.SenderSortRequestBuilder
@@ -210,6 +213,10 @@ data class ReplyUiState(
     val draftProblem: ReplyOutcome? = null,
     /** [draftCheckText] can go to Gemini to be rewritten. */
     val canRewrite: Boolean = false,
+    /** The rewrite he copied last, or null. */
+    val copiedRewrite: Int? = null,
+    /** Parlance has no notes about him yet, so ideas can't say anything true about him. */
+    val knowsNothingAboutHim: Boolean = false,
     /** What the other person's profile says, line by line, to write first messages about. Memory only. */
     val profile: List<String> = emptyList(),
     /** The text he added is being used as a profile, and can be a chat again. */
@@ -302,6 +309,7 @@ class ReplyViewModel @Inject constructor(
     private val profiles: ProfileHandoff = ProfileHandoff(),
     private val lastChoices: LastChoices = NoLastChoices,
     private val turns: TurnLog = NoTurnLog,
+    private val aboutUser: AboutUser = AboutUser { emptyList() },
 ) : ViewModel() {
 
     /** The chat read from the screen or from screenshots. */
@@ -423,6 +431,13 @@ class ReplyViewModel @Inject constructor(
     private var draftCheckCopied by mutableStateOf(false)
     private var draftRewrites by mutableStateOf<List<ReplySuggestion>>(emptyList())
     private var draftProblem by mutableStateOf<ReplyOutcome?>(null)
+    private var copiedRewrite by mutableStateOf<Int?>(null)
+
+    /** Every rewrite of the message as it is now, so tapping again gives different ones. */
+    private var seenRewrites: List<String> = emptyList()
+
+    /** Whether About you has anything in it, once looked up. */
+    private var knowsNothingAboutHim by mutableStateOf(false)
 
     /** Every idea shown for the chat as it is now, so asking again gives different ones. */
     private var seenIdeas: List<String> = emptyList()
@@ -588,6 +603,8 @@ class ReplyViewModel @Inject constructor(
             draftRewrites = draftRewrites,
             draftProblem = draftProblem,
             canRewrite = work == null && draftCheckText.isNotBlank() && draftCheckText.trim().length <= ReplyLimits.MAX_MESSAGE_LENGTH,
+            copiedRewrite = copiedRewrite,
+            knowsNothingAboutHim = knowsNothingAboutHim,
             profile = profile.map { it.text },
             textIsProfile = textIsProfile,
             freeTimes = freeTimes,
@@ -656,6 +673,7 @@ class ReplyViewModel @Inject constructor(
         profileUsername = recorded.username
         profilePlatform = recorded.platform
         chatNotice = null
+        forgetRewrites()
         recorded.personId?.let { id -> runCatching { ConnectionId(id) }.getOrNull() }?.let(::onSelectPerson)
         if (messages.isNotEmpty() || work != null) return
         chatSource = recorded.source
@@ -1323,6 +1341,8 @@ class ReplyViewModel @Inject constructor(
         personError = null
         if (selectedPerson?.id != id) {
             clearLearnedFacts()
+            // They hold what someone else's profile says.
+            forgetRewrites()
         }
         loadSelectedPerson(id, resetMask = true)
         writeAfterAnswer()
@@ -1339,6 +1359,7 @@ class ReplyViewModel @Inject constructor(
         personError = null
         maskPersonName = true
         clearLearnedFacts()
+        forgetRewrites()
     }
 
     /** Turns name masking on or off for the currently chosen person. */
@@ -1689,6 +1710,7 @@ class ReplyViewModel @Inject constructor(
         style: String? = null,
         seen: List<String> = emptyList(),
         heat: ReplySpice = spice,
+        about: List<AboutNote> = emptyList(),
     ): PreparedReplyRequest? =
         ReplyRequestBuilder.build(
             messages = messages.mapNotNull { message -> message.speaker?.let { ConversationMessage(it, message.text) } },
@@ -1705,6 +1727,7 @@ class ReplyViewModel @Inject constructor(
             fromProfile = profile.isNotEmpty(),
             freeTimes = timesToOffer.map { it.inWords() },
             spice = heat,
+            about = about,
         )
 
     /** Ideas still come without his style if it can't be read. */
@@ -1714,6 +1737,49 @@ class ReplyViewModel @Inject constructor(
         throw cancelled
     } catch (unreadable: Exception) {
         null
+    }
+
+    /** What he noted about himself, and none when it can't be read: ideas still come. */
+    private suspend fun aboutOrNone(): List<AboutNote> = try {
+        aboutUser.notes()
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (unreadable: Exception) {
+        emptyList()
+    }
+
+    /**
+     * Wrong-person protection: the chosen person's confirmed details, read afresh inside
+     * [ConnectionVault.withConnection] right before they're sent. Null means nothing may be sent, because
+     * he switched to someone else meanwhile or they can't be read.
+     */
+    private suspend fun freshPerson(id: ConnectionId): ReplyPerson? {
+        if (selectedPerson?.id != id) return null
+        val fresh = readPersonSnapshot(id).getOrElse { err ->
+            personError = vaultErrorFor(err)
+            return null
+        }
+        if (selectedPerson?.id != id) return null
+        selectedPerson = fresh
+        return fresh
+    }
+
+    /**
+     * Gemini may not want to write it as hot as [request] asks. Cooler ideas are worth more to him than
+     * none, so each cooler step is tried too. Gives the answer and how hot it is.
+     */
+    private suspend fun askCooling(
+        request: PreparedReplyRequest,
+        personId: ConnectionId?,
+        cooler: (ReplySpice) -> PreparedReplyRequest?,
+    ): Pair<ReplyOutcome, ReplySpice> {
+        var answer = repository.suggestReplies(request)
+        var heat = request.spice
+        while (answer == ReplyOutcome.Blocked && heat != ReplySpice.OFF && selectedPerson?.id == personId) {
+            heat = ReplySpice.entries[heat.ordinal - 1]
+            answer = repository.suggestReplies(cooler(heat) ?: break)
+        }
+        return answer to heat
     }
 
     /**
@@ -1754,41 +1820,21 @@ class ReplyViewModel @Inject constructor(
             }
             // Before the person is re-read, so nothing waits between that check and sending.
             val style = styleOrNull()
-            // Wrong-person protection: re-read confirmed details for the chosen person inside withConnection(id).
-            val verifiedPerson = if (targetPersonId != null) {
-                if (selectedPerson?.id != targetPersonId) {
-                    work = null
-                    return@launch
-                }
-                val fresh = readPersonSnapshot(targetPersonId).getOrElse { err ->
-                    personError = vaultErrorFor(err)
-                    work = null
-                    return@launch
-                }
-                if (selectedPerson?.id != targetPersonId) {
-                    work = null
-                    return@launch
-                }
-                selectedPerson = fresh
-                fresh
-            } else {
-                null
+            val about = aboutOrNone()
+            val verifiedPerson = targetPersonId?.let { freshPerson(it) }
+            if (targetPersonId != null && verifiedPerson == null) {
+                work = null
+                return@launch
             }
 
             val signatureAtSend = signatureFor(targetPersonId, targetMask)
-            val prepared = buildRequestFor(verifiedPerson, targetMask, style, seen)
+            val prepared = buildRequestFor(verifiedPerson, targetMask, style, seen, about = about)
             if (prepared == null) {
                 work = null
                 return@launch
             }
             work = ChatWork.GETTING_IDEAS
-            var answer = repository.suggestReplies(prepared)
-            var heat = prepared.spice
-            // Gemini may not want to write it this hot. Cooler ideas are worth more to him than none.
-            while (answer == ReplyOutcome.Blocked && heat != ReplySpice.OFF && selectedPerson?.id == targetPersonId) {
-                heat = ReplySpice.entries[heat.ordinal - 1]
-                answer = repository.suggestReplies(buildRequestFor(verifiedPerson, targetMask, style, seen, heat) ?: break)
-            }
+            val (answer, heat) = askCooling(prepared, targetPersonId) { buildRequestFor(verifiedPerson, targetMask, style, seen, it, about) }
             val result = answer.withoutRepeats(seen)
             // Never show suggestions or learned facts if the owner switched to a different person mid-request.
             if (selectedPerson?.id != targetPersonId) {
@@ -1822,6 +1868,11 @@ class ReplyViewModel @Inject constructor(
 
     fun onCopied(index: Int) {
         copiedIndex = index
+        noteAnswered()
+    }
+
+    /** He's about to answer: his tone is learned, and it's no longer his turn with this person. */
+    private fun noteAnswered() {
         learnTone()
         val person = selectedPerson?.id ?: return
         if (chatSource != null) viewModelScope.launch { turns.answered(person.value) }
@@ -1858,6 +1909,7 @@ class ReplyViewModel @Inject constructor(
         keyboardReadiness = keyboardSetup.readiness()
         capturedConversations.takeRecording()?.let(::showRecordedChat)
         profiles.take()?.let { showProfile(it) }
+        viewModelScope.launch { knowsNothingAboutHim = runCatchingUnlessCancelled { aboutUser.isUnknown() } ?: false }
         val chosen = selectedPerson?.id ?: return
         viewModelScope.launch {
             readPersonSnapshot(chosen).getOrNull()?.let { fresh ->
@@ -1886,6 +1938,7 @@ class ReplyViewModel @Inject constructor(
         chatNotice = null
         // Ideas for the chat read before don't fit this one.
         outcome = null
+        forgetRewrites()
         copiedIndex = null
         savedForKeyboardIndex = null
         recallChoices(forProfile = false)
@@ -1914,7 +1967,10 @@ class ReplyViewModel @Inject constructor(
     }
 
     fun onDraftCheckChange(text: String) {
-        if (text != draftCheckText) forgetRewrites()
+        if (text != draftCheckText) {
+            forgetRewrites()
+            seenRewrites = emptyList()
+        }
         draftCheckText = text
         draftCheckCopied = false
         if (text.isBlank()) dismissedDraftTips = emptySet()
@@ -1927,33 +1983,81 @@ class ReplyViewModel @Inject constructor(
     }
 
     /**
-     * Asks Gemini for other ways to say his own message, in the tone he picked. The chat goes along
-     * so the wording fits, with names hidden as usual, but never anything saved about the person.
+     * Asks Gemini to turn his own message, or just an idea for one, into messages that fit this person. The
+     * chat, their profile, his confirmed details about them and his notes about himself go along, with names
+     * hidden as usual. Before, only his message went, and it came back as a grammar correction (owner,
+     * 2026-12-30). Tapping again gives different ones.
+     *
+     * @param turn which way they should go this time, or null for three different ones.
      */
-    fun onRewriteDraft() {
+    fun onRewriteDraft(turn: RewriteTurn? = null) {
         if (!state.canRewrite) return
         val draft = draftCheckText
+        val targetPersonId = selectedPerson?.id
+        val targetMask = maskPersonName
+        val shown = (seenRewrites + draftRewrites.map { it.text }).distinct().takeLast(MAX_SEEN)
         forgetRewrites()
+        personError = null
         work = ChatWork.REWRITING
         job = viewModelScope.launch {
-            val prepared = ReplyRequestBuilder.build(
-                messages = messages.mapNotNull { message -> message.speaker?.let { ConversationMessage(it, message.text) } },
-                goal = goal,
-                tone = tone,
-                count = REWRITES,
-                names = hiddenNames,
-                writingStyle = styleOrNull(),
-                customTone = customTone,
-                draft = draft,
-                spice = spice,
-            )
-            val result = prepared?.let { repository.suggestReplies(it) } ?: ReplyOutcome.Unavailable
-            // He may have changed the message while Gemini was busy: these no longer fit it.
-            if (draftCheckText == draft) {
-                if (result is ReplyOutcome.Suggestions) draftRewrites = result.suggestions else draftProblem = result
+            val style = styleOrNull()
+            val about = aboutOrNone()
+            val person = targetPersonId?.let { freshPerson(it) }
+            if (targetPersonId != null && person == null) {
+                work = null
+                return@launch
+            }
+            suspend fun ask(seen: List<String>): ReplyOutcome {
+                val build = { heat: ReplySpice ->
+                    ReplyRequestBuilder.build(
+                        messages = messages.mapNotNull { message -> message.speaker?.let { ConversationMessage(it, message.text) } },
+                        goal = goal,
+                        tone = tone,
+                        count = REWRITES,
+                        names = effectiveHiddenNames(person, targetMask),
+                        profileFacts = person?.toProfileFacts().orEmpty() + profile,
+                        writingStyle = style,
+                        customTone = customTone,
+                        draft = draft,
+                        seenIdeas = seen,
+                        fromProfile = profile.isNotEmpty(),
+                        spice = heat,
+                        about = about,
+                        turn = turn,
+                    )
+                }
+                return build(spice)?.let { askCooling(it, targetPersonId, build).first } ?: ReplyOutcome.Unavailable
+            }
+            var result = ask(shown)
+            if (result is ReplyOutcome.Suggestions) {
+                val first = result.suggestions
+                val real = first.realRewrites(draft, shown)
+                result = when {
+                    real.isNotEmpty() -> ReplyOutcome.Suggestions(real)
+                    // Every one is his own sentence again. Once more, now that Gemini can see what he doesn't want.
+                    else -> (ask((shown + first.map { it.text }).distinct().takeLast(MAX_SEEN)) as? ReplyOutcome.Suggestions)
+                        ?.let { again -> ReplyOutcome.Suggestions(again.suggestions.realRewrites(draft, shown).ifEmpty { again.suggestions }) }
+                        ?: result
+                }
+            }
+            // He may have changed the message, or whose chat it is, while Gemini was busy: these no longer fit.
+            if (draftCheckText == draft && selectedPerson?.id == targetPersonId) {
+                if (result is ReplyOutcome.Suggestions) {
+                    draftRewrites = result.suggestions
+                    seenRewrites = shown
+                } else {
+                    draftProblem = result
+                }
             }
             work = null
         }
+    }
+
+    /** He copied rewrite [index]. The words are Gemini's, so only the tone counts as his. */
+    fun onRewriteCopied(index: Int) {
+        if (index !in draftRewrites.indices) return
+        copiedRewrite = index
+        noteAnswered()
     }
 
     /** Puts rewrite [index] in the box, where it's checked like anything he types. */
@@ -1963,13 +2067,22 @@ class ReplyViewModel @Inject constructor(
         onDraftCheckChange(chosen.text)
     }
 
+    /** Puts idea [index] in the box, to change it by hand or have it taken further. */
+    fun onEditIdea(index: Int) {
+        val idea = (outcome as? ReplyOutcome.Suggestions)?.suggestions?.getOrNull(index) ?: return
+        takenRewrite = idea.text
+        onDraftCheckChange(idea.text)
+    }
+
     private fun forgetRewrites() {
         draftRewrites = emptyList()
         draftProblem = null
+        copiedRewrite = null
     }
 
     fun onClearDraftCheck() {
         forgetRewrites()
+        seenRewrites = emptyList()
         draftCheckText = ""
         draftCheckCopied = false
         dismissedDraftTips = emptySet()
@@ -2029,6 +2142,7 @@ class ReplyViewModel @Inject constructor(
         seenIdeas = emptyList()
         customTone = ""
         forgetRewrites()
+        seenRewrites = emptyList()
         draftCheckText = ""
         draftCheckCopied = false
         dismissedDraftTips = emptySet()
@@ -2066,6 +2180,19 @@ internal fun ReplyOutcome.withoutRepeats(seen: List<String>): ReplyOutcome {
     return if (kept.isEmpty()) this else copy(suggestions = kept)
 }
 
+/**
+ * Rewrites that really are one: what's nearly [draft] again, such as his own sentence with the grammar
+ * corrected, is left out, and so is what's nearly one he has [seen]. May leave nothing.
+ */
+internal fun List<ReplySuggestion>.realRewrites(draft: String, seen: List<String>): List<ReplySuggestion> {
+    val before = listOf(draft) + seen.takeLast(ReplyLimits.MAX_SEEN_IDEAS)
+    val ideas = take(MOST_COMPARED - before.size)
+    return similarity.dedupe(before + ideas.map { it.text }).kept.filter { it >= before.size }.map { ideas[it - before.size] }
+}
+
+/** As many as [ReplySimilarity.dedupe] compares at once. */
+private const val MOST_COMPARED = 10
+
 /** Its key only has to last while the app runs, because nothing it makes is kept. */
 private val similarity by lazy {
     ReplySimilarity(SecretKeySpec(ByteArray(32).also(SecureRandom()::nextBytes), "HmacSHA256"))
@@ -2099,6 +2226,15 @@ private data class RequestSignature(
 ) {
     override fun toString(): String =
         "RequestSignature(${messages.size} messages, goal=$goal, tone=$tone, person=${personId?.value}, mask=$maskPersonName)"
+}
+
+/** What [block] gives, or null when it fails. */
+private inline fun <T : Any> runCatchingUnlessCancelled(block: () -> T): T? = try {
+    block()
+} catch (cancelled: CancellationException) {
+    throw cancelled
+} catch (unreadable: Exception) {
+    null
 }
 
 /**

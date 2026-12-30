@@ -278,18 +278,28 @@
     <string name="reply_problem_no_connection">Couldn\'t reach Gemini. Check your internet connection and try again.</string>
     <string name="reply_problem_needs_update">Gemini refused Parlance\'s request, so Parlance needs an update. Tell Claude what happened.</string>
     <string name="reply_problem_blocked">Gemini wouldn\'t suggest replies for this conversation.</string>
-    <string name="reply_problem_blocked_spicy">Gemini wouldn\'t write these this spicy. Turn Spice down a step and try again.</string>
+    <string name="reply_problem_blocked_rewrite">Gemini wouldn\'t write this one. Try saying it another way.</string>
     <string name="reply_problem_under_18">They say they\'re under 18, so Parlance won\'t write replies here. To close the chat, set the goal to End it kindly.</string>
     <string name="reply_problem_unavailable">Reply ideas aren\'t available right now. Try again in a moment.</string>
     <string name="reply_open_settings">Open Settings</string>
 
     <!-- On-device draft and reply tips (issue #188). -->
-    <string name="reply_check_own_title">Check my own message</string>
-    <string name="reply_check_own_note">Tips are made on your phone, and nothing here is saved. Rewrite with Gemini sends this message and the chat to Gemini, the same way as for reply ideas.</string>
-    <string name="reply_check_own_hint">Write or paste a message you plan to send</string>
+    <string name="reply_check_own_title">Say it in your words</string>
+    <string name="reply_check_own_note">Type a message or just the idea. Rough is fine. Gemini works it into messages that fit them, from their profile, the chat and what Parlance knows about you.</string>
+    <string name="reply_check_own_private">Tips come up as you type and stay on your phone. Your words go to Gemini only when you tap one of these.</string>
+    <string name="reply_check_own_hint">Something about her music, then ask her out</string>
     <string name="reply_rewrite">Rewrite with Gemini</string>
     <string name="reply_rewriting">Rewriting…</string>
-    <string name="reply_use_rewrite">Use this one</string>
+    <string name="reply_rewrite_again">Rewrite it differently</string>
+    <string name="reply_turn_shorter">Shorter</string>
+    <string name="reply_turn_funnier">Funnier</string>
+    <string name="reply_turn_flirtier">Flirtier</string>
+    <string name="reply_turn_deeper">More heartfelt</string>
+    <string name="reply_kind_yours">Closest to yours</string>
+    <string name="reply_kind_them">Made for them</string>
+    <string name="reply_kind_fresh">A fresh take</string>
+    <string name="reply_use_rewrite">Edit it</string>
+    <string name="reply_about_you">Tell Parlance about you, so ideas sound like you</string>
     <string name="reply_tip_caution">Heads up</string>
     <string name="reply_tip_info">Tip</string>
     <string name="reply_tip_dismiss">Dismiss</string>

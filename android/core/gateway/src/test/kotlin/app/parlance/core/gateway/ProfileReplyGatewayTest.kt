@@ -43,7 +43,7 @@ class ProfileReplyGatewayTest {
     }
 
     private fun service() = GeminiService(
-        config = GeminiConfig(baseUrl = server.url("/").toString()),
+        config = GeminiConfig(baseUrl = server.url("/").toString(), olderModel = null),
         keys = keys,
         cap = cap,
         clientFactory = { geminiClientBuilder().build() },

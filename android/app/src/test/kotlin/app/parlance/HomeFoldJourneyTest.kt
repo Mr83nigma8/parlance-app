@@ -24,6 +24,7 @@ class HomeFoldJourneyTest {
     @Test fun people() = exercise("People")
     @Test fun settings() = exercise("Settings")
     @Test fun chatCheck() = exercise("Chat check")
+    @Test fun aboutYou() = exercise("About you")
     @Test fun voice() = exercise("Your style")
     @Test fun topics() = exercise("Things to talk about")
     @Test fun keepInTouch() = exercise("Keep in touch")

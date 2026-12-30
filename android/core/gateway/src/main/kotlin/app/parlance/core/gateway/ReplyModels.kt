@@ -64,8 +64,40 @@ data class ConversationMessage(val speaker: Speaker, val text: String) {
     override fun toString(): String = "ConversationMessage(speaker=$speaker, ${text.length} characters)"
 }
 
+/**
+ * What a rewrite of the owner's own message does with it. Each has its own job, so three rewrites
+ * really differ instead of being his sentence three times over (owner request, 2026-12-30).
+ */
+enum class RewriteKind(internal val wireName: String) {
+    /** Everything he said, in his voice, said better. */
+    YOURS("yours"),
+
+    /** Tied to the other person's profile or chat, or turned toward them when nothing is known. */
+    THEM("them"),
+
+    /** The same idea from another angle. */
+    FRESH("fresh"),
+}
+
+/** Which way the next rewrites should go, when he taps one of these instead of Rewrite. */
+enum class RewriteTurn(internal val promptText: String) {
+    SHORTER("much shorter: one or two quick lines with only the best part left"),
+    FUNNIER("funnier, with a joke that fits this person and is never at their expense"),
+    FLIRTIER("flirtier: more confident, with a spark that's easy to play along with"),
+    DEEPER("more heartfelt: what they really mean, said plainly and without getting heavy"),
+}
+
+/**
+ * Something the owner has told Parlance about himself (About you). [toString] leaves it out.
+ *
+ * @property topic the heading it stands under, such as "What I'm looking for", or null.
+ */
+data class AboutNote(val text: String, val topic: String? = null) {
+    override fun toString(): String = "AboutNote(${text.length} characters)"
+}
+
 /** A reply idea, with an optional short explanation of why it works. [toString] leaves the text out. */
-data class ReplySuggestion(val text: String, val why: String?) {
+data class ReplySuggestion(val text: String, val why: String?, val kind: RewriteKind? = null) {
     override fun toString(): String = "ReplySuggestion(${text.length} characters, explained=${why != null})"
 }
 

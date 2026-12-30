@@ -67,6 +67,7 @@ class HomeButtonTitlesTest {
             "People" to "People",
             "Settings" to "Settings",
             "Chat check" to "Chat check",
+            "About you" to "About you",
             "Your style" to "Your style",
             "Things to talk about" to "Things to talk about",
             "Keep in touch" to "Keep in touch",

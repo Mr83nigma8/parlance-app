@@ -36,6 +36,11 @@ IDEAS = [
     ("I need a real judge before the fame goes to my head. Are you free Thursday or Saturday?", "Two choices are easy to answer."),
     ("Chili this week, then you teach me to fall short and embarrassing on Tuesday. Deal?", "It ties both of your plans together."),
 ]
+REWRITES = [
+    ("yours", "You bake on Sundays and climb on Tuesdays. Which day do I get to show up hungry?", "Keeps your question, with her week in it."),
+    ("them", "Sourdough and bouldering means you're patient and stubborn. I like those odds. Tacos this week?", "Built on her sourdough and her climbing."),
+    ("fresh", "I'll trade you one very good taco truck for a slice of that bread.", "A trade is easy to say yes to."),
+]
 
 
 def answer(schema, pictures):
@@ -48,6 +53,8 @@ def answer(schema, pictures):
     if "details" in keys:
         return {"details": [{"kind": k, "text": t, "screenshot": 1} for k, t in DETAILS]}
     if "suggestions" in keys:
+        if "kind" in schema["properties"]["suggestions"]["items"]["properties"]:
+            return {"suggestions": [{"kind": k, "text": t, "why": w} for k, t, w in REWRITES]}
         out = {"suggestions": [{"text": t, "why": w} for t, w in IDEAS]}
         if "learnedFacts" in keys:
             out["learnedFacts"] = [{"category": "hobby", "text": "Climbs on Tuesdays"}]

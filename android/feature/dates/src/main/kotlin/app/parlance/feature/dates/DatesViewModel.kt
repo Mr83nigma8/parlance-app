@@ -11,6 +11,7 @@ import app.parlance.core.dates.DateIdeas
 import app.parlance.core.dates.Preferences
 import app.parlance.core.dates.Suggestion
 import app.parlance.core.dates.dateCatalog
+import app.parlance.core.gateway.AboutUser
 import app.parlance.core.gateway.DateIdeaLimits
 import app.parlance.core.gateway.DateIdeaMaker
 import app.parlance.core.gateway.DateIdeaOutcome
@@ -37,6 +38,7 @@ internal class DatesViewModel @Inject constructor(
     private val vault: ConnectionVault,
     private val store: IdeaStore,
     private val maker: DateIdeaMaker = DateIdeaMaker { DateIdeaOutcome.Failed(GeminiProblem.Unavailable) },
+    private val aboutUser: AboutUser = AboutUser { emptyList() },
 ) : ViewModel() {
     var page by mutableStateOf(DatesPage.CHOOSE)
         private set
@@ -129,7 +131,7 @@ internal class DatesViewModel @Inject constructor(
 
     /**
      * Asks Gemini for dates that suit this person: their confirmed details, likes and dislikes alike, and
-     * [about], with names hidden. Asking again gives different ones. An answer for someone he has since
+     * [about], with names hidden, and what he noted about himself. Asking again gives different ones. An answer for someone he has since
      * switched from is dropped.
      */
     fun askGemini(wishes: List<String>) {
@@ -148,7 +150,7 @@ internal class DatesViewModel @Inject constructor(
                 thinking = false
                 return@launch
             }
-            val request = DateIdeaRequest.of(known.facts, pasted, wishes, given, known.names)
+            val request = DateIdeaRequest.of(known.facts, pasted, wishes, given, known.names, attempt { aboutUser.notes() }.orEmpty())
             if (request == null) {
                 nothingKnown = true
             } else {

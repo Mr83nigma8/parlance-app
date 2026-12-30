@@ -122,7 +122,7 @@ class ReplyProfileScreenTest {
             .assertIsDisplayed()
             .assert(hasAnyDescendant(hasText(ReplyTestPeople.CICI_REAL, substring = true)))
             .assert(hasAnyDescendant(hasText(ReplyTestPeople.CICI_HANDLE, substring = true)))
-        composeRule.onNodeWithTag(ReplyScreenTags.MASK_PERSON_TOGGLE).assertIsDisplayed()
+        composeRule.onNodeWithTag(ReplyScreenTags.MASK_PERSON_TOGGLE).performScrollTo().assertIsDisplayed()
 
         composeRule.onNodeWithTag(ReplyScreenTags.OPENER_HINT).performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag(ReplyScreenTags.GET_IDEAS).performScrollTo()

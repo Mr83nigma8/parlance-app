@@ -1,6 +1,8 @@
 package app.parlance.phonecheck
 
 import android.app.UiAutomation
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.graphics.Point
 import android.os.Build
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -53,6 +55,41 @@ class PhoneCheckTest {
     fun serviceOn() {
         shell("settings put secure enabled_accessibility_services $APP/app.parlance.feature.assist.AssistAccessibilityService")
         shell("settings put secure accessibility_enabled 1")
+    }
+
+    /** What ChatGPT knows about him, brought over by hand. It comes first, so every later request takes it along. */
+    @Test
+    fun a_aboutYouTakesTheAnswer() {
+        openParlance()
+        tapText("About you")
+        see(By.pkg(APP).textStartsWith("Bring over what ChatGPT knows"), 20_000)
+        shot("about-empty")
+        // ChatGPT isn't on this phone, so its website opens in the browser.
+        tapText("Ask ChatGPT")
+        Thread.sleep(5_000)
+        shot("about-asked")
+        shell("am start -W -n $APP/app.parlance.MainActivity")
+        Thread.sleep(1_000)
+        // He comes back without the answer: what's copied is still the question.
+        tapText("Paste the answer")
+        see(By.pkg(APP).textContains("still the question"))
+        shot("about-question")
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        instrumentation.runOnMainSync {
+            instrumentation.context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("TEST", ANSWER))
+        }
+        tapText("Paste the answer")
+        see(By.pkg(APP).textContains("4 notes came over"))
+        Thread.sleep(500)
+        shot("about-notes")
+        checkNotNull(find("Laughs at his own puns")) { "A note is missing." }
+        shot("about-list")
+        // Encrypted, and there again after Parlance was closed.
+        shell("am force-stop $APP")
+        serviceOn()
+        openParlance()
+        tapText("About you")
+        checkNotNull(find("Laughs at his own puns")) { "The notes are gone after closing Parlance." }
     }
 
     /** Settings opens, and takes a key that Gemini's stand-in accepts. */
@@ -114,6 +151,33 @@ class PhoneCheckTest {
         see(By.textContains("harshest scorecard"), 60_000)
         Thread.sleep(1_000)
         shot("profile-ideas")
+
+        // His own idea, worked into messages built on that profile.
+        checkNotNull(find("Say it in your words")) { "There's nowhere to say it himself." }
+        val box = see(By.pkg(APP).clazz("android.widget.EditText"))
+        tap(box)
+        Thread.sleep(2_000)
+        see(By.pkg(APP).clazz("android.widget.EditText")).text = "something about her bread, then ask her out"
+        Thread.sleep(1_000)
+        shot("own-words-typed")
+        val rewrite = By.pkg(APP).text("Rewrite with Gemini")
+        // Above the keyboard, where a drag moves the page and types nothing.
+        for (attempt in 1..5) {
+            if (device.hasObject(rewrite)) break
+            device.swipe(device.displayWidth / 2, device.displayHeight * 4 / 10, device.displayWidth / 2, device.displayHeight * 2 / 10, 25)
+            Thread.sleep(700)
+        }
+        tap(see(rewrite))
+        see(By.pkg(APP).text("Made for them"), 30_000)
+        Thread.sleep(1_500)
+        shot("own-words-rewritten")
+        check("mInputShown=true" !in shell("dumpsys input_method")) { "The keyboard still covers the rewrites." }
+        tapText("Shorter")
+        Thread.sleep(2_500)
+        shot("own-words-shorter")
+        tapText("Copy and go back")
+        see(By.textContains("CanyonSage42").pkg(BROWSER), 20_000)
+        shot("own-words-back")
     }
 
     @Test
@@ -531,8 +595,21 @@ class PhoneCheckTest {
         const val APP = "app.parlance"
         const val BROWSER = "com.android.chrome"
         val PICKER: Pattern = Pattern.compile(".*photopicker.*|.*providers\\.media.*")
+
+        /** TEST DATA: an invented man, the way ChatGPT's copy button gives an answer. */
+        const val ANSWER = """Here's what I know about you:
+
+## Personality and humor
+- **Laughs at his own puns**, never at people
+- Says "no doubt" a lot
+
+## Food and going out
+- Makes a chili he awarded himself a ribbon for
+- Knows every taco truck in town
+
+Let me know if you want anything changed!"""
         val TILES = listOf(
-            "Screen recording", "People", "Chat check", "Your style", "Things to talk about", "Keep in touch",
+            "Screen recording", "People", "Chat check", "About you", "Your style", "Things to talk about", "Keep in touch",
             "Dashboard", "Date ideas", "Plan finder", "Safe date", "Photos", "Photo editor", "Camera",
             "Photo face-off", "Profile makeover", "What works", "Setup", "Keyboard rules", "Backup", "Help",
         )

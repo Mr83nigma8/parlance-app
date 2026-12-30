@@ -7,6 +7,7 @@
     <string name="home_photos">Photos</string>
     <string name="home_dates">Date ideas</string>
     <string name="home_voice">Your style</string>
+    <string name="home_about_you">About you</string>
     <string name="home_chat_check">Chat check</string>
     <string name="home_insights">What works</string>
     <string name="home_backup">Backup</string>
@@ -48,7 +49,7 @@
 
     <!-- Buttons under Coming up on the home screen. -->
     <string name="home_news_title">What\'s new in Parlance</string>
-    <string name="home_news_text">Ideas come by themselves, and one tap takes you back to the chat.</string>
+    <string name="home_news_text">Rewrites built on their profile, and ideas that know you.</string>
     <string name="home_news_open">Have a look</string>
     <string name="home_note_write">Write to them</string>
     <string name="home_note_your_turn">Your turn with %1$s</string>

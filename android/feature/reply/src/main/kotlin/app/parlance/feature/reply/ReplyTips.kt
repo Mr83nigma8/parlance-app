@@ -1,5 +1,6 @@
 package app.parlance.feature.reply
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -7,17 +8,23 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -32,6 +39,8 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.parlance.core.gateway.ReplySuggestion
+import app.parlance.core.gateway.RewriteKind
+import app.parlance.core.gateway.RewriteTurn
 import app.parlance.core.gateway.Speaker
 import app.parlance.core.replycheck.MessageSender
 import app.parlance.core.replycheck.RecentMessage
@@ -53,6 +62,14 @@ object ReplyTipsTags {
     const val DRAFT_PROBLEM = "reply_draft_problem"
 
     fun useRewrite(index: Int): String = "reply_draft_use_rewrite_$index"
+
+    fun rewrite(index: Int): String = "reply_draft_rewrite_$index"
+
+    fun copyRewrite(index: Int): String = "reply_draft_copy_rewrite_$index"
+
+    fun rewriteGoBack(index: Int): String = "reply_draft_rewrite_go_back_$index"
+
+    fun rewriteTurn(turn: RewriteTurn): String = "reply_draft_turn_${turn.name}"
 
     fun draftTipDismiss(kind: ReplyTipKind): String = "reply_draft_tip_dismiss_${kind.name}"
     fun suggestionTips(index: Int): String = "reply_suggestion_tips_$index"
@@ -143,9 +160,10 @@ internal fun SuggestionTipsSection(
 }
 
 /**
- * "Check my own message" card shown under reply ideas (issue #188).
- * Runs `:core:replycheck` locally as the owner types. The draft is never saved, and goes to Gemini
- * only when he taps Rewrite with Gemini.
+ * His own message, or just an idea for one (issue #188; made to use the profile on the owner's request,
+ * 2026-12-30). Runs `:core:replycheck` locally as he types. What he types is never saved, and goes to
+ * Gemini only when he taps Rewrite with Gemini or a way it should go. [onCopyAndGoBack] is null when
+ * there's no chat to go back to.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -161,12 +179,24 @@ internal fun CheckMyOwnMessageCard(
     canRewrite: Boolean,
     rewriting: Boolean,
     rewrites: List<ReplySuggestion>,
+    copiedRewrite: Int?,
     problem: String?,
-    onRewrite: () -> Unit,
+    onRewrite: (RewriteTurn?) -> Unit,
     onUseRewrite: (Int) -> Unit,
+    onCopyRewrite: (Int, String) -> Unit,
+    onCopyAndGoBack: ((Int, String) -> Unit)?,
+    modifier: Modifier = Modifier,
 ) {
+    // The keyboard goes when he taps Rewrite, and what comes back is brought into view.
+    val results = remember { BringIntoViewRequester() }
+    LaunchedEffect(rewriting, rewrites, problem) {
+        if (rewriting || rewrites.isNotEmpty() || problem != null) {
+            withFrameNanos {}
+            results.bringIntoView()
+        }
+    }
     Card(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .testTag(ReplyTipsTags.DRAFT_CARD),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
@@ -194,15 +224,39 @@ internal fun CheckMyOwnMessageCard(
                     .fillMaxWidth()
                     .testTag(ReplyTipsTags.DRAFT_INPUT),
             )
+            if (draftText.isNotBlank()) {
+                Button(
+                    onClick = { onRewrite(null) },
+                    enabled = canRewrite,
+                    modifier = Modifier.fillMaxWidth().testTag(ReplyTipsTags.DRAFT_REWRITE),
+                ) {
+                    val label = when {
+                        rewriting -> R.string.reply_rewriting
+                        rewrites.isNotEmpty() -> R.string.reply_rewrite_again
+                        else -> R.string.reply_rewrite
+                    }
+                    Text(stringResource(label))
+                }
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    for (turn in RewriteTurn.entries) {
+                        AssistChip(
+                            onClick = { onRewrite(turn) },
+                            enabled = canRewrite,
+                            label = { Text(stringResource(turn.label())) },
+                            modifier = Modifier.testTag(ReplyTipsTags.rewriteTurn(turn)),
+                        )
+                    }
+                }
+            }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(
+                TextButton(
                     onClick = onPaste,
                     modifier = Modifier.testTag(ReplyTipsTags.DRAFT_PASTE),
                 ) {
                     Text(stringResource(R.string.reply_paste))
                 }
                 if (draftText.isNotBlank()) {
-                    Button(
+                    TextButton(
                         onClick = onCopy,
                         modifier = Modifier.testTag(ReplyTipsTags.DRAFT_COPY),
                     ) {
@@ -215,43 +269,34 @@ internal fun CheckMyOwnMessageCard(
                         Text(stringResource(R.string.reply_clear))
                     }
                 }
-                if (draftText.isNotBlank()) {
-                    OutlinedButton(
-                        onClick = onRewrite,
-                        enabled = canRewrite,
-                        modifier = Modifier.testTag(ReplyTipsTags.DRAFT_REWRITE),
-                    ) {
-                        Text(stringResource(if (rewriting) R.string.reply_rewriting else R.string.reply_rewrite))
-                    }
+            }
+            Column(modifier = Modifier.fillMaxWidth().bringIntoViewRequester(results), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (rewriting) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                if (problem != null) {
+                    Text(
+                        text = problem,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.testTag(ReplyTipsTags.DRAFT_PROBLEM).semantics { liveRegion = LiveRegionMode.Polite },
+                    )
+                }
+                rewrites.forEachIndexed { index, rewrite ->
+                    RewriteCard(
+                        index = index,
+                        rewrite = rewrite,
+                        copied = copiedRewrite == index,
+                        onEdit = { onUseRewrite(index) },
+                        onCopy = { onCopyRewrite(index, rewrite.text) },
+                        onCopyAndGoBack = onCopyAndGoBack?.let { back -> { back(index, rewrite.text) } },
+                    )
                 }
             }
-            if (problem != null) {
+            if (draftText.isNotBlank() && rewrites.isEmpty() && !rewriting) {
                 Text(
-                    text = problem,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.testTag(ReplyTipsTags.DRAFT_PROBLEM).semantics { liveRegion = LiveRegionMode.Polite },
+                    text = stringResource(R.string.reply_check_own_private),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-            }
-            rewrites.forEachIndexed { index, rewrite ->
-                OutlinedCard(modifier = Modifier.fillMaxWidth()) {
-                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(text = rewrite.text, style = MaterialTheme.typography.bodyLarge)
-                        rewrite.why?.let {
-                            Text(
-                                text = it,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        TextButton(
-                            onClick = { onUseRewrite(index) },
-                            modifier = Modifier.testTag(ReplyTipsTags.useRewrite(index)),
-                        ) {
-                            Text(stringResource(R.string.reply_use_rewrite))
-                        }
-                    }
-                }
             }
 
             if (tips.isNotEmpty()) {
@@ -282,6 +327,67 @@ internal fun CheckMyOwnMessageCard(
                             onDismiss = { onDismissTip(tip.kind) },
                         )
                     }
+                }
+            }
+        }
+    }
+}
+
+@StringRes
+private fun RewriteTurn.label(): Int = when (this) {
+    RewriteTurn.SHORTER -> R.string.reply_turn_shorter
+    RewriteTurn.FUNNIER -> R.string.reply_turn_funnier
+    RewriteTurn.FLIRTIER -> R.string.reply_turn_flirtier
+    RewriteTurn.DEEPER -> R.string.reply_turn_deeper
+}
+
+@StringRes
+private fun RewriteKind.label(): Int = when (this) {
+    RewriteKind.YOURS -> R.string.reply_kind_yours
+    RewriteKind.THEM -> R.string.reply_kind_them
+    RewriteKind.FRESH -> R.string.reply_kind_fresh
+}
+
+/** One rewrite: what it does with his words, the message, what it's built on, and one tap to take it back to the chat. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun RewriteCard(
+    index: Int,
+    rewrite: ReplySuggestion,
+    copied: Boolean,
+    onEdit: () -> Unit,
+    onCopy: () -> Unit,
+    onCopyAndGoBack: (() -> Unit)?,
+) {
+    OutlinedCard(modifier = Modifier.fillMaxWidth().testTag(ReplyTipsTags.rewrite(index))) {
+        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            rewrite.kind?.let {
+                Text(
+                    text = stringResource(it.label()),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
+            Text(text = rewrite.text, style = MaterialTheme.typography.bodyLarge)
+            rewrite.why?.let {
+                Text(
+                    text = it,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+                val copyText = stringResource(if (copied) R.string.reply_copied else R.string.reply_copy)
+                if (onCopyAndGoBack != null) {
+                    Button(onClick = onCopyAndGoBack, modifier = Modifier.testTag(ReplyTipsTags.rewriteGoBack(index))) {
+                        Text(stringResource(R.string.reply_copy_and_go_back))
+                    }
+                    TextButton(onClick = onCopy, modifier = Modifier.testTag(ReplyTipsTags.copyRewrite(index))) { Text(copyText) }
+                } else {
+                    Button(onClick = onCopy, modifier = Modifier.testTag(ReplyTipsTags.copyRewrite(index))) { Text(copyText) }
+                }
+                TextButton(onClick = onEdit, modifier = Modifier.testTag(ReplyTipsTags.useRewrite(index))) {
+                    Text(stringResource(R.string.reply_use_rewrite))
                 }
             }
         }

@@ -102,7 +102,7 @@ class ReplySpiceTest {
         server.start()
         server.enqueue(MockResponse.Builder().code(200).body(answer(written)).build())
         val service = GeminiService(
-            config = GeminiConfig(baseUrl = server.url("/").toString()),
+            config = GeminiConfig(baseUrl = server.url("/").toString(), olderModel = null),
             keys = object : GeminiKeySource {
                 override suspend fun storedKey(): StoredKey = StoredKey.Present(GeminiApiKey.fromPasted("TEST-ONLY-not-a-real-key-0227")!!)
             },

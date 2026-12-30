@@ -79,6 +79,7 @@ object WelcomeScreenTags {
 enum class HomeIcon(@param:DrawableRes internal val picture: Int) {
     CHAT_CHECK(R.drawable.home_ic_chat_check),
     STYLE(R.drawable.home_ic_style),
+    ABOUT_YOU(R.drawable.home_ic_about_you),
     TOPICS(R.drawable.home_ic_topics),
     IN_TOUCH(R.drawable.home_ic_in_touch),
     DASHBOARD(R.drawable.home_ic_dashboard),

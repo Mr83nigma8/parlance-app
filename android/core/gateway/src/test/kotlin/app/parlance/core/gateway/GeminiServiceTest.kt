@@ -53,8 +53,8 @@ class GeminiServiceTest {
         server.close()
     }
 
-    private fun service(baseUrl: String = server.url("/").toString()) = GeminiService(
-        config = GeminiConfig(baseUrl = baseUrl),
+    private fun service(baseUrl: String = server.url("/").toString(), olderModel: String? = null) = GeminiService(
+        config = GeminiConfig(baseUrl = baseUrl, olderModel = olderModel),
         keys = keys,
         cap = cap,
         // The app's client, minus its HTTPS-only rule: the local stand-in speaks plain HTTP.
@@ -96,7 +96,7 @@ class GeminiServiceTest {
                 }
             }
             putJsonObject("usageMetadata") { put("totalTokenCount", 321) }
-            put("modelVersion", "gemini-4-hydrogen")
+            put("modelVersion", "gemini-helium")
         }.toString()
 
     private fun errorBody(code: Int, status: String, vararg details: JsonObject): String = buildJsonObject {
@@ -129,7 +129,7 @@ class GeminiServiceTest {
 
         val sent = server.takeRequest()
         assertEquals("POST", sent.method)
-        assertEquals("/v1beta/models/gemini-4-hydrogen:generateContent", sent.target)
+        assertEquals("/v1beta/models/gemini-helium:generateContent", sent.target)
         assertEquals(TEST_KEY_TEXT, sent.headers[API_KEY_HEADER])
         assertEquals("application/json; charset=utf-8", sent.headers["Content-Type"])
         val body = sent.body!!.utf8()
@@ -217,6 +217,62 @@ class GeminiServiceTest {
         }
         assertEquals("Only 429 and 503 are retried", cases.size, server.requestCount)
         assertEquals(emptyList<Long>(), pauses)
+    }
+
+    /** Google's newest model can't be tried from CI, so if his key can't use it he must still get ideas. */
+    @Test
+    fun aModelGeminiDoesntTakeFallsBackToTheOneBeforeItAndRemembers() {
+        val service = service(olderModel = "gemini-4-hydrogen")
+        respond(404, errorBody(404, "NOT_FOUND"))
+        respond(200, answer(oneSuggestion))
+        respond(200, answer(oneSuggestion))
+
+        repeat(2) { assertTrue(ask(service) is ReplyOutcome.Suggestions) }
+
+        val newer = "/v1beta/models/gemini-helium:generateContent"
+        val older = "/v1beta/models/gemini-4-hydrogen:generateContent"
+        assertEquals(listOf(newer, older, older), List(3) { server.takeRequest().target })
+        assertEquals("One tap counts once", 2, cap.status().used)
+    }
+
+    @Test
+    fun whenNeitherModelTakesItTheNewerOneIsAskedAgainNextTime() {
+        val service = service(olderModel = "gemini-4-hydrogen")
+        repeat(2) { respond(400, errorBody(400, "INVALID_ARGUMENT")) }
+        assertEquals(ReplyOutcome.NeedsUpdate, ask(service))
+        respond(200, answer(oneSuggestion))
+        assertTrue(ask(service) is ReplyOutcome.Suggestions)
+        assertTrue("gemini-helium" in List(3) { server.takeRequest().target }.last())
+        // A key Google refuses isn't about the model.
+        respond(403, errorBody(403, "PERMISSION_DENIED"))
+        assertEquals(ReplyOutcome.KeyRejected, ask(service))
+        assertEquals(4, server.requestCount)
+    }
+
+    @Test
+    fun aRewriteGetsMoreThoughtAndSaysWhatKindEachOneIs() {
+        respond(
+            200,
+            answer(
+                """{"suggestions":[{"kind":"yours","text":"TEST So you cook, [[PERSON_1]]?","why":"Yours."},""" +
+                    """{"kind":"them","text":"TEST ${"long ".repeat(110)}","why":"Theirs."},{"kind":"other","text":"TEST Short","why":""}]}""",
+            ),
+        )
+        val request = ReplyRequestBuilder.build(
+            chat, ReplyGoal.MAKE_PLANS, ReplyTone.WARM, 3, listOf("Jordan Lee"), draft = "TEST u cook Jordan? " + "word ".repeat(80),
+            about = listOf(AboutNote("TEST Grew up near jordan@example.com, loves chili", "Basics")),
+        )!!
+        val outcome = ask(request = request) as ReplyOutcome.Suggestions
+        assertEquals(listOf(RewriteKind.YOURS, RewriteKind.THEM, null), outcome.suggestions.map { it.kind })
+        assertEquals("TEST So you cook, Jordan?", outcome.suggestions.first().text)
+
+        val body = server.takeRequest().body!!.utf8()
+        val config = Json.parseToJsonElement(body).jsonObject["generationConfig"]!!.jsonObject
+        assertEquals("medium", config["thinkingConfig"]!!.jsonObject["thinkingLevel"]!!.jsonPrimitive.content)
+        assertEquals(8192, config["maxOutputTokens"]!!.jsonPrimitive.int)
+        assertEquals(ReplyPrompt.suggestionsSchema(3, withKinds = true), config["responseFormat"]!!.jsonObject["text"]!!.jsonObject["schema"])
+        assertTrue("<about-testnonce>" in body && "loves chili" in body)
+        assertFalse("Contact details in his notes are hidden too", "jordan@example.com" in body)
     }
 
     @Test
@@ -361,7 +417,7 @@ class GeminiServiceTest {
         assertEquals(KeyTestResult.Works, runBlocking { service().testKey() })
 
         val sent = server.takeRequest()
-        assertEquals("/v1beta/models/gemini-4-hydrogen:generateContent", sent.target)
+        assertEquals("/v1beta/models/gemini-helium:generateContent", sent.target)
         assertEquals(TEST_KEY_TEXT, sent.headers[API_KEY_HEADER])
         val json = Json.parseToJsonElement(sent.body!!.utf8()).jsonObject
         assertNull("No conversation and no rules", json["systemInstruction"])
@@ -397,7 +453,7 @@ class GeminiServiceTest {
         assertFalse(client.followRedirects)
         assertFalse(client.followSslRedirects)
         assertEquals("https://generativelanguage.googleapis.com/", GeminiConfig.DEFAULT.baseUrl)
-        assertEquals("gemini-4-hydrogen", GeminiConfig.DEFAULT.model)
+        assertEquals("gemini-helium", GeminiConfig.DEFAULT.model)
     }
 
     @Test

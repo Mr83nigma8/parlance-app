@@ -115,8 +115,12 @@ internal class ModelSuggestionsDto(
     val learnedFacts: List<ModelLearnedFactDto> = emptyList(),
 )
 
+/** Something the owner noted about himself, as it's quoted to Gemini. */
 @Serializable
-internal class ModelSuggestionDto(val text: String, val why: String? = null)
+internal class AboutNoteDto(val text: String, val about: String? = null)
+
+@Serializable
+internal class ModelSuggestionDto(val text: String, val why: String? = null, val kind: String? = null)
 
 @Serializable
 internal class ModelLearnedFactDto(val category: String, val text: String)

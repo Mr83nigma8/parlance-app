@@ -2,6 +2,8 @@ package app.parlance.feature.dates
 
 import android.os.Looper
 import androidx.sqlite.driver.AndroidSQLiteDriver
+import app.parlance.core.gateway.AboutNote
+import app.parlance.core.gateway.AboutUser
 import app.parlance.core.gateway.DateIdeaMaker
 import app.parlance.core.gateway.DateIdeaOutcome
 import app.parlance.core.gateway.DateIdeaRequest
@@ -48,7 +50,7 @@ internal class DatesTestWorld : AutoCloseable {
     var answer: DateIdeaOutcome = DateIdeaOutcome.Suggested(listOf(PersonalDateIdea("TEST Climb a wall", "TEST They climb.", "climbing gym")))
 
     fun start(source: ConnectionVault = vault): DatesViewModel {
-        val model = DatesViewModel(source, store, DateIdeaMaker { asked += it; answer })
+        val model = DatesViewModel(source, store, DateIdeaMaker { asked += it; answer }, AboutUser { listOf(AboutNote("TEST likes jazz")) })
         settle { !model.loading && (model.people != null || model.peopleFailed) }
         return model
     }
