@@ -1539,7 +1539,7 @@ private fun Results(
                 onCopy = onCopy,
                 onCopyAndGoBack = onCopyAndGoBack,
                 onEditIdea = onEditIdea,
-                inKeyboardToo = state.tucked && state.keyboardReadiness != KeyboardReadiness.TURNED_OFF,
+                tucked = state.tucked,
                 onUseWithKeyboard = onUseWithKeyboard,
                 onOpenKeyboardList = onOpenKeyboardList,
                 onOpenSettings = onOpenSettings,
@@ -1628,7 +1628,7 @@ private fun SuggestionList(
     onCopy: (Int, String) -> Unit,
     onCopyAndGoBack: ((Int, String) -> Unit)?,
     onEditIdea: (Int) -> Unit,
-    inKeyboardToo: Boolean,
+    tucked: Boolean,
     onUseWithKeyboard: (Int) -> Unit,
     onOpenKeyboardList: () -> Unit,
     onOpenSettings: () -> Unit,
@@ -1646,14 +1646,17 @@ private fun SuggestionList(
                 onCopy = { onCopy(index, suggestion.text) },
                 onCopyAndGoBack = onCopyAndGoBack?.let { back -> { back(index, suggestion.text) } },
                 onEdit = { onEditIdea(index) },
-                onUseWithKeyboard = { onUseWithKeyboard(index) },
+                // Ideas that came by themselves for a chat all wait in the keyboard already.
+                onUseWithKeyboard = { onUseWithKeyboard(index) }.takeUnless { tucked && onCopyAndGoBack != null },
                 onOpenKeyboardList = onOpenKeyboardList,
                 onOpenSettings = onOpenSettings,
                 onDismissTip = { kind -> onDismissSuggestionTip(index, kind) },
             )
         }
         Text(
-            text = stringResource(if (inKeyboardToo) R.string.reply_never_sends_keyboard else R.string.reply_never_sends),
+            text = stringResource(
+                if (tucked && keyboardReadiness != KeyboardReadiness.TURNED_OFF) R.string.reply_never_sends_keyboard else R.string.reply_never_sends,
+            ),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -1672,7 +1675,7 @@ private fun SuggestionCard(
     onCopy: () -> Unit,
     onCopyAndGoBack: (() -> Unit)?,
     onEdit: () -> Unit,
-    onUseWithKeyboard: () -> Unit,
+    onUseWithKeyboard: (() -> Unit)?,
     onOpenKeyboardList: () -> Unit,
     onOpenSettings: () -> Unit,
     onDismissTip: (ReplyTipKind) -> Unit,
@@ -1705,21 +1708,23 @@ private fun SuggestionCard(
             } else {
                 Button(onClick = onCopy, modifier = Modifier.fillMaxWidth().testTag(ReplyScreenTags.copy(index))) { Text(copyText) }
             }
-            // One gold button per idea; the rest are quieter, so three ideas fit where one and a half did.
+            // One gold button per idea; the rest are quieter and fit on one line of the cover screen.
             FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (onCopyAndGoBack != null) {
                     TextButton(onClick = onCopy, modifier = Modifier.testTag(ReplyScreenTags.copy(index))) { Text(copyText) }
                 }
-                TextButton(onClick = onUseWithKeyboard, modifier = Modifier.testTag(ReplyScreenTags.useWithKeyboard(index))) {
-                    Text(stringResource(if (savedForKeyboard) R.string.reply_keyboard_ready else R.string.reply_use_with_keyboard))
+                TextButton(onClick = onEdit, modifier = Modifier.testTag(ReplyScreenTags.edit(index))) {
+                    Text(stringResource(R.string.reply_use_rewrite))
                 }
                 if (why != null) {
                     TextButton(onClick = { showWhy = !showWhy }, modifier = Modifier.testTag(ReplyScreenTags.why(index))) {
                         Text(stringResource(if (showWhy) R.string.reply_why_hide else R.string.reply_why_show))
                     }
                 }
-                TextButton(onClick = onEdit, modifier = Modifier.testTag(ReplyScreenTags.edit(index))) {
-                    Text(stringResource(R.string.reply_use_rewrite))
+                if (onUseWithKeyboard != null) {
+                    TextButton(onClick = onUseWithKeyboard, modifier = Modifier.testTag(ReplyScreenTags.useWithKeyboard(index))) {
+                        Text(stringResource(if (savedForKeyboard) R.string.reply_keyboard_ready else R.string.reply_use_with_keyboard))
+                    }
                 }
             }
             if (savedForKeyboard) {
