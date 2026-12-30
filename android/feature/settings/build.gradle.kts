@@ -29,6 +29,8 @@ dependencies {
     implementation(project(":feature:keyboard"))
     // Parlance Assist: the bubble, and whether screen reading and "Appear on top" are allowed.
     implementation(project(":feature:assist"))
+    // Opens ChatGPT's sign-in page from the screen he's on.
+    implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.navigation3.runtime)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.lifecycle.viewmodel.core)

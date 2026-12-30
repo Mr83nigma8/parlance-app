@@ -146,7 +146,8 @@ fun OpenSettingsButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
 
 /**
  * Settings: paste the Gemini API key once (stored encrypted on the phone), test it, replace or
- * remove it; sign in with ChatGPT and choose who writes the replies; set the daily request limit; turn on Parlance Keyboard and choose the main keyboard it
+ * remove it; sign in with ChatGPT and choose who writes the replies; set the daily request limit; turn
+ * on Parlance Keyboard and choose the main keyboard it
  * switches back to; turn Parlance's bubble on or off and see whether screen reading and "Appear on
  * top" are allowed, with the steps to allow them; and read how Parlance's AI handles privacy.
  *

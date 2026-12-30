@@ -105,7 +105,7 @@ class PhoneCheckTest {
         val signIn = checkNotNull(find("Sign in with ChatGPT")) { "No way to sign in with ChatGPT." }
         shot("writer")
         tap(signIn)
-        val opened = device.wait(Until.gone(By.pkg(APP)), 30_000) == true
+        val opened = device.wait(Until.hasObject(By.pkg(BROWSER)), 30_000) == true
         Thread.sleep(8_000)
         shot("writer-chatgpt-page")
         say("ChatGPT's page opened: $opened")

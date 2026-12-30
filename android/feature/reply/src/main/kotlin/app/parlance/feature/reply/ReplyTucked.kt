@@ -102,7 +102,8 @@ private const val PROFILE_LINES = 3
 private enum class StylePart { GOAL, TONE, SPICE, WRITER }
 
 /**
- * Goal, tone, spice and, once there's a choice, who writes on one line, each opening its own choices, instead of three long lists. Changing
+ * Goal, tone, spice and, once there's a choice, who writes, all on one line, each opening its own choices,
+ * instead of long lists. Changing
  * one marks the ideas as out of date, with **Refresh ideas** right below.
  */
 @OptIn(ExperimentalLayoutApi::class)
