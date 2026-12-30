@@ -94,6 +94,14 @@ class ChatGptSignInTest {
     }
 
     @Test
+    fun anAnswerFromAnotherServiceIsntUsed() {
+        openAi.answeredBy = "https://auth.example.com"
+        assertEquals(ChatGptProblem.NEEDS_UPDATE, signIn())
+        assertTrue("The code went nowhere", openAi.forms.isEmpty())
+        assertNull(store.saved)
+    }
+
+    @Test
     fun sayingNoOrHavingNoBrowserChangesNothing() {
         assertEquals(ChatGptProblem.NOT_SIGNED_IN, signIn(openAi.declines))
         assertEquals(ChatGptProblem.NOT_SIGNED_IN, signIn { false })

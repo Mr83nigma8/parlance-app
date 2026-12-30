@@ -106,14 +106,15 @@ grep -q "^OK (" "$out/logic.txt" || status=1
 # What OpenAI itself answers to the request Parlance makes. Nobody signs in, and it may well turn a
 # computer in the cloud away, so this is only to look at.
 echo "== OpenAI's own sign-in"
-curl -s -m 20 https://auth.openai.com/.well-known/openid-configuration | head -c 1800 || true
-echo
-page="$(python3 -I "$here/openai_page.py")"
-curl -s -m 20 -o /dev/null -w '%{http_code} %{redirect_url}\n' "$page" | cut -c1-400 || true
-adb shell "am start -W -a android.intent.action.VIEW -d '$page' com.android.chrome" > /dev/null 2>&1 || true
-sleep 20
-adb shell screencap -p /data/local/tmp/check/00-openai.png || true
-adb shell am force-stop com.android.chrome || true
+curl -s -m 20 https://auth.openai.com/.well-known/openid-configuration > "$work/openai.json" || true
+grep -E 'issuer|_endpoint"|jwks_uri|code_challenge|S256' "$work/openai.json" || true
+if page="$(python3 -I "$here/openai_page.py" "$work/openai.json")"; then
+  curl -s -m 20 -o /dev/null -w '%{http_code} %{redirect_url}\n' "$page" | cut -c1-400 || true
+  adb shell "am start -W -a android.intent.action.VIEW -d '$page' com.android.chrome" > /dev/null 2>&1 || true
+  sleep 20
+  adb shell screencap -p /data/local/tmp/check/00-openai.png || true
+  adb shell am force-stop com.android.chrome || true
+fi
 
 timeout 2100 adb shell am instrument -w -r -e class app.parlance.phonecheck.PhoneCheckTest "$runner" > "$out/results.txt" 2>&1 || status=1
 adb pull /data/local/tmp/check "$out/pictures" > /dev/null 2>&1 || true

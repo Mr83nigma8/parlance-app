@@ -135,7 +135,7 @@ class Fake(http.server.BaseHTTPRequestHandler):
             asked = dict(urllib.parse.parse_qsl(query))
             print("ChatGPT's page was opened with", sorted(asked), flush=True)
             signing.update(nonce=asked["nonce"], challenge=asked["code_challenge"])
-            back = asked["redirect_uri"] + "?" + urllib.parse.urlencode({"code": "test-code", "state": asked["state"], "client_id": "oaiapp_check", "scope": asked["scope"]})
+            back = asked["redirect_uri"] + "?" + urllib.parse.urlencode({"code": "test-code", "state": asked["state"], "client_id": "oaiapp_check", "scope": asked["scope"], "iss": SITE})
             no = asked["redirect_uri"] + "?" + urllib.parse.urlencode({"error": "access_denied", "state": asked["state"]})
             self.reply(
                 '<!doctype html><meta name="viewport" content="width=device-width"><body style="font:22px sans-serif;margin:15vh 24px">'

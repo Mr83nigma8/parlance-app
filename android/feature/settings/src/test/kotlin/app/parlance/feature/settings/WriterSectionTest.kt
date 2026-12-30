@@ -93,8 +93,11 @@ class WriterSectionTest {
         "gpt-9.2-sol",
     )
 
-    private fun show() = composeRule.setContent {
-        ParlanceTheme { Column(Modifier.verticalScroll(rememberScrollState())) { WriterSection(WriterViewModel(chatGpt, choice)) } }
+    private fun show() {
+        val model = WriterViewModel(chatGpt, choice)
+        composeRule.setContent {
+            ParlanceTheme { Column(Modifier.verticalScroll(rememberScrollState())) { WriterSection(model) } }
+        }
     }
 
     private fun node(tag: String) = composeRule.onNodeWithTag(tag)
@@ -187,17 +190,18 @@ class WriterSectionTest {
         shadowOf(Looper.getMainLooper()).idle()
         composeRule.waitForIdle()
 
+        // The newest first.
+        val back = shadowOf(activity).nextStartedActivity
+        assertEquals(activity.javaClass.name, back.component!!.className)
+        assertEquals(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP, back.flags)
+        assertNull("Nothing personal goes along", back.extras)
+
         val opened = shadowOf(activity).nextStartedActivity
         assertEquals(Intent.ACTION_VIEW, opened.action)
         assertEquals(Uri.parse("https://auth.example.com/authorize?state=TEST"), opened.data)
         assertEquals("Not the ChatGPT app", "com.example.browser", opened.`package`)
         assertTrue("A tab over Parlance", opened.hasExtra("android.support.customtabs.extra.SESSION"))
         assertEquals(SignInService::class.java.name, shadowOf(app).nextStartedService.component!!.className)
-
-        val back = shadowOf(activity).nextStartedActivity
-        assertEquals(activity.javaClass.name, back.component!!.className)
-        assertEquals(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP, back.flags)
-        assertNull("Nothing personal goes along", back.extras)
         assertFalse("test@example.com" in ready.toString())
     }
 }

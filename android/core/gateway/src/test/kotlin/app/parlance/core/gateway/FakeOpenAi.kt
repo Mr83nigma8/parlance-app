@@ -40,6 +40,7 @@ internal class FakeOpenAi : AutoCloseable {
 
     var scopes = "openid profile email offline_access resource.invoke chatgpt.tokens.use.direct"
     var issuerInDocument = address
+    var answeredBy = address
     var tokenAddress = "$address/token"
     var claims: (MutableMap<String, Any>) -> Unit = {}
     var signsWith: KeyPair = signing
@@ -142,7 +143,10 @@ internal class FakeOpenAi : AutoCloseable {
     val allows: (URI) -> Boolean = { page ->
         val said = fields(page.rawQuery)
         pages += said
-        browse(said.getValue("redirect_uri"), "code" to "test-code", "state" to said.getValue("state"), "scope" to scopes, "client_id" to "oaiapp_test")
+        browse(
+            said.getValue("redirect_uri"),
+            "code" to "test-code", "state" to said.getValue("state"), "scope" to scopes, "client_id" to "oaiapp_test", "iss" to answeredBy,
+        )
         true
     }
 

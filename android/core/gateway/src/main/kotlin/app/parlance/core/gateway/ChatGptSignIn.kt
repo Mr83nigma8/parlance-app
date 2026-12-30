@@ -93,7 +93,7 @@ internal class ChatGptSignIn(
         val state = secret()
         val nonce = secret()
         val verifier = secret()
-        PhoneOnlyAddress(state, before?.clientId).use { address ->
+        PhoneOnlyAddress(state, before?.clientId, config.issuer).use { address ->
             val page = authorizePage(provider, before, address.redirect, state, nonce, verifier)
             if (!open(page)) return@use SignInResult.Failed(ChatGptProblem.NOT_SIGNED_IN)
             val answer = withTimeoutOrNull(WAIT_MILLIS) { address.answer() } ?: return@use SignInResult.Failed(ChatGptProblem.NOT_SIGNED_IN)
@@ -344,9 +344,10 @@ internal sealed interface BrowserAnswer {
 /**
  * The address the browser returns to: a tiny server on this phone's own 127.0.0.1, which nothing outside the
  * phone can reach, open only while he signs in. It answers one path, and only for the attempt that knows
- * [state], so another app on the phone can't slip in an answer of its own.
+ * [state], so another app on the phone can't slip in an answer of its own. OpenAI also says that it's
+ * [issuer] who answers.
  */
-internal class PhoneOnlyAddress(private val state: String, private val savedClientId: String?) : Closeable {
+internal class PhoneOnlyAddress(private val state: String, private val savedClientId: String?, private val issuer: String) : Closeable {
     private val server: ServerSocket = listOf(USUAL_PORT, ANY_PORT).firstNotNullOfOrNull(::openOn) ?: throw IOException("No free port")
     private val host = "127.0.0.1:${server.localPort}"
     private val heard = CompletableDeferred<BrowserAnswer>()
@@ -410,6 +411,7 @@ internal class PhoneOnlyAddress(private val state: String, private val savedClie
     }
 
     private fun read(said: Map<String, List<String>>): BrowserAnswer {
+        if (said["iss"]?.any { it != issuer } == true) return BrowserAnswer.Unusable
         said["error"]?.let { return if (it.singleOrNull() == "access_denied") BrowserAnswer.Declined else BrowserAnswer.Unusable }
         val code = said["code"]?.singleOrNull()?.takeIf { it.isNotEmpty() } ?: return BrowserAnswer.Unusable
         val issued = said["client_id"]

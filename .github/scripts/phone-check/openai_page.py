@@ -1,13 +1,18 @@
-"""Prints the address of OpenAI's sign-in page with what Parlance asks for (ChatGptSignIn.kt), for a throwaway attempt."""
+"""Prints the address of OpenAI's sign-in page with what Parlance asks for (ChatGptSignIn.kt), for a throwaway attempt.
+
+The page's place comes from OpenAI's discovery document, given as a file, as in the app.
+"""
 import base64
 import hashlib
+import json
 import secrets
+import sys
 import urllib.parse
 import uuid
 
 verifier = secrets.token_urlsafe(32)
 challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
-print("https://auth.openai.com/oauth/authorize?" + urllib.parse.urlencode({
+print(json.load(open(sys.argv[1]))["authorization_endpoint"] + "?" + urllib.parse.urlencode({
     "client_id": "dynamic_agent_client",
     "response_type": "code",
     "redirect_uri": "http://127.0.0.1:1455/auth/callback",
