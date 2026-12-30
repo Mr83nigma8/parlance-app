@@ -36,7 +36,7 @@ import kotlinx.serialization.Serializable
  * Goes up by one with every new list in [WhatsNew]. After an update the home screen points to the list
  * until he has opened it or put it away.
  */
-const val NEWS_NUMBER = 2
+const val NEWS_NUMBER = 3
 
 /** Navigation 3 route for What's new. Carries no personal data. */
 @Serializable
@@ -59,6 +59,17 @@ internal object WhatsNew {
     const val DATE = "December 30"
 
     val items = listOf(
+        NewsItem(
+            title = "ChatGPT can write your replies",
+            text = "In Settings, under Who writes your replies, tap \"Sign in with ChatGPT\" and allow it. It uses the plan you already pay for, with no extra bill. Gemini still reads your screenshots, recordings and profiles.",
+            target = HelpTarget.SETTINGS,
+            buttons = listOf(HelpButtonRef("settings", "Sign in with ChatGPT")),
+        ),
+        NewsItem(
+            title = "Switch whenever you like",
+            text = "Then tap \"ChatGPT\" or \"Gemini\" above your ideas and the other one writes new ones, so you can compare. If ChatGPT can't right now, Gemini steps in and says why.",
+            buttons = listOf(HelpButtonRef("reply", "ChatGPT"), HelpButtonRef("reply", "Gemini")),
+        ),
         NewsItem(
             title = "Rewrites that get them",
             text = "Under Say it in your words, type a message or just the idea and tap \"Rewrite with Gemini\". You get three real takes on it, built on their profile and the chat: close to yours, made for them, and fresh.",

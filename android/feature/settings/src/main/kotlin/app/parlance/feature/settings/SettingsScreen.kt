@@ -146,7 +146,7 @@ fun OpenSettingsButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
 
 /**
  * Settings: paste the Gemini API key once (stored encrypted on the phone), test it, replace or
- * remove it; set the daily request limit; turn on Parlance Keyboard and choose the main keyboard it
+ * remove it; sign in with ChatGPT and choose who writes the replies; set the daily request limit; turn on Parlance Keyboard and choose the main keyboard it
  * switches back to; turn Parlance's bubble on or off and see whether screen reading and "Appear on
  * top" are allowed, with the steps to allow them; and read how Parlance's AI handles privacy.
  *
@@ -159,6 +159,7 @@ fun SettingsScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: SettingsViewModel = hiltViewModel(),
+    writer: @Composable () -> Unit = { WriterSection() },
 ) {
     val context = LocalContext.current
     // Back from the phone's keyboard list or its accessibility or "Appear on top" settings: check again.
@@ -199,6 +200,7 @@ fun SettingsScreen(
             onCancelUsernameEdit = viewModel::onCancelUsernameEdit,
             onRemoveUsername = viewModel::onRemoveUsername,
         ),
+        writer = writer,
         paneLayout = currentPaneLayout(),
         modifier = modifier,
     )
@@ -240,6 +242,7 @@ private class SettingsActions(
 private fun SettingsContent(
     state: SettingsUiState,
     actions: SettingsActions,
+    writer: @Composable () -> Unit,
     paneLayout: PaneLayout,
     modifier: Modifier = Modifier,
 ) {
@@ -254,7 +257,12 @@ private fun SettingsContent(
             secondPaneModifier = Modifier.testTag(SettingsScreenTags.USAGE_PANE),
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
             spacing = 24.dp,
-            first = { KeySection(state, actions) },
+            first = {
+                Column(verticalArrangement = Arrangement.spacedBy(24.dp)) {
+                    KeySection(state, actions)
+                    writer()
+                }
+            },
             second = {
                 Column(verticalArrangement = Arrangement.spacedBy(24.dp)) {
                     LimitSection(state, actions)
@@ -740,6 +748,7 @@ private fun PrivacySection() {
         Text(stringResource(R.string.settings_privacy_sending), style = MaterialTheme.typography.bodyMedium)
         Text(stringResource(R.string.settings_privacy_screenshots), style = MaterialTheme.typography.bodyMedium)
         Text(stringResource(R.string.settings_privacy_paid_tier), style = MaterialTheme.typography.bodyMedium)
+        Text(stringResource(R.string.settings_privacy_chatgpt), style = MaterialTheme.typography.bodyMedium)
         Text(
             text = stringResource(R.string.settings_privacy_billing),
             style = MaterialTheme.typography.bodyMedium,

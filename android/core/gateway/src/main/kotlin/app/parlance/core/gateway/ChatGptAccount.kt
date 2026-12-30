@@ -94,6 +94,31 @@ sealed interface ChatGptState {
     }
 }
 
+/** His ChatGPT connection, as Settings uses it. */
+interface ChatGptConnect {
+    val state: StateFlow<ChatGptState>
+
+    /** Looks up what's saved. */
+    suspend fun refresh()
+
+    /**
+     * Signs him in through the browser. He may come back without finishing: [cancel] then stops waiting.
+     *
+     * @param open shows OpenAI's page, false when there's no browser.
+     * @param answered the browser is done, so Parlance can come to the front again.
+     * @param done gets null when it worked.
+     */
+    fun signIn(open: suspend (URI) -> Boolean, answered: suspend () -> Unit, done: (ChatGptProblem?) -> Unit)
+
+    fun cancel()
+
+    /** Another of his plan's models writes from now on. */
+    suspend fun choose(model: ChatGptModel)
+
+    /** Ends Parlance's access at OpenAI, as far as it can be reached, and forgets everything here. */
+    suspend fun disconnect()
+}
+
 /** Why something with ChatGPT didn't work. */
 enum class ChatGptProblem {
     /** He closed the page or said no. */
@@ -152,15 +177,14 @@ class ChatGptAccount internal constructor(
     private val api: ChatGptApi,
     private val signIn: ChatGptSignIn,
     private val now: () -> Long = System::currentTimeMillis,
-) {
+) : ChatGptConnect {
     private val current = MutableStateFlow<ChatGptState>(ChatGptState.Loading)
-    val state: StateFlow<ChatGptState> = current.asStateFlow()
+    override val state: StateFlow<ChatGptState> = current.asStateFlow()
 
     private val renewing = Mutex()
     private var job: Job? = null
 
-    /** Looks up what's saved. The last known state stays when it can't be read right now. */
-    suspend fun refresh() {
+    override suspend fun refresh() {
         if (current.value == ChatGptState.SigningIn) return
         current.value = stateOf(readOrNull())
     }
@@ -180,14 +204,7 @@ class ChatGptAccount internal constructor(
         null
     }
 
-    /**
-     * Signs him in through the browser. He may come back without finishing: [cancel] then stops waiting.
-     *
-     * @param open shows OpenAI's page, false when there's no browser.
-     * @param answered the browser is done, so Parlance can come to the front again.
-     * @param done gets null when it worked.
-     */
-    fun signIn(open: (URI) -> Boolean, answered: () -> Unit = {}, done: (ChatGptProblem?) -> Unit) {
+    override fun signIn(open: suspend (URI) -> Boolean, answered: suspend () -> Unit, done: (ChatGptProblem?) -> Unit) {
         val before = job
         job = scope.launch {
             // The last attempt lets go of its address and its state first.
@@ -202,7 +219,7 @@ class ChatGptAccount internal constructor(
         }
     }
 
-    private suspend fun signInNow(open: (URI) -> Boolean, answered: () -> Unit): ChatGptProblem? {
+    private suspend fun signInNow(open: suspend (URI) -> Boolean, answered: suspend () -> Unit): ChatGptProblem? {
         val before = readOrNull()?.takeIf { it.clientId != null }
         val result = signIn.run(before, open, answered)
         val signedIn = when (result) {
@@ -222,8 +239,7 @@ class ChatGptAccount internal constructor(
         }
     }
 
-    /** He came back without signing in. */
-    fun cancel() {
+    override fun cancel() {
         job?.cancel()
         job = null
     }
@@ -236,14 +252,12 @@ class ChatGptAccount internal constructor(
         return true
     }
 
-    /** Another of his plan's models writes from now on. */
-    suspend fun choose(model: ChatGptModel) {
+    override suspend fun choose(model: ChatGptModel) {
         renewing.withLock { readOrNull()?.let { store.save(it.with(model = model.slug)) } }
         refresh()
     }
 
-    /** Ends Parlance's access at OpenAI, as far as it can be reached, and forgets everything here. */
-    suspend fun disconnect() {
+    override suspend fun disconnect() {
         cancel()
         renewing.withLock {
             val saved = readOrNull()

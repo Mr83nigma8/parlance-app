@@ -50,7 +50,7 @@ class UsernamesSettingsTest {
         )
         composeRule.setContent {
             ParlanceTheme {
-                SettingsScreen(onBack = {}, viewModel = viewModel)
+                SettingsScreen(onBack = {}, viewModel = viewModel, writer = {})
             }
         }
         return viewModel

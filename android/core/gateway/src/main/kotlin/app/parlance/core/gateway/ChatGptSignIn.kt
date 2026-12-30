@@ -88,7 +88,7 @@ internal class ChatGptSignIn(
      * @param before the connection to renew, for the same account, or null for a new one.
      * @param answered the browser has come back with an answer, so Parlance can come to the front again.
      */
-    suspend fun run(before: ChatGptConnection?, open: (URI) -> Boolean, answered: () -> Unit = {}): SignInResult = try {
+    suspend fun run(before: ChatGptConnection?, open: suspend (URI) -> Boolean, answered: suspend () -> Unit): SignInResult = try {
         val provider = provider()
         val state = secret()
         val nonce = secret()

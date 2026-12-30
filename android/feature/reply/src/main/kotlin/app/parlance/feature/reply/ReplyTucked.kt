@@ -32,6 +32,7 @@ import app.parlance.core.gateway.ReplyGoal
 import app.parlance.core.gateway.ReplySpice
 import app.parlance.core.gateway.ReplyTone
 import app.parlance.core.gateway.Speaker
+import app.parlance.core.gateway.Writer
 import app.parlance.core.gateway.takesSpice
 
 /**
@@ -98,10 +99,10 @@ internal fun ChatCard(state: ReplyUiState, onShowAll: () -> Unit) {
 
 private const val PROFILE_LINES = 3
 
-private enum class StylePart { GOAL, TONE, SPICE }
+private enum class StylePart { GOAL, TONE, SPICE, WRITER }
 
 /**
- * Goal, tone and spice on one line, each opening its own choices, instead of three long lists. Changing
+ * Goal, tone, spice and, once there's a choice, who writes on one line, each opening its own choices, instead of three long lists. Changing
  * one marks the ideas as out of date, with **Refresh ideas** right below.
  */
 @OptIn(ExperimentalLayoutApi::class)
@@ -112,6 +113,7 @@ internal fun StyleBar(
     onToneChange: (ReplyTone) -> Unit,
     onCustomToneChange: (String) -> Unit,
     onSpiceChange: (ReplySpice) -> Unit,
+    onWriterChange: (Writer) -> Unit,
 ) {
     var open by rememberSaveable { mutableStateOf<StylePart?>(null) }
     Column(modifier = Modifier.fillMaxWidth().testTag(ReplyScreenTags.STYLE_BAR), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -128,6 +130,7 @@ internal fun StyleBar(
             if (state.goal.takesSpice) {
                 pill(StylePart.SPICE, stringResource(R.string.reply_style_spice, stringResource(state.spice.labelRes())))
             }
+            if (state.canChooseWriter) pill(StylePart.WRITER, state.writer.displayName())
         }
         if (state.sameAsLastTime) {
             Text(
@@ -149,6 +152,7 @@ internal fun StyleBar(
                 },
             )
             StylePart.SPICE -> if (state.goal.takesSpice) Spice(state, onSpiceChange)
+            StylePart.WRITER -> if (state.canChooseWriter) WriterChoices(state.writer) { onWriterChange(it); open = null }
             null -> Unit
         }
         if (state.tone == ReplyTone.CUSTOM) CustomTone(state.customTone, onCustomToneChange)

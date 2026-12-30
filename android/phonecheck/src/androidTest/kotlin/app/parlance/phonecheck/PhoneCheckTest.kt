@@ -92,6 +92,31 @@ class PhoneCheckTest {
         checkNotNull(find("Laughs at his own puns")) { "The notes are gone after closing Parlance." }
     }
 
+    /**
+     * OpenAI's real sign-in page opens over Parlance with what Parlance asks for, and Back returns to it.
+     * Nobody signs in, and no website is told who this is. OpenAI may not answer a computer in the cloud:
+     * then Parlance has to say so.
+     */
+    @Test
+    fun a_chatGptsOwnPageOpens() {
+        openParlance()
+        tap(see(By.pkg(APP).desc("Settings")))
+        see(By.text("Gemini API key"), 20_000)
+        val signIn = checkNotNull(find("Sign in with ChatGPT")) { "No way to sign in with ChatGPT." }
+        shot("writer")
+        tap(signIn)
+        val opened = device.wait(Until.gone(By.pkg(APP)), 30_000) == true
+        Thread.sleep(8_000)
+        shot("writer-chatgpt-page")
+        say("ChatGPT's page opened: $opened")
+        if (opened) device.pressBack()
+        val waiting = device.wait(Until.hasObject(By.pkg(APP).textStartsWith("Finish on ChatGPT")), 15_000) == true
+        shot("writer-back")
+        if (waiting) tapText("Cancel") else checkNotNull(device.findObject(By.textStartsWith("Couldn't reach ChatGPT"))) { "Parlance neither waits nor says why." }
+        checkNotNull(find("Sign in with ChatGPT")) { "He can't try again." }
+        device.pressBack()
+    }
+
     /** Settings opens, and takes a key that Gemini's stand-in accepts. */
     @Test
     fun a_takesAKey() {

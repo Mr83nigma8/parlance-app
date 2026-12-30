@@ -82,7 +82,7 @@ class LargeTextAccessibilityTest {
                         pixelsPerDp = density
                     }
                     key(scale) {
-                        SettingsScreen(onBack = {}, viewModel = model)
+                        SettingsScreen(onBack = {}, viewModel = model, writer = {})
                     }
                 }
             }

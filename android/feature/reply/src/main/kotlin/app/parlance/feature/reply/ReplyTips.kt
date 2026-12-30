@@ -38,10 +38,12 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import app.parlance.core.gateway.ChatGptProblem
 import app.parlance.core.gateway.ReplySuggestion
 import app.parlance.core.gateway.RewriteKind
 import app.parlance.core.gateway.RewriteTurn
 import app.parlance.core.gateway.Speaker
+import app.parlance.core.gateway.Writer
 import app.parlance.core.replycheck.MessageSender
 import app.parlance.core.replycheck.RecentMessage
 import app.parlance.core.replycheck.ReplyChecker
@@ -162,8 +164,8 @@ internal fun SuggestionTipsSection(
 /**
  * His own message, or just an idea for one (issue #188; made to use the profile on the owner's request,
  * 2026-12-30). Runs `:core:replycheck` locally as he types. What he types is never saved, and goes to
- * Gemini only when he taps Rewrite with Gemini or a way it should go. [onCopyAndGoBack] is null when
- * there's no chat to go back to.
+ * [writer] only when he taps Rewrite or a way it should go. [onCopyAndGoBack] is null when there's no chat
+ * to go back to. [insteadOf]: ChatGPT couldn't, so Gemini did the [rewrites].
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -181,6 +183,9 @@ internal fun CheckMyOwnMessageCard(
     rewrites: List<ReplySuggestion>,
     copiedRewrite: Int?,
     problem: String?,
+    writer: Writer,
+    insteadOf: ChatGptProblem?,
+    onOpenSettings: () -> Unit,
     onRewrite: (RewriteTurn?) -> Unit,
     onUseRewrite: (Int) -> Unit,
     onCopyRewrite: (Int, String) -> Unit,
@@ -211,7 +216,7 @@ internal fun CheckMyOwnMessageCard(
                 modifier = Modifier.semantics { heading() },
             )
             Text(
-                text = stringResource(R.string.reply_check_own_note),
+                text = stringResource(R.string.reply_check_own_note, writer.displayName()),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -233,6 +238,7 @@ internal fun CheckMyOwnMessageCard(
                     val label = when {
                         rewriting -> R.string.reply_rewriting
                         rewrites.isNotEmpty() -> R.string.reply_rewrite_again
+                        writer == Writer.CHATGPT -> R.string.reply_rewrite_chatgpt
                         else -> R.string.reply_rewrite
                     }
                     Text(stringResource(label))
@@ -280,6 +286,7 @@ internal fun CheckMyOwnMessageCard(
                         modifier = Modifier.testTag(ReplyTipsTags.DRAFT_PROBLEM).semantics { liveRegion = LiveRegionMode.Polite },
                     )
                 }
+                if (insteadOf != null) GeminiInstead(insteadOf, onOpenSettings)
                 rewrites.forEachIndexed { index, rewrite ->
                     RewriteCard(
                         index = index,
@@ -293,7 +300,7 @@ internal fun CheckMyOwnMessageCard(
             }
             if (draftText.isNotBlank() && rewrites.isEmpty() && !rewriting) {
                 Text(
-                    text = stringResource(R.string.reply_check_own_private),
+                    text = stringResource(R.string.reply_check_own_private, writer.displayName()),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

@@ -49,7 +49,7 @@
     <!-- Choices. -->
     <string name="about_you_use">Use these in ideas</string>
     <string name="about_you_use_note">Off keeps your notes here without using them.</string>
-    <string name="about_you_private">Your notes are stored encrypted on your phone. They go to Gemini only along with something you ask for, the way your chats do, with phone numbers, email addresses and links hidden.</string>
+    <string name="about_you_private">Your notes are stored encrypted on your phone. They go to Gemini, or to ChatGPT if it writes your replies, only along with something you ask for, the way your chats do, with phone numbers, email addresses and links hidden.</string>
     <string name="about_you_delete">Delete everything about me</string>
     <string name="about_you_delete_title">Delete everything about you?</string>
     <string name="about_you_delete_text">Your notes are deleted from this phone. You can\'t undo this.</string>

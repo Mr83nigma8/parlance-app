@@ -86,6 +86,7 @@ import app.parlance.core.designsystem.adaptive.AdaptivePanes
 import app.parlance.core.designsystem.adaptive.MaxContentWidth
 import app.parlance.core.designsystem.adaptive.PaneLayout
 import app.parlance.core.designsystem.adaptive.currentPaneLayout
+import app.parlance.core.gateway.ChatGptProblem
 import app.parlance.core.gateway.ChatReadLimits
 import app.parlance.core.gateway.GeminiProblem
 import app.parlance.core.gateway.ReplyGoal
@@ -95,6 +96,7 @@ import app.parlance.core.gateway.ReplySuggestion
 import app.parlance.core.gateway.ReplyTone
 import app.parlance.core.gateway.RewriteTurn
 import app.parlance.core.gateway.Speaker
+import app.parlance.core.gateway.Writer
 import app.parlance.core.gateway.takesSpice
 import app.parlance.core.model.ConnectionId
 import app.parlance.core.momentum.ChatMessage
@@ -121,6 +123,11 @@ object ReplyScreenTags {
     const val SPICE_NOTE = "reply_spice_note"
     const val MAKE_SPICIER = "reply_make_spicier"
     const val COOLED_DOWN = "reply_cooled_down"
+
+    /** Who wrote the ideas, once there's a choice; or why it wasn't ChatGPT. */
+    const val WRITTEN_BY = "reply_written_by"
+    const val GEMINI_INSTEAD = "reply_gemini_instead"
+    const val WRITER_SETTINGS = "reply_writer_settings"
 
     // The chat Parlance read for him, folded away so the ideas come first (2026-12-28).
     const val CHAT_CARD = "reply_chat_card"
@@ -239,6 +246,8 @@ object ReplyScreenTags {
     const val PROFILE_SHOW_ALL = "reply_profile_show_all"
 
     fun spice(spice: ReplySpice): String = "reply_spice_${spice.name}"
+
+    fun writer(writer: Writer): String = "reply_writer_${writer.name}"
 
     fun removeProfileLine(index: Int): String = "reply_profile_remove_$index"
 
@@ -379,6 +388,7 @@ fun ReplyScreen(
         onToneChange = viewModel::onToneChange,
         onCustomToneChange = viewModel::onCustomToneChange,
         onSpiceChange = viewModel::onSpiceChange,
+        onWriterChange = viewModel::onWriterChange,
         onMakeSpicier = {
             focus.clearFocus()
             viewModel.onMakeSpicier()
@@ -487,6 +497,7 @@ private fun ReplyContent(
     onToneChange: (ReplyTone) -> Unit,
     onCustomToneChange: (String) -> Unit,
     onSpiceChange: (ReplySpice) -> Unit,
+    onWriterChange: (Writer) -> Unit,
     onMakeSpicier: () -> Unit,
     onIdeasInView: () -> Unit,
     onUseFreeTimes: () -> Unit,
@@ -594,7 +605,7 @@ private fun ReplyContent(
                     Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         ChatCard(state, onToggleTucked)
                         ChatStatus(state, onOpenSettings)
-                        StyleBar(state, onGoalChange, onToneChange, onCustomToneChange, onSpiceChange)
+                        StyleBar(state, onGoalChange, onToneChange, onCustomToneChange, onSpiceChange, onWriterChange)
                         if (state.goal == ReplyGoal.ASK_THEM_OUT || state.goal == ReplyGoal.MAKE_PLANS) {
                             FreeTimes(state, onUseFreeTimes, onCalendarDenied, onRemoveFreeTime)
                         }
@@ -642,7 +653,7 @@ private fun ReplyContent(
                             FilterChip(
                                 selected = state.maskPersonName,
                                 onClick = { onToggleMaskPersonName(!state.maskPersonName) },
-                                label = { Text(stringResource(R.string.reply_person_mask_name)) },
+                                label = { Text(stringResource(R.string.reply_person_mask_name, state.writer.displayName())) },
                                 modifier = Modifier.testTag(ReplyScreenTags.MASK_PERSON_TOGGLE),
                             )
                         }
@@ -659,6 +670,7 @@ private fun ReplyContent(
                         ChoiceGroup(R.string.reply_tone_title, ReplyTone.entries, state.tone, { it.labelRes() }, onToneChange)
                         if (state.tone == ReplyTone.CUSTOM) CustomTone(state.customTone, onCustomToneChange)
                         if (state.goal.takesSpice) Spice(state, onSpiceChange)
+                        if (state.canChooseWriter) WriterChoices(state.writer, onWriterChange)
                         val topic = state.topic
                         if (topic != null) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -747,7 +759,10 @@ private fun ReplyContent(
                         rewrites = state.draftRewrites,
                         copiedRewrite = state.copiedRewrite,
                         // Cooler ones were tried too, so turning Spice down wouldn't help.
-                        problem = state.draftProblem?.let { problemText(it, rewriting = true) },
+                        problem = state.draftProblem?.let { problemText(it, state.writer, rewriting = true) },
+                        writer = state.writer,
+                        insteadOf = state.rewrittenInsteadOf,
+                        onOpenSettings = onOpenSettings,
                         onRewrite = onRewriteDraft,
                         onUseRewrite = onUseRewrite,
                         onCopyRewrite = onCopyRewrite,
@@ -1141,7 +1156,8 @@ private fun chatProblemText(notice: ChatNotice): String = when (notice) {
         GeminiProblem.Blocked -> stringResource(R.string.reply_read_problem_blocked)
         GeminiProblem.Unavailable -> stringResource(R.string.reply_read_problem_unavailable)
         // The rest read the same whatever was asked.
-        else -> problemText(problem.toReplyOutcome())
+        // Gemini reads chats and pictures, whoever writes the ideas.
+        else -> problemText(problem.toReplyOutcome(), Writer.GEMINI)
     }
 }
 
@@ -1530,6 +1546,17 @@ private fun Results(
             if (state.ideasAreStale) {
                 StaleIdeasBanner(onRefresh = onRefreshIdeas, canSend = state.canAsk)
             }
+            val insteadOf = outcome.insteadOf
+            if (insteadOf != null) {
+                GeminiInstead(insteadOf, onOpenSettings)
+            } else if (state.canChooseWriter) {
+                Text(
+                    text = stringResource(R.string.reply_written_by, outcome.writer.displayName()),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.testTag(ReplyScreenTags.WRITTEN_BY),
+                )
+            }
             SuggestionList(
                 suggestions = outcome.suggestions,
                 suggestionTips = state.suggestionTips,
@@ -1547,7 +1574,7 @@ private fun Results(
             )
             if (state.cooledDown) {
                 Text(
-                    text = stringResource(R.string.reply_cooled_down),
+                    text = stringResource(R.string.reply_cooled_down, outcome.writer.displayName()),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.testTag(ReplyScreenTags.COOLED_DOWN),
@@ -1572,7 +1599,7 @@ private fun Results(
         outcome != null -> Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
                 // Cooler ones were tried too, so turning Spice down wouldn't help.
-                text = problemText(outcome),
+                text = problemText(outcome, state.writer),
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.error,
                 modifier = Modifier.testTag(ReplyScreenTags.PROBLEM),
@@ -1596,25 +1623,74 @@ private fun Results(
 
 /** What went wrong, in plain words. [rewriting]: with a message of his own. */
 @Composable
-private fun problemText(outcome: ReplyOutcome, rewriting: Boolean = false): String = when (outcome) {
+private fun problemText(outcome: ReplyOutcome, writer: Writer, rewriting: Boolean = false): String = when (outcome) {
     ReplyOutcome.NoKey -> stringResource(R.string.reply_problem_no_key)
     ReplyOutcome.KeyUnreadable -> stringResource(R.string.reply_problem_key_unreadable)
     ReplyOutcome.KeyRejected -> stringResource(R.string.reply_problem_key_rejected)
     is ReplyOutcome.DailyLimitReached ->
         pluralStringResource(R.plurals.reply_problem_daily_limit, outcome.limit, outcome.limit)
     ReplyOutcome.QuotaExhausted -> stringResource(R.string.reply_problem_quota)
-    ReplyOutcome.NoConnection -> stringResource(R.string.reply_problem_no_connection)
+    ReplyOutcome.NoConnection -> stringResource(R.string.reply_problem_no_connection, writer.displayName())
     ReplyOutcome.NeedsUpdate -> stringResource(R.string.reply_problem_needs_update)
-    ReplyOutcome.Blocked -> stringResource(if (rewriting) R.string.reply_problem_blocked_rewrite else R.string.reply_problem_blocked)
+    ReplyOutcome.Blocked ->
+        stringResource(if (rewriting) R.string.reply_problem_blocked_rewrite else R.string.reply_problem_blocked, writer.displayName())
     ReplyOutcome.Under18 -> stringResource(R.string.reply_problem_under_18)
     ReplyOutcome.Unavailable -> stringResource(R.string.reply_problem_unavailable)
+    is ReplyOutcome.BothFailed -> "${chatGptProblemText(outcome.chatGpt)} ${problemText(outcome.gemini, Writer.GEMINI, rewriting)}"
     // Suggestions aren't a problem; Results shows them instead.
     is ReplyOutcome.Suggestions -> ""
 }
 
+/** Why ChatGPT didn't write these. */
+@Composable
+private fun chatGptProblemText(problem: ChatGptProblem): String = stringResource(
+    when (problem) {
+        ChatGptProblem.LIMIT_REACHED -> R.string.reply_chatgpt_limit
+        ChatGptProblem.SIGN_IN_AGAIN, ChatGptProblem.NOT_SIGNED_IN -> R.string.reply_chatgpt_sign_in
+        ChatGptProblem.NO_PLAN_USE -> R.string.reply_chatgpt_no_plan
+        ChatGptProblem.NEEDS_UPDATE -> R.string.reply_chatgpt_needs_update
+        ChatGptProblem.UNAVAILABLE, ChatGptProblem.NO_CONNECTION -> R.string.reply_chatgpt_unavailable
+    },
+)
+
+/** He chose ChatGPT, and Gemini wrote these: why, and the way to Settings when that puts it right. */
+@Composable
+internal fun GeminiInstead(problem: ChatGptProblem, onOpenSettings: () -> Unit) {
+    Column {
+        Text(
+            text = stringResource(R.string.reply_gemini_instead, chatGptProblemText(problem)),
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.testTag(ReplyScreenTags.GEMINI_INSTEAD),
+        )
+        if (problem.settingsCanFix) {
+            TextButton(onClick = onOpenSettings, modifier = Modifier.testTag(ReplyScreenTags.WRITER_SETTINGS)) {
+                Text(stringResource(R.string.reply_open_settings))
+            }
+        }
+    }
+}
+
+private val ChatGptProblem.settingsCanFix: Boolean
+    get() = this == ChatGptProblem.SIGN_IN_AGAIN || this == ChatGptProblem.NOT_SIGNED_IN || this == ChatGptProblem.NO_PLAN_USE
+
+/** Gemini or ChatGPT, once he has connected his ChatGPT in Settings. */
+@Composable
+internal fun WriterChoices(writer: Writer, onChange: (Writer) -> Unit) =
+    ChoiceGroup(R.string.reply_writer_title, listOf(Writer.CHATGPT, Writer.GEMINI), writer, { it.nameRes() }, onChange, ReplyScreenTags::writer)
+
+@StringRes
+private fun Writer.nameRes(): Int = when (this) {
+    Writer.GEMINI -> R.string.reply_writer_gemini
+    Writer.CHATGPT -> R.string.reply_writer_chatgpt
+}
+
+@Composable
+internal fun Writer.displayName(): String = stringResource(nameRes())
+
 /** Problems the owner fixes in Settings: the key, or the daily limit. */
 private fun ReplyOutcome.settingsCanFix(): Boolean = when (this) {
     ReplyOutcome.NoKey, ReplyOutcome.KeyUnreadable, ReplyOutcome.KeyRejected, is ReplyOutcome.DailyLimitReached -> true
+    is ReplyOutcome.BothFailed -> chatGpt.settingsCanFix || gemini.settingsCanFix()
     else -> false
 }
 

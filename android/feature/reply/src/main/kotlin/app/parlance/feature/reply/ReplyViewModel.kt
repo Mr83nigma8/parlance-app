@@ -27,11 +27,13 @@ import app.parlance.core.common.Usernames
 import app.parlance.core.common.freeTimes
 import app.parlance.core.gateway.AboutNote
 import app.parlance.core.gateway.AboutUser
+import app.parlance.core.gateway.ChatGptProblem
 import app.parlance.core.gateway.ChatLine
 import app.parlance.core.gateway.ChatReadLimits
 import app.parlance.core.gateway.ChatReadOutcome
 import app.parlance.core.gateway.ChatReader
 import app.parlance.core.gateway.ConversationMessage
+import app.parlance.core.gateway.GeminiOnly
 import app.parlance.core.gateway.GeminiProblem
 import app.parlance.core.gateway.PreparedReplyRequest
 import app.parlance.core.gateway.PreparedSortRequest
@@ -51,6 +53,8 @@ import app.parlance.core.gateway.ScreenshotReading
 import app.parlance.core.gateway.SenderSortOutcome
 import app.parlance.core.gateway.SenderSortRequestBuilder
 import app.parlance.core.gateway.Speaker
+import app.parlance.core.gateway.Writer
+import app.parlance.core.gateway.Writers
 import app.parlance.core.gateway.WritingStyle
 import app.parlance.core.gateway.profileFactsOf
 import app.parlance.core.gateway.showUnder18
@@ -247,6 +251,12 @@ data class ReplyUiState(
     val waitsForPerson: Boolean = false,
     /** The goal, tone and spice are the ones he used last there. */
     val sameAsLastTime: Boolean = false,
+    /** Who writes the ideas. */
+    val writer: Writer = Writer.GEMINI,
+    /** ChatGPT is connected, so he can switch. */
+    val canChooseWriter: Boolean = false,
+    /** Why ChatGPT couldn't, when Gemini did the rewrites in its place. */
+    val rewrittenInsteadOf: ChatGptProblem? = null,
 ) {
     /** Nothing in the chat is from him, so it could be someone's profile instead. */
     val couldBeProfile: Boolean get() = messages.isNotEmpty() && messages.none { it.speaker == Speaker.ME }
@@ -310,6 +320,7 @@ class ReplyViewModel @Inject constructor(
     private val lastChoices: LastChoices = NoLastChoices,
     private val turns: TurnLog = NoTurnLog,
     private val aboutUser: AboutUser = AboutUser { emptyList() },
+    private val writers: Writers = GeminiOnly,
 ) : ViewModel() {
 
     /** The chat read from the screen or from screenshots. */
@@ -336,6 +347,10 @@ class ReplyViewModel @Inject constructor(
 
     /** How much heat he wants (owner request, 2026-12-27). It stays until he changes it or clears the screen. */
     private var spice by mutableStateOf(ReplySpice.OFF)
+
+    /** Gemini or his own ChatGPT. The switch shows once he has connected it in Settings. */
+    private var writer by mutableStateOf(writers.chosen)
+    private var canChooseWriter by mutableStateOf(false)
     private var jumpToIdeas by mutableStateOf(false)
 
     /** Gemini wouldn't write them as hot as he asked, so the ideas on screen are cooler. */
@@ -431,6 +446,7 @@ class ReplyViewModel @Inject constructor(
     private var draftCheckCopied by mutableStateOf(false)
     private var draftRewrites by mutableStateOf<List<ReplySuggestion>>(emptyList())
     private var draftProblem by mutableStateOf<ReplyOutcome?>(null)
+    private var rewrittenInsteadOf by mutableStateOf<ChatGptProblem?>(null)
     private var copiedRewrite by mutableStateOf<Int?>(null)
 
     /** Every rewrite of the message as it is now, so tapping again gives different ones. */
@@ -493,6 +509,7 @@ class ReplyViewModel @Inject constructor(
         profile = profile,
         freeTimes = timesToOffer,
         spice = spiceUsed,
+        writer = writer,
     )
 
     /** What he chose, or less where that much doesn't fit. */
@@ -620,6 +637,9 @@ class ReplyViewModel @Inject constructor(
             canGoBack = chatSource != null,
             waitsForPerson = waitsForPerson,
             sameAsLastTime = sameAsLastTime,
+            writer = writer,
+            canChooseWriter = canChooseWriter,
+            rewrittenInsteadOf = rewrittenInsteadOf,
         )
     }
 
@@ -1235,7 +1255,15 @@ class ReplyViewModel @Inject constructor(
         askAgainAfterChoice()
     }
 
-    /** With the chat folded away, a new goal, tone or spice is all there is to say, so its ideas come without another tap. */
+    /** Gemini or ChatGPT writes from now on, whichever chat it is. */
+    fun onWriterChange(writer: Writer) {
+        if (writer == this.writer) return
+        writers.choose(writer)
+        this.writer = writer
+        askAgainAfterChoice()
+    }
+
+    /** With the chat folded away, a new goal, tone, spice or writer is all there is to say, so its ideas come without another tap. */
     private fun askAgainAfterChoice() {
         if (!tucked) return
         if (work == ChatWork.GETTING_IDEAS) {
@@ -1765,7 +1793,7 @@ class ReplyViewModel @Inject constructor(
     }
 
     /**
-     * Gemini may not want to write it as hot as [request] asks. Cooler ideas are worth more to him than
+     * The AI may not want to write it as hot as [request] asks. Cooler ideas are worth more to him than
      * none, so each cooler step is tried too. Gives the answer and how hot it is.
      */
     private suspend fun askCooling(
@@ -1775,7 +1803,7 @@ class ReplyViewModel @Inject constructor(
     ): Pair<ReplyOutcome, ReplySpice> {
         var answer = repository.suggestReplies(request)
         var heat = request.spice
-        while (answer == ReplyOutcome.Blocked && heat != ReplySpice.OFF && selectedPerson?.id == personId) {
+        while (answer.isBlocked && heat != ReplySpice.OFF && selectedPerson?.id == personId) {
             heat = ReplySpice.entries[heat.ordinal - 1]
             answer = repository.suggestReplies(cooler(heat) ?: break)
         }
@@ -1910,6 +1938,9 @@ class ReplyViewModel @Inject constructor(
         capturedConversations.takeRecording()?.let(::showRecordedChat)
         profiles.take()?.let { showProfile(it) }
         viewModelScope.launch { knowsNothingAboutHim = runCatchingUnlessCancelled { aboutUser.isUnknown() } ?: false }
+        // He may have connected ChatGPT in Settings, or chosen the other one there.
+        writer = writers.chosen
+        viewModelScope.launch { canChooseWriter = runCatchingUnlessCancelled { writers.hasChoice() } ?: false }
         val chosen = selectedPerson?.id ?: return
         viewModelScope.launch {
             readPersonSnapshot(chosen).getOrNull()?.let { fresh ->
@@ -1983,7 +2014,7 @@ class ReplyViewModel @Inject constructor(
     }
 
     /**
-     * Asks Gemini to turn his own message, or just an idea for one, into messages that fit this person. The
+     * Has his own message, or just an idea for one, turned into messages that fit this person. The
      * chat, their profile, his confirmed details about them and his notes about himself go along, with names
      * hidden as usual. Before, only his message went, and it came back as a grammar correction (owner,
      * 2026-12-30). Tapping again gives different ones.
@@ -2033,10 +2064,10 @@ class ReplyViewModel @Inject constructor(
                 val first = result.suggestions
                 val real = first.realRewrites(draft, shown)
                 result = when {
-                    real.isNotEmpty() -> ReplyOutcome.Suggestions(real)
+                    real.isNotEmpty() -> result.copy(suggestions = real)
                     // Every one is his own sentence again. Once more, now that Gemini can see what he doesn't want.
                     else -> (ask((shown + first.map { it.text }).distinct().takeLast(MAX_SEEN)) as? ReplyOutcome.Suggestions)
-                        ?.let { again -> ReplyOutcome.Suggestions(again.suggestions.realRewrites(draft, shown).ifEmpty { again.suggestions }) }
+                        ?.let { again -> again.copy(suggestions = again.suggestions.realRewrites(draft, shown).ifEmpty { again.suggestions }) }
                         ?: result
                 }
             }
@@ -2044,6 +2075,7 @@ class ReplyViewModel @Inject constructor(
             if (draftCheckText == draft && selectedPerson?.id == targetPersonId) {
                 if (result is ReplyOutcome.Suggestions) {
                     draftRewrites = result.suggestions
+                    rewrittenInsteadOf = result.insteadOf
                     seenRewrites = shown
                 } else {
                     draftProblem = result
@@ -2077,6 +2109,7 @@ class ReplyViewModel @Inject constructor(
     private fun forgetRewrites() {
         draftRewrites = emptyList()
         draftProblem = null
+        rewrittenInsteadOf = null
         copiedRewrite = null
     }
 
@@ -2223,6 +2256,7 @@ private data class RequestSignature(
     val profile: List<ProfileFact> = emptyList(),
     val freeTimes: List<FreeTime> = emptyList(),
     val spice: ReplySpice = ReplySpice.OFF,
+    val writer: Writer = Writer.GEMINI,
 ) {
     override fun toString(): String =
         "RequestSignature(${messages.size} messages, goal=$goal, tone=$tone, person=${personId?.value}, mask=$maskPersonName)"

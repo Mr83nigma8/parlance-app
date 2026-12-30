@@ -6,11 +6,43 @@ import kotlinx.serialization.json.JsonObject
 /** Who writes reply ideas and rewrites. Gemini reads screenshots, recordings and profiles either way. */
 enum class Writer { GEMINI, CHATGPT }
 
-/** His choice of writer, kept in Settings. */
+/** His choice of writer, kept on the phone. */
 interface WriterChoice {
     val writer: Writer
 
     fun choose(writer: Writer)
+}
+
+/** Who can write, for the switch on the reply screen. */
+interface Writers {
+    /** Who writes now. */
+    val chosen: Writer
+
+    /** There's someone to choose from: he connected his ChatGPT. */
+    suspend fun hasChoice(): Boolean
+
+    fun choose(writer: Writer)
+}
+
+/** Only Gemini, until he connects ChatGPT. */
+object GeminiOnly : Writers {
+    override val chosen = Writer.GEMINI
+
+    override suspend fun hasChoice(): Boolean = false
+
+    override fun choose(writer: Writer) = Unit
+}
+
+/** Gemini and his own ChatGPT, for as long as it's connected. */
+class ConnectedWriters(private val chatGpt: ChatGptConnect, private val choice: WriterChoice) : Writers {
+    override val chosen: Writer get() = choice.writer
+
+    override suspend fun hasChoice(): Boolean {
+        if (chatGpt.state.value == ChatGptState.Loading) chatGpt.refresh()
+        return chatGpt.state.value.let { it != ChatGptState.SignedOut && it != ChatGptState.Loading }
+    }
+
+    override fun choose(writer: Writer) = choice.choose(writer)
 }
 
 /** What came of asking ChatGPT. */
@@ -114,7 +146,10 @@ class ChosenWriter(
             is ChatGptAnswer.Failed -> answer.problem
         }
         if (problem == ChatGptProblem.NO_CONNECTION) return ReplyOutcome.NoConnection
-        val instead = gemini.suggestReplies(request)
-        return if (instead is ReplyOutcome.Suggestions) instead.copy(insteadOf = problem) else instead
+        return when (val instead = gemini.suggestReplies(request)) {
+            is ReplyOutcome.Suggestions -> instead.copy(insteadOf = problem)
+            ReplyOutcome.Under18, ReplyOutcome.NoConnection -> instead
+            else -> ReplyOutcome.BothFailed(problem, instead)
+        }
     }
 }

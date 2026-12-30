@@ -49,7 +49,7 @@
 
     <!-- Buttons under Coming up on the home screen. -->
     <string name="home_news_title">What\'s new in Parlance</string>
-    <string name="home_news_text">Rewrites built on their profile, and ideas that know you.</string>
+    <string name="home_news_text">Your own ChatGPT can write your replies.</string>
     <string name="home_news_open">Have a look</string>
     <string name="home_note_write">Write to them</string>
     <string name="home_note_your_turn">Your turn with %1$s</string>

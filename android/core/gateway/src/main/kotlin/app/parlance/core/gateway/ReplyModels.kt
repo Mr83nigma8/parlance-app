@@ -157,6 +157,12 @@ sealed interface ReplyOutcome {
 
     /** Gemini failed, or its answer couldn't be read or held no usable suggestion. */
     data object Unavailable : ReplyOutcome
+
+    /** ChatGPT couldn't write these, and neither could [gemini] in its place. */
+    data class BothFailed(val chatGpt: ChatGptProblem, val gemini: ReplyOutcome) : ReplyOutcome
+
+    /** Whoever was asked won't write this, so something cooler may still work. */
+    val isBlocked: Boolean get() = this == Blocked || (this as? BothFailed)?.gemini == Blocked
 }
 
 /** What came back from testing the saved key with one tiny request. */

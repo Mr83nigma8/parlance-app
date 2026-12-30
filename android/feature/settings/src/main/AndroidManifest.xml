@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Sign in with ChatGPT (owner request, 2026-12-30). -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Keeps Parlance awake while he's on ChatGPT's sign-in page: see SignInService. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+
+    <!-- Which browser is his: the sign-in page has to open there and not in the ChatGPT app. -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <category android:name="android.intent.category.BROWSABLE" />
+            <data android:scheme="https" />
+        </intent>
+    </queries>
+
+    <application>
+        <service
+            android:name="app.parlance.feature.settings.SignInService"
+            android:exported="false"
+            android:foregroundServiceType="shortService" />
+    </application>
+
+</manifest>

@@ -39,6 +39,7 @@ import app.parlance.core.common.CapturedConversation
 import app.parlance.core.common.CapturedMessage
 import app.parlance.core.common.CapturedSender
 import app.parlance.core.common.ChatSource
+import app.parlance.core.gateway.ChatGptWriter
 import app.parlance.core.gateway.GeminiService
 import app.parlance.core.gateway.PhotoRater
 import app.parlance.core.gateway.PhotoRating
@@ -49,6 +50,7 @@ import app.parlance.core.gateway.ReplyOutcome
 import app.parlance.core.gateway.ReplyRepository
 import app.parlance.core.gateway.ReplySpice
 import app.parlance.core.gateway.ReplySuggestion
+import app.parlance.core.gateway.WriterChoice
 import app.parlance.di.GeminiModule
 import app.parlance.di.quickReminder
 import app.parlance.feature.assist.di.AssistDependencies
@@ -79,7 +81,8 @@ import org.robolectric.shadows.ShadowContentResolver
 @Implements(GeminiModule::class, isInAndroidSdk = false)
 class PicturesGeminiModule {
     @Implementation
-    fun provideReplyRepository(@Suppress("UNUSED_PARAMETER") service: GeminiService): ReplyRepository =
+    @Suppress("UNUSED_PARAMETER")
+    fun provideReplyRepository(service: GeminiService, chatGpt: ChatGptWriter, choice: WriterChoice): ReplyRepository =
         object : ReplyRepository {
             override suspend fun suggestReplies(request: PreparedReplyRequest): ReplyOutcome =
                 ReplyOutcome.Suggestions(

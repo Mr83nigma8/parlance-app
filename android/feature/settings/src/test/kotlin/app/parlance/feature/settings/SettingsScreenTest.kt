@@ -65,7 +65,7 @@ class SettingsScreenTest {
         val viewModel = SettingsViewModel(keyStore, cap, tester, keyboards, assist, FakeMyUsernames(), appLock)
         composeRule.setContent {
             ParlanceTheme {
-                SettingsScreen(onBack = {}, viewModel = viewModel)
+                SettingsScreen(onBack = {}, viewModel = viewModel, writer = {})
             }
         }
         return viewModel

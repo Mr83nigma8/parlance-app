@@ -106,7 +106,7 @@ class ChatGptSignInTest {
     @Test
     fun comingBackWithoutFinishingStopsTheWait() = runBlocking {
         val opened = CompletableDeferred<Unit>()
-        account.signIn(open = { opened.complete(Unit) }) { throw AssertionError("It never finished") }
+        account.signIn(open = { opened.complete(Unit) }, answered = {}) { throw AssertionError("It never finished") }
         withTimeout(10_000) { opened.await() }
         account.cancel()
         withTimeout(10_000) { account.state.first { it == ChatGptState.SignedOut } }
