@@ -5,6 +5,7 @@ import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotFocused
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -227,7 +228,12 @@ class RewriteTest {
         composeRule.onNodeWithText("TEST Builds on their rainy days.").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("A fresh take").performScrollTo().assertIsDisplayed()
 
-        composeRule.onNodeWithTag(ReplyTipsTags.rewriteTurn(RewriteTurn.FLIRTIER)).performScrollTo().performClick()
+        val flirtier = composeRule.onNodeWithTag(ReplyTipsTags.rewriteTurn(RewriteTurn.FLIRTIER)).performScrollTo()
+        assertTrue(
+            "Where he is once he has read them",
+            flirtier.getUnclippedBoundsInRoot().top >= composeRule.onNodeWithTag(ReplyTipsTags.rewrite(1)).getUnclippedBoundsInRoot().bottom,
+        )
+        flirtier.performClick()
         composeRule.waitForIdle()
         assertEquals(RewriteTurn.FLIRTIER, replies.requests.last().turn)
 
