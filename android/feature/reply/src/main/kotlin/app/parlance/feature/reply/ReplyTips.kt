@@ -224,29 +224,8 @@ internal fun CheckMyOwnMessageCard(
                     .fillMaxWidth()
                     .testTag(ReplyTipsTags.DRAFT_INPUT),
             )
-            if (draftText.isNotBlank()) {
-                Button(
-                    onClick = { onRewrite(null) },
-                    enabled = canRewrite,
-                    modifier = Modifier.fillMaxWidth().testTag(ReplyTipsTags.DRAFT_REWRITE),
-                ) {
-                    val label = when {
-                        rewriting -> R.string.reply_rewriting
-                        rewrites.isNotEmpty() -> R.string.reply_rewrite_again
-                        else -> R.string.reply_rewrite
-                    }
-                    Text(stringResource(label))
-                }
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    for (turn in RewriteTurn.entries) {
-                        AssistChip(
-                            onClick = { onRewrite(turn) },
-                            enabled = canRewrite,
-                            label = { Text(stringResource(turn.label())) },
-                            modifier = Modifier.testTag(ReplyTipsTags.rewriteTurn(turn)),
-                        )
-                    }
-                }
+            if (draftText.isNotBlank() && rewrites.isEmpty()) {
+                AskForRewrites(if (rewriting) R.string.reply_rewriting else R.string.reply_rewrite, canRewrite, onRewrite)
             }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 TextButton(
@@ -291,6 +270,8 @@ internal fun CheckMyOwnMessageCard(
                     )
                 }
             }
+            // Under the rewrites, where he is once he has read them.
+            if (rewrites.isNotEmpty()) AskForRewrites(R.string.reply_rewrite_again, canRewrite, onRewrite)
             if (draftText.isNotBlank() && rewrites.isEmpty() && !rewriting) {
                 Text(
                     text = stringResource(R.string.reply_check_own_private),
@@ -329,6 +310,29 @@ internal fun CheckMyOwnMessageCard(
                     }
                 }
             }
+        }
+    }
+}
+
+/** Asks for rewrites, or for different ones, and which way they should go. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun AskForRewrites(@StringRes label: Int, canRewrite: Boolean, onRewrite: (RewriteTurn?) -> Unit) {
+    Button(
+        onClick = { onRewrite(null) },
+        enabled = canRewrite,
+        modifier = Modifier.fillMaxWidth().testTag(ReplyTipsTags.DRAFT_REWRITE),
+    ) {
+        Text(stringResource(label))
+    }
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        for (turn in RewriteTurn.entries) {
+            AssistChip(
+                onClick = { onRewrite(turn) },
+                enabled = canRewrite,
+                label = { Text(stringResource(turn.label())) },
+                modifier = Modifier.testTag(ReplyTipsTags.rewriteTurn(turn)),
+            )
         }
     }
 }
