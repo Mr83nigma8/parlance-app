@@ -1,14 +1,20 @@
-"""A stand-in for Gemini, only for the check on a real Android system in CI. Never part of the app.
+"""Stand-ins for Gemini and ChatGPT, only for the check on a real Android system in CI. Never part of the app.
 
-It answers each kind of request with invented TEST DATA that fits the request's schema, and keeps the
-pictures it was sent, so a person can see what Parlance would have sent.
+They answer each kind of request with invented TEST DATA that fits the request's schema, and keep the
+pictures and texts they were sent, so a person can see what Parlance would have sent. ChatGPT's also has a
+sign-in page of its own, with an invented account.
 """
 import base64
+import hashlib
+import html
 import http.server
 import json
 import os
 import ssl
+import subprocess
 import sys
+import time
+import urllib.parse
 
 OUT, CERT, KEY = sys.argv[1:4]
 count = {"n": 0}
@@ -43,6 +49,45 @@ REWRITES = [
 ]
 
 
+GPT_IDEAS = [
+    ("Thursday. I cook, you judge, and Biscuit gets the final vote.", "A plan with everyone in it."),
+    ("Careful, after this every other chili in Austin is ruined for you. Thursday?", "Confident, and easy to say yes to."),
+    ("I'm saving you the seat next to the ribbon. Thursday or Saturday?", "Two choices, one running joke."),
+]
+GPT_REWRITES = [
+    ("yours", "So which is it, the baker or the climber? I'd like to meet both.", "Your curiosity, said shorter."),
+    ("them", "Anyone who bakes on Sundays and falls off walls on Tuesdays has stories. I'll bring tacos.", "Her two hobbies in one line."),
+    ("fresh", "Teach me one bouldering move and I'll owe you a taco for every fall.", "Turns it into a deal."),
+]
+SITE = "https://10.0.2.2:8443"
+signing = {}
+
+
+def b64(data):
+    return base64.urlsafe_b64encode(data).rstrip(b"=").decode()
+
+
+def identity(client):
+    now = int(time.time())
+    claims = {"iss": SITE, "aud": client, "sub": "test-user", "email": "test@example.com", "iat": now, "exp": now + 600}
+    if "nonce" in signing:
+        claims["nonce"] = signing["nonce"]
+    text = b64(b'{"alg":"RS256","kid":"check"}') + "." + b64(json.dumps(claims).encode())
+    signed = subprocess.run(["openssl", "dgst", "-sha256", "-sign", KEY], input=text.encode(), capture_output=True, check=True).stdout
+    return text + "." + b64(signed)
+
+
+def chatgpt_answer(body):
+    schema = body["text"]["format"]["schema"]
+    if "kind" in schema["properties"]["suggestions"]["items"]["properties"]:
+        out = {"suggestions": [{"kind": k, "text": t, "why": w} for k, t, w in GPT_REWRITES]}
+    else:
+        out = {"suggestions": [{"text": t, "why": w} for t, w in GPT_IDEAS]}
+    if "learnedFacts" in schema["properties"]:
+        out["learnedFacts"] = []
+    return json.dumps(out)
+
+
 def answer(schema, pictures):
     keys = set(schema.get("properties", {}))
     if "messages" in keys:
@@ -67,9 +112,66 @@ def answer(schema, pictures):
 
 
 class Fake(http.server.BaseHTTPRequestHandler):
+    def reply(self, body, kind="application/json"):
+        data = (body if isinstance(body, str) else json.dumps(body)).encode()
+        self.send_response(200)
+        self.send_header("Content-Type", kind)
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def do_GET(self):
+        path, _, query = self.path.partition("?")
+        if path == "/.well-known/openid-configuration":
+            names = {"authorization_endpoint": "authorize", "token_endpoint": "token", "jwks_uri": "keys", "revocation_endpoint": "revoke"}
+            self.reply({"issuer": SITE, **{name: f"{SITE}/{at}" for name, at in names.items()}})
+        elif path == "/keys":
+            modulus = subprocess.run(["openssl", "rsa", "-in", KEY, "-noout", "-modulus"], capture_output=True, check=True, text=True).stdout
+            n = b64(bytes.fromhex(modulus.strip().partition("=")[2]))
+            self.reply({"keys": [{"kty": "RSA", "kid": "check", "use": "sig", "n": n, "e": "AQAB"}]})
+        elif path == "/v1/models":
+            self.reply({"models": [{"slug": s, "display_name": d, "visibility": "list"} for s, d in (("gpt-9.2-sol", "TEST Sol 9.2"), ("gpt-9.2-astra", "TEST Astra 9.2"))]})
+        elif path == "/authorize":
+            asked = dict(urllib.parse.parse_qsl(query))
+            print("ChatGPT's page was opened with", sorted(asked), flush=True)
+            signing.update(nonce=asked["nonce"], challenge=asked["code_challenge"])
+            back = asked["redirect_uri"] + "?" + urllib.parse.urlencode({"code": "test-code", "state": asked["state"], "client_id": "oaiapp_check", "scope": asked["scope"]})
+            no = asked["redirect_uri"] + "?" + urllib.parse.urlencode({"error": "access_denied", "state": asked["state"]})
+            self.reply(
+                '<!doctype html><meta name="viewport" content="width=device-width"><body style="font:22px sans-serif;margin:15vh 24px">'
+                f'<h1>TEST stand-in for ChatGPT</h1><p>Let Parlance use your plan?</p><p><a href="{html.escape(back)}">Allow</a></p><p><a href="{html.escape(no)}">Cancel</a></p>',
+                "text/html; charset=utf-8",
+            )
+        else:
+            self.send_error(404)
+
     def do_POST(self):
-        body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        raw = self.rfile.read(int(self.headers["Content-Length"]))
+        if self.path == "/token":
+            form = dict(urllib.parse.parse_qsl(raw.decode()))
+            print("ChatGPT was asked for tokens:", form["grant_type"], flush=True)
+            if form["grant_type"] == "authorization_code":
+                assert b64(hashlib.sha256(form["code_verifier"].encode()).digest()) == signing["challenge"], "Wrong verifier"
+            else:
+                signing.pop("nonce", None)
+            self.reply({
+                "access_token": "test-access", "refresh_token": "test-refresh", "token_type": "Bearer", "expires_in": 3600,
+                "id_token": identity(form["client_id"]), "scope": "openid profile email offline_access resource.invoke chatgpt.tokens.use.direct",
+            })
+            return
+        if self.path == "/revoke":
+            self.reply({})
+            return
+        body = json.loads(raw)
         count["n"] += 1
+        if self.path == "/v1/responses":
+            assert self.headers["Authorization"] == "Bearer test-access", "Wrong token"
+            with open(os.path.join(OUT, f"sent-{count['n']:02d}.txt"), "w") as f:
+                shown = {k: v for k, v in body.items() if k not in ("instructions", "input", "text")}
+                f.write(f"To ChatGPT: {json.dumps(shown)}, {len(body['instructions'])} characters of rules\n{body['input'][0]['content']}\n")
+            events = [{"type": "response.output_text.delta", "delta": chatgpt_answer(body)}, {"type": "response.completed", "response": {"status": "completed"}}]
+            self.reply("".join(f"event: {e['type']}\ndata: {json.dumps(e)}\n\n" for e in events), "text/event-stream")
+            return
         n = count["n"]
         schema = body["generationConfig"].get("responseFormat", {}).get("text", {}).get("schema", {})
         pictures = [p["inlineData"] for c in body["contents"] for p in c["parts"] if p.get("inlineData")]
@@ -80,12 +182,7 @@ class Fake(http.server.BaseHTTPRequestHandler):
         with open(os.path.join(OUT, f"sent-{n:02d}.txt"), "w") as f:
             f.write(f"{sorted(schema.get('properties', {}))} {len(pictures)} pictures\n{text}\n")
         done = {"candidates": [{"content": {"parts": [{"text": json.dumps(answer(schema, pictures))}]}, "finishReason": "STOP"}]}
-        data = json.dumps(done).encode()
-        self.send_response(200)
-        self.send_header("Content-Type", "application/json")
-        self.send_header("Content-Length", str(len(data)))
-        self.end_headers()
-        self.wfile.write(data)
+        self.reply(done)
 
     def log_message(self, *args):
         pass

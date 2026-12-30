@@ -1,6 +1,7 @@
 package app.parlance.di
 
 import app.parlance.core.gateway.ChatGptAccount
+import app.parlance.core.gateway.ChatGptConfig
 import app.parlance.core.gateway.ChatGptConnect
 import app.parlance.core.gateway.ChatGptStore
 import app.parlance.core.gateway.ChatGptWriter
@@ -24,18 +25,20 @@ import kotlinx.coroutines.SupervisorJob
 @InstallIn(SingletonComponent::class)
 object ChatGptModule {
 
+    private val config = ChatGptConfig.DEFAULT
+
     /** One for the whole app: OpenAI takes each renewal of the sign-in only once. It outlives Settings, which is behind the browser while he signs in. */
     @Provides
     @Singleton
     fun provideChatGptAccount(store: ChatGptStore): ChatGptAccount =
-        ChatGptAccount.create(store, CoroutineScope(SupervisorJob() + Dispatchers.Default))
+        ChatGptAccount.create(store, CoroutineScope(SupervisorJob() + Dispatchers.Default), config)
 
     @Provides
     fun provideChatGptConnect(account: ChatGptAccount): ChatGptConnect = account
 
     @Provides
     @Singleton
-    fun provideChatGptWriter(account: ChatGptAccount): ChatGptWriter = ChatGptWriter.create(account)
+    fun provideChatGptWriter(account: ChatGptAccount): ChatGptWriter = ChatGptWriter.create(account, config)
 
     /** The switch in Reply ideas. */
     @Provides

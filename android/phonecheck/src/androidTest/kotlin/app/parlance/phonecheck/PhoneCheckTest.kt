@@ -93,27 +93,37 @@ class PhoneCheckTest {
     }
 
     /**
-     * OpenAI's real sign-in page opens over Parlance with what Parlance asks for, and Back returns to it.
-     * Nobody signs in, and no website is told who this is. OpenAI may not answer a computer in the cloud:
-     * then Parlance has to say so.
+     * Sign in with ChatGPT, with a stand-in for OpenAI's page: it opens over Parlance in the browser, he takes
+     * longer than Android lets an app out of sight stay awake, he taps Allow, and Parlance comes back by itself.
      */
     @Test
-    fun a_chatGptsOwnPageOpens() {
+    fun a_chatGptSignsInAndComesBack() {
         openParlance()
         tap(see(By.pkg(APP).desc("Settings")))
         see(By.text("Gemini API key"), 20_000)
-        val signIn = checkNotNull(find("Sign in with ChatGPT")) { "No way to sign in with ChatGPT." }
-        shot("writer")
-        tap(signIn)
-        val opened = device.wait(Until.hasObject(By.pkg(BROWSER)), 30_000) == true
-        Thread.sleep(8_000)
-        shot("writer-chatgpt-page")
-        say("ChatGPT's page opened: $opened")
-        if (opened) device.pressBack()
-        val waiting = device.wait(Until.hasObject(By.pkg(APP).textStartsWith("Finish on ChatGPT")), 15_000) == true
-        shot("writer-back")
-        if (waiting) tapText("Cancel") else checkNotNull(device.findObject(By.textStartsWith("Couldn't reach ChatGPT"))) { "Parlance neither waits nor says why." }
-        checkNotNull(find("Sign in with ChatGPT")) { "He can't try again." }
+        checkNotNull(find("Sign in with ChatGPT")) { "No way to sign in with ChatGPT." }
+        shot("chatgpt-before")
+        tapText("Sign in with ChatGPT")
+        see(By.pkg(BROWSER).text("Allow"), 60_000)
+        shot("chatgpt-page")
+        // He looks for his password. After about a minute Android puts what's behind the browser to sleep.
+        Thread.sleep(85_000)
+        see(By.pkg(BROWSER).text("Allow")).click()
+        checkNotNull(device.wait(Until.findObject(By.pkg(APP).textStartsWith("Signed in to ChatGPT")), 45_000) ?: find("Signed in to ChatGPT")) {
+            "Parlance didn't come back signed in."
+        }
+        check(!device.hasObject(By.pkg(BROWSER))) { "The browser is still in front." }
+        shot("chatgpt-connected")
+        // Encrypted, and there again after Parlance was closed.
+        shell("am force-stop $APP")
+        serviceOn()
+        openParlance()
+        tap(see(By.pkg(APP).desc("Settings")))
+        see(By.text("Gemini API key"), 20_000)
+        checkNotNull(find("Signed in to ChatGPT as test@example.com")) { "The sign-in is gone after closing Parlance." }
+        // The other steps expect Gemini, and d_chatGptWrites switches in Reply ideas.
+        tapExact("Gemini")
+        shot("chatgpt-gemini-again")
         device.pressBack()
     }
 
@@ -235,6 +245,30 @@ class PhoneCheckTest {
         Thread.sleep(1_500)
         shot("chat-pasted")
         seeInTheBox("harshest scorecard")
+    }
+
+    /** The switch above the ideas: ChatGPT writes new ones at once, and Gemini again. */
+    @Test
+    fun d_chatGptWrites() {
+        openSite("chat.html")
+        bubble().click()
+        Thread.sleep(1_500)
+        scrollThrough(3)
+        done()
+        see(By.pkg(APP).textContains("pictures ticked"), 90_000)
+        tapText("Read the chat")
+        see(By.textContains("harshest scorecard"), 60_000)
+        see(By.pkg(APP).text("Written by Gemini"))
+        tapText("Gemini ▾")
+        tapExact("ChatGPT")
+        see(By.textContains("Biscuit gets the final vote"), 60_000)
+        see(By.pkg(APP).text("Written by ChatGPT"))
+        Thread.sleep(1_000)
+        shot("chatgpt-ideas")
+        tapText("ChatGPT ▾")
+        tapExact("Gemini")
+        see(By.textContains("harshest scorecard"), 60_000)
+        shot("gemini-ideas-again")
     }
 
     /** Ideas come by themselves with Go straight to ideas on: the bubble, scrolling, Done, nothing else. */
