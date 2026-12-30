@@ -160,6 +160,17 @@ class ChatGptSignInTest {
     }
 
     @Test
+    fun aSignInWithOnlyHisIdentityIsUnderstood() {
+        openAi.identityOnly = true
+        assertEquals(ChatGptProblem.NO_PLAN_USE, signIn())
+        assertEquals(ChatGptState.NoPlanUse("test@example.com"), account.state.value)
+        assertNull(store.saved!!.accessToken)
+        openAi.identityOnly = false
+        assertNull(signIn())
+        assertTrue(account.state.value is ChatGptState.Ready)
+    }
+
+    @Test
     fun anotherAccountDoesntTakeOverTheRegistration() {
         assertNull(signIn())
         openAi.claims = { it["sub"] = "test-other-user" }

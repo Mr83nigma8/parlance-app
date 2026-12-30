@@ -165,7 +165,7 @@ internal class ChatGptSignIn(
                 accessToken = tokens.access,
                 refreshToken = tokens.refresh,
                 expiresAtMillis = tokens.expiresAtMillis,
-                mayWrite = PLAN_USE in tokens.scopes,
+                mayWrite = tokens.access != null && PLAN_USE in tokens.scopes,
             ),
         )
     }
@@ -192,6 +192,8 @@ internal class ChatGptSignIn(
                 val identity = tokens.idToken?.let { claims(it, clientId) }
                 if (identity != null && identity.subject != saved.subject) {
                     SignInResult.Failed(ChatGptProblem.SIGN_IN_AGAIN)
+                } else if (tokens.access == null) {
+                    SignInResult.Failed(ChatGptProblem.UNAVAILABLE)
                 } else {
                     SignInResult.SignedIn(
                         saved.with(
@@ -232,7 +234,8 @@ internal class ChatGptSignIn(
         return call()
     }
 
-    private class Tokens(val access: String, val refresh: String?, val idToken: String?, val expiresAtMillis: Long, val scopes: Set<String>)
+    /** [access] is null when he signed in without letting Parlance use his plan: then there's only who he is. */
+    private class Tokens(val access: String?, val refresh: String?, val idToken: String?, val expiresAtMillis: Long, val scopes: Set<String>)
 
     private sealed interface TokenAnswer {
         class Given(val tokens: Tokens) : TokenAnswer
@@ -244,18 +247,13 @@ internal class ChatGptSignIn(
         http.ask(Request.Builder().url(provider.token).header("Accept", "application/json").post(form).build(), SHORT_SECONDS) { response ->
             val body = response.json()
             if (!response.isSuccessful) return@ask TokenAnswer.Refused(response.code, body?.errorCode())
-            val access = body?.text("access_token") ?: throw IOException("No token")
+            if (body == null) throw IOException("Not JSON")
+            val scopes = body.text("scope").orEmpty().split(' ').filter { it.isNotEmpty() }.toSet()
+            val access = body.text("access_token")
             val seconds = body.number("expires_in") ?: 0
-            if (seconds <= 0 || !body.text("token_type").equals("bearer", ignoreCase = true)) throw IOException("Incomplete token")
-            TokenAnswer.Given(
-                Tokens(
-                    access = access,
-                    refresh = body.text("refresh_token"),
-                    idToken = body.text("id_token"),
-                    expiresAtMillis = now() + seconds * 1_000,
-                    scopes = body.text("scope").orEmpty().split(' ').filter { it.isNotEmpty() }.toSet(),
-                ),
-            )
+            val usable = if (access == null) PLAN_USE !in scopes else seconds > 0 && body.text("token_type").equals("bearer", ignoreCase = true)
+            if (!usable) throw IOException("Incomplete tokens")
+            TokenAnswer.Given(Tokens(access, body.text("refresh_token"), body.text("id_token"), now() + seconds * 1_000, scopes))
         }
 
     private class Identity(val subject: String, val email: String?, val nonce: String?)

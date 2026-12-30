@@ -45,6 +45,9 @@ internal class FakeOpenAi : AutoCloseable {
     var signsWith: KeyPair = signing
     var expiresIn = 3600
 
+    /** He signs in and turns off using his plan: the answer says who he is and holds no tokens. */
+    var identityOnly = false
+
     /** The time in the identities it signs. */
     var clock: () -> Long = System::currentTimeMillis
     var models = """{"models":[{"slug":"gpt-9.1-sol","display_name":"TEST Sol 9.1","visibility":"list"},""" +
@@ -119,6 +122,7 @@ internal class FakeOpenAi : AutoCloseable {
         )
         if (form["grant_type"] == "authorization_code") said["nonce"] = page.getValue("nonce")
         claims(said)
+        if (identityOnly) return """{"id_token":"${signed(said)}","scope":"openid profile email"}"""
         return """{"access_token":"test-access-$issued","refresh_token":"test-refresh-$issued","id_token":"${signed(said)}",""" +
             """"token_type":"Bearer","expires_in":$expiresIn,"scope":"$scopes"}"""
     }

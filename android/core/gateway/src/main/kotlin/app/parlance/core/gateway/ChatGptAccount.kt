@@ -191,8 +191,8 @@ class ChatGptAccount internal constructor(
 
     private fun stateOf(saved: ChatGptConnection?): ChatGptState = when {
         saved?.clientId == null -> ChatGptState.SignedOut
-        saved.refreshToken == null -> ChatGptState.SignInAgain(saved.email)
         !saved.mayWrite -> ChatGptState.NoPlanUse(saved.email)
+        saved.refreshToken == null -> ChatGptState.SignInAgain(saved.email)
         else -> ChatGptState.Ready(saved.email, saved.models, saved.model)
     }
 
@@ -276,10 +276,9 @@ class ChatGptAccount internal constructor(
      */
     internal suspend fun access(refused: String? = null): ChatGptAccess = renewing.withLock {
         val saved = readOrNull()
-        val clientId = saved?.clientId
-        val renewal = saved?.refreshToken
-        if (clientId == null || renewal == null) return@withLock ChatGptAccess.Refused(ChatGptProblem.SIGN_IN_AGAIN)
+        val clientId = saved?.clientId ?: return@withLock ChatGptAccess.Refused(ChatGptProblem.SIGN_IN_AGAIN)
         if (!saved.mayWrite) return@withLock ChatGptAccess.Refused(ChatGptProblem.NO_PLAN_USE)
+        val renewal = saved.refreshToken ?: return@withLock ChatGptAccess.Refused(ChatGptProblem.SIGN_IN_AGAIN)
         val token = saved.accessToken
         if (token != null && token != refused && saved.expiresAtMillis - now() > SOON_MILLIS) return@withLock granted(saved, token)
         when (val renewed = signIn.renew(saved, clientId, renewal)) {

@@ -673,6 +673,7 @@ internal object HelpGuide {
                 "On ChatGPT's page, sign in the way you always do and tap Allow. If Parlance doesn't come back by itself, open it and wait a few seconds.",
                 "If Settings still waits, tap \"Cancel\", then \"Sign in with ChatGPT\" again.",
                 "If it says ChatGPT didn't let Parlance use your plan, check that the page shows the account your plan is on, then tap \"Sign in again\" and allow it.",
+                "If the page itself shows an error, for example after you removed Parlance in ChatGPT's settings, tap \"Disconnect ChatGPT\" and sign in as new.",
             ),
             relatedTarget = HelpTarget.SETTINGS,
             relatedFeatureName = "Settings",
@@ -680,6 +681,7 @@ internal object HelpGuide {
                 HelpButtonRef("settings", "Cancel"),
                 HelpButtonRef("settings", "Sign in with ChatGPT"),
                 HelpButtonRef("settings", "Sign in again"),
+                HelpButtonRef("settings", "Disconnect ChatGPT"),
             ),
         ),
         TroubleshootingTopic(
