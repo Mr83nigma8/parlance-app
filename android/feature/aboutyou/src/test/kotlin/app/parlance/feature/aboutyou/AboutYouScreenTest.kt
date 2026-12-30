@@ -1,5 +1,7 @@
 package app.parlance.feature.aboutyou
 
+import android.content.ComponentName
+import android.content.pm.ActivityInfo
 import android.os.Looper
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertIsDisplayed
@@ -89,6 +91,16 @@ class AboutYouScreenTest {
         return model
     }
 
+    /** MainActivity's manifest entry handles fold/unfold changes itself, so the test host must too. */
+    private fun hostHandlesFoldAndUnfoldLikeMainActivity() {
+        val context = RuntimeEnvironment.getApplication()
+        val packageManager = context.packageManager
+        val host = packageManager.getActivityInfo(ComponentName(context, ComponentActivity::class.java), 0)
+        host.configChanges = host.configChanges or ActivityInfo.CONFIG_SCREEN_SIZE or ActivityInfo.CONFIG_SMALLEST_SCREEN_SIZE or
+            ActivityInfo.CONFIG_SCREEN_LAYOUT or ActivityInfo.CONFIG_ORIENTATION or ActivityInfo.CONFIG_DENSITY
+        shadowOf(packageManager).addOrUpdateActivity(host)
+    }
+
     private fun tap(tag: String) = composeRule.onNodeWithTag(tag).performScrollTo().performClick()
 
     private fun saved(): List<String> = runBlocking { store.load().notes.map { it.text } }
@@ -153,6 +165,7 @@ class AboutYouScreenTest {
     @Test
     @Config(qualifiers = "w475dp-h751dp")
     fun unfoldingKeepsWhatHeIsTypingAndDeletingAsksFirst() {
+        hostHandlesFoldAndUnfoldLikeMainActivity()
         runBlocking { store.update { it.withAnswer(notesFrom(answer)) } }
         val model = show()
         composeRule.onNodeWithTag(AboutYouTags.TYPED).performScrollTo().performTextInput("TEST Half a tho")

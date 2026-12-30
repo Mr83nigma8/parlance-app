@@ -189,8 +189,13 @@ class PhoneCheckTest {
 
         // His own idea, worked into messages built on that profile.
         checkNotNull(find("Say it in your words")) { "There's nowhere to say it himself." }
-        val box = see(By.pkg(APP).clazz("android.widget.EditText"))
-        tap(box)
+        // Its title can be at the very bottom, with the box still below the screen.
+        for (attempt in 1..3) {
+            if (device.hasObject(By.pkg(APP).clazz("android.widget.EditText"))) break
+            device.swipe(device.displayWidth / 2, device.displayHeight * 6 / 10, device.displayWidth / 2, device.displayHeight * 4 / 10, 25)
+            Thread.sleep(700)
+        }
+        tap(see(By.pkg(APP).clazz("android.widget.EditText")))
         Thread.sleep(2_000)
         see(By.pkg(APP).clazz("android.widget.EditText")).text = "something about her bread, then ask her out"
         Thread.sleep(1_000)
