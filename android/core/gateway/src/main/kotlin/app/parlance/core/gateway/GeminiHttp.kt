@@ -23,8 +23,12 @@ import okhttp3.ResponseBody
  * How Parlance calls Gemini. [DEFAULT] is what the app uses; tests point [baseUrl] at a local server.
  *
  * @property model the Gemini model (docs/DECISIONS.md says why this one).
+ * @property olderModel used instead when Gemini doesn't take requests for [model], so a new model can
+ *   never leave him without ideas.
  * @property maxOutputTokens the most an answer may hold, thinking included: a cost guard.
  * @property thinkingLevel how much the model thinks before answering: "low" is quickest and cheapest.
+ * @property rewriteThinkingLevel the same for his own message, where a better answer is worth a few
+ *   more seconds.
  * @property readMaxOutputTokens the most a screenshot reading's answer may hold: ten screenshots can
  *   hold far more text than a few suggestions.
  * @property screenshotResolution how much detail Gemini takes from each picture, which sets its token
@@ -33,9 +37,11 @@ import okhttp3.ResponseBody
  */
 data class GeminiConfig(
     val baseUrl: String = "https://generativelanguage.googleapis.com/",
-    val model: String = "gemini-4-hydrogen",
+    val model: String = "gemini-helium",
+    val olderModel: String? = "gemini-4-hydrogen",
     val maxOutputTokens: Int = 4096,
     val thinkingLevel: String = "low",
+    val rewriteThinkingLevel: String = "medium",
     val readMaxOutputTokens: Int = 8192,
     val screenshotResolution: String = "MEDIA_RESOLUTION_MEDIUM",
     val imageModel: String = "gemini-nano-banana-2.1",
@@ -112,17 +118,27 @@ internal class GeminiHttp(
     // Built on first use, so opening Settings without a key never starts the HTTP stack.
     private val client: OkHttpClient by lazy(clientFactory)
 
-    private val endpoint: HttpUrl by lazy {
-        config.baseUrl.toHttpUrl().newBuilder()
-            .addPathSegments("v1beta/models")
-            .addPathSegment("${config.model}:generateContent")
-            .build()
-    }
+    /** [GeminiConfig.model] was refused and the older one wasn't, so that one answers until the app restarts. */
+    @Volatile
+    private var useOlderModel = false
+
+    private fun endpoint(model: String): HttpUrl = config.baseUrl.toHttpUrl().newBuilder()
+        .addPathSegments("v1beta/models")
+        .addPathSegment("$model:generateContent")
+        .build()
 
     private val pictures: HttpUrl by lazy { config.baseUrl.toHttpUrl().newBuilder().addPathSegments("v1beta/interactions").build() }
 
-    suspend fun generateContent(key: GeminiApiKey, body: String, callTimeoutSeconds: Long = CALL_TIMEOUT_SECONDS): CallResult =
-        ask(endpoint, key, body, callTimeoutSeconds, MAX_RESPONSE_BYTES)
+    /** Asks [GeminiConfig.model], or [GeminiConfig.olderModel] when Gemini won't take the request for the newer one. */
+    suspend fun generateContent(key: GeminiApiKey, body: String, callTimeoutSeconds: Long = CALL_TIMEOUT_SECONDS): CallResult {
+        val older = config.olderModel
+        if (older != null && useOlderModel) return ask(endpoint(older), key, body, callTimeoutSeconds, MAX_RESPONSE_BYTES)
+        val answer = ask(endpoint(config.model), key, body, callTimeoutSeconds, MAX_RESPONSE_BYTES)
+        if (older == null || (answer as? CallResult.Failed)?.failure != GeminiFailure.NEEDS_UPDATE) return answer
+        val again = ask(endpoint(older), key, body, callTimeoutSeconds, MAX_RESPONSE_BYTES)
+        if (again is CallResult.Answered) useOlderModel = true
+        return again
+    }
 
     /** Edits a picture. The answer holds the new one. */
     suspend fun editPicture(key: GeminiApiKey, body: String): CallResult =

@@ -36,7 +36,7 @@ import kotlinx.serialization.Serializable
  * Goes up by one with every new list in [WhatsNew]. After an update the home screen points to the list
  * until he has opened it or put it away.
  */
-const val NEWS_NUMBER = 1
+const val NEWS_NUMBER = 3
 
 /** Navigation 3 route for What's new. Carries no personal data. */
 @Serializable
@@ -56,55 +56,51 @@ internal data class NewsItem(
 )
 
 internal object WhatsNew {
-    const val DATE = "December 28"
+    const val DATE = "December 30"
 
     val items = listOf(
         NewsItem(
-            title = "Ideas come by themselves",
-            text = "Tap the P bubble on a chat or a profile, scroll through it and tap \"Done\". Pick \"Read the chat\" or \"Write first messages\", and your ideas are written at once and come first.",
-            buttons = listOf(HelpButtonRef("assist", "Done"), HelpButtonRef("recording", "Read the chat"), HelpButtonRef("recording", "Write first messages")),
-        ),
-        NewsItem(
-            title = "One tap back to the chat",
-            text = "\"Copy and go back\" copies an idea and takes you back. Touch and hold the message box there, then tap Paste.",
-            buttons = listOf(HelpButtonRef("reply", "Copy and go back")),
-        ),
-        NewsItem(
-            title = "Parlance knows who it is",
-            text = "It reads the name on the screen. If that could be someone you saved, it asks first, then uses what you know about them. If they're new, tap \"Save them\".",
-            target = HelpTarget.PEOPLE,
-            buttons = listOf(HelpButtonRef("reply", "Save them")),
-        ),
-        NewsItem(
-            title = "It starts where you left off",
-            text = "Your goal, tone and Spice stay as you had them, for SDC and BLK apart. When Gemini won't write it that hot, you get cooler ideas instead of none.",
-            target = HelpTarget.REPLY,
-        ),
-        NewsItem(
-            title = "Every idea waits in the keyboard",
-            text = "Switch to Parlance Keyboard in the chat, go through the ideas with Next idea, and tap \"Insert reply\".",
-            target = HelpTarget.KEYBOARD,
-            buttons = listOf(HelpButtonRef("keyboard", "Insert reply")),
-        ),
-        NewsItem(
-            title = "Quicker still, if you like",
-            text = "In Settings, under Parlance bubble, \"Go straight to ideas\" skips checking the pictures. \"Add it to Quick Settings\" puts the bubble's switch in your phone's quick panel.",
+            title = "ChatGPT can write your replies",
+            text = "In Settings, under Who writes your replies, tap \"Sign in with ChatGPT\" and allow it. It uses the plan you already pay for, with no extra bill. Gemini still reads your screenshots, recordings and profiles.",
             target = HelpTarget.SETTINGS,
-            buttons = listOf(HelpButtonRef("settings", "Go straight to ideas"), HelpButtonRef("settings", "Add it to Quick Settings")),
+            buttons = listOf(HelpButtonRef("settings", "Sign in with ChatGPT")),
         ),
         NewsItem(
-            title = "Whose turn it is",
-            text = "When you read a chat with someone from People, Parlance notes who wrote last. The home screen tells you when it's your turn.",
-            target = HelpTarget.KEEP_IN_TOUCH,
+            title = "Switch whenever you like",
+            text = "Then tap \"ChatGPT\" or \"Gemini\" above your ideas and the other one writes new ones, so you can compare. If ChatGPT can't right now, Gemini steps in and says why.",
+            buttons = listOf(HelpButtonRef("reply", "ChatGPT"), HelpButtonRef("reply", "Gemini")),
         ),
         NewsItem(
-            title = "More for SDC and BLK",
-            text = "SDC opens from the home screen, and BLK too once it's on your phone. Things to talk about has Couples topics, and Profile makeover knows both.",
-            target = HelpTarget.TOPICS,
+            title = "Rewrites that get them",
+            text = "Under Say it in your words, type a message or just the idea and tap \"Rewrite with Gemini\". You get three real takes on it, built on their profile and the chat: close to yours, made for them, and fresh.",
+            target = HelpTarget.REPLY,
+            buttons = listOf(HelpButtonRef("reply", "Rewrite with Gemini")),
         ),
         NewsItem(
-            title = "Less than half the size",
-            text = "Parlance is a much smaller download now and opens faster. New builds show up on the home screen sooner, and Update no longer gets stuck.",
+            title = "Push it your way",
+            text = "Tap \"Shorter\", \"Funnier\", \"Flirtier\" or \"More heartfelt\" for more in that direction. \"Edit it\" puts any idea in the box, so you can make it yours first.",
+            buttons = listOf(
+                HelpButtonRef("reply", "Shorter"), HelpButtonRef("reply", "Funnier"), HelpButtonRef("reply", "Flirtier"),
+                HelpButtonRef("reply", "More heartfelt"), HelpButtonRef("reply", "Edit it"),
+            ),
+        ),
+        NewsItem(
+            title = "Bring over what ChatGPT knows",
+            text = "In About you, tap \"Ask ChatGPT\", copy its answer and tap \"Paste the answer\". Then ideas know what you love, how you joke and what you're looking for.",
+            target = HelpTarget.ABOUT_YOU,
+            buttons = listOf(HelpButtonRef("aboutyou", "Ask ChatGPT"), HelpButtonRef("aboutyou", "Paste the answer")),
+        ),
+        NewsItem(
+            title = "Fewer interviews",
+            text = "First messages react, tease and guess instead of all starting with a hello and ending with a question.",
+        ),
+        NewsItem(
+            title = "Google's newest Gemini",
+            text = "Your ideas come from the model Google released on December 18, at the same price.",
+        ),
+        NewsItem(
+            title = "The keyboard stays out of the way",
+            text = "It no longer comes back over your ideas when you return to Parlance.",
         ),
     )
 }

@@ -39,6 +39,7 @@ import app.parlance.core.common.CapturedConversation
 import app.parlance.core.common.CapturedMessage
 import app.parlance.core.common.CapturedSender
 import app.parlance.core.common.ChatSource
+import app.parlance.core.gateway.ChatGptWriter
 import app.parlance.core.gateway.GeminiService
 import app.parlance.core.gateway.PhotoRater
 import app.parlance.core.gateway.PhotoRating
@@ -49,6 +50,7 @@ import app.parlance.core.gateway.ReplyOutcome
 import app.parlance.core.gateway.ReplyRepository
 import app.parlance.core.gateway.ReplySpice
 import app.parlance.core.gateway.ReplySuggestion
+import app.parlance.core.gateway.WriterChoice
 import app.parlance.di.GeminiModule
 import app.parlance.di.quickReminder
 import app.parlance.feature.assist.di.AssistDependencies
@@ -79,7 +81,8 @@ import org.robolectric.shadows.ShadowContentResolver
 @Implements(GeminiModule::class, isInAndroidSdk = false)
 class PicturesGeminiModule {
     @Implementation
-    fun provideReplyRepository(@Suppress("UNUSED_PARAMETER") service: GeminiService): ReplyRepository =
+    @Suppress("UNUSED_PARAMETER")
+    fun provideReplyRepository(service: GeminiService, chatGpt: ChatGptWriter, choice: WriterChoice): ReplyRepository =
         object : ReplyRepository {
             override suspend fun suggestReplies(request: PreparedReplyRequest): ReplyOutcome =
                 ReplyOutcome.Suggestions(
@@ -293,6 +296,7 @@ class ScreenPicturesTest {
 
         // 07..09
         captureSimpleHomeScreen(size, "07-voice", "Your style")
+        captureSimpleHomeScreen(size, "07-aboutyou", "About you")
         captureSimpleHomeScreen(size, "08-topics", "Things to talk about")
         captureSimpleHomeScreen(size, "09-keepintouch", "Keep in touch")
 
@@ -313,7 +317,7 @@ class ScreenPicturesTest {
         openHome("Help")
         await(hasText("Help"))
         tap(hasText("What's new"))
-        await(hasText("Ideas come by themselves"))
+        await(hasText("Rewrites that get them"))
         draw("$size-34-state-whats-new")
         backOnce()
         await(hasText("Search help"))

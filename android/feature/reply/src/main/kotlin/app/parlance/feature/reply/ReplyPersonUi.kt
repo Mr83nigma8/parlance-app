@@ -56,7 +56,6 @@ internal fun PersonHeaderBar(
     state: ReplyUiState,
     onOpenPicker: () -> Unit,
     onClearPerson: () -> Unit,
-    onToggleMaskPersonName: (Boolean) -> Unit,
     onConfirmDetected: () -> Unit,
     onDismissDetected: () -> Unit,
     onSaveThem: () -> Unit,
@@ -119,14 +118,6 @@ internal fun PersonHeaderBar(
                         ) {
                             Text(stringResource(R.string.reply_person_clear))
                         }
-                    }
-                    if (!state.tucked) {
-                        FilterChip(
-                            selected = state.maskPersonName,
-                            onClick = { onToggleMaskPersonName(!state.maskPersonName) },
-                            label = { Text(stringResource(R.string.reply_person_mask_name)) },
-                            modifier = Modifier.testTag(ReplyScreenTags.MASK_PERSON_TOGGLE),
-                        )
                     }
                 }
             }

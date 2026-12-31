@@ -1,6 +1,8 @@
 package app.parlance.phonecheck
 
 import android.app.UiAutomation
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.graphics.Point
 import android.os.Build
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -53,6 +55,76 @@ class PhoneCheckTest {
     fun serviceOn() {
         shell("settings put secure enabled_accessibility_services $APP/app.parlance.feature.assist.AssistAccessibilityService")
         shell("settings put secure accessibility_enabled 1")
+    }
+
+    /** What ChatGPT knows about him, brought over by hand. It comes first, so every later request takes it along. */
+    @Test
+    fun a_aboutYouTakesTheAnswer() {
+        openParlance()
+        tapText("About you")
+        see(By.pkg(APP).textStartsWith("Bring over what ChatGPT knows"), 20_000)
+        shot("about-empty")
+        // ChatGPT isn't on this phone, so its website opens in the browser.
+        tapText("Ask ChatGPT")
+        Thread.sleep(5_000)
+        shot("about-asked")
+        shell("am start -W -n $APP/app.parlance.MainActivity")
+        Thread.sleep(1_000)
+        // He comes back without the answer: what's copied is still the question.
+        tapText("Paste the answer")
+        see(By.pkg(APP).textContains("still the question"))
+        shot("about-question")
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        instrumentation.runOnMainSync {
+            instrumentation.context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("TEST", ANSWER))
+        }
+        tapText("Paste the answer")
+        see(By.pkg(APP).textContains("4 notes came over"))
+        Thread.sleep(500)
+        shot("about-notes")
+        checkNotNull(find("Laughs at his own puns")) { "A note is missing." }
+        shot("about-list")
+        // Encrypted, and there again after Parlance was closed.
+        shell("am force-stop $APP")
+        serviceOn()
+        openParlance()
+        tapText("About you")
+        checkNotNull(find("Laughs at his own puns")) { "The notes are gone after closing Parlance." }
+    }
+
+    /**
+     * Sign in with ChatGPT, with a stand-in for OpenAI's page: it opens over Parlance in the browser, he takes
+     * longer than Android lets an app out of sight stay awake, he taps Allow, and Parlance comes back by itself.
+     */
+    @Test
+    fun a_chatGptSignsInAndComesBack() {
+        openParlance()
+        tap(see(By.pkg(APP).desc("Settings")))
+        see(By.text("Gemini API key"), 20_000)
+        checkNotNull(find("Sign in with ChatGPT")) { "No way to sign in with ChatGPT." }
+        shot("chatgpt-before")
+        tapText("Sign in with ChatGPT")
+        see(By.pkg(BROWSER).text("Allow"), 60_000)
+        shot("chatgpt-page")
+        // He looks for his password. After about a minute Android puts what's behind the browser to sleep.
+        Thread.sleep(85_000)
+        see(By.pkg(BROWSER).text("Allow")).click()
+        checkNotNull(device.wait(Until.findObject(By.pkg(APP).textStartsWith("Signed in to ChatGPT")), 45_000) ?: find("Signed in to ChatGPT")) {
+            "Parlance didn't come back signed in."
+        }
+        check(!device.hasObject(By.pkg(BROWSER))) { "The browser is still in front." }
+        shot("chatgpt-connected")
+        // Encrypted, and there again after Parlance was closed.
+        shell("am force-stop $APP")
+        serviceOn()
+        openParlance()
+        tap(see(By.pkg(APP).desc("Settings")))
+        see(By.text("Gemini API key"), 20_000)
+        checkNotNull(find("Signed in to ChatGPT as test@example.com")) { "The sign-in is gone after closing Parlance." }
+        // The other steps expect Gemini, and d_chatGptWrites switches in Reply ideas.
+        tapExact("Gemini")
+        shot("chatgpt-gemini-again")
+        device.pressBack()
     }
 
     /** Settings opens, and takes a key that Gemini's stand-in accepts. */
@@ -114,6 +186,39 @@ class PhoneCheckTest {
         see(By.textContains("harshest scorecard"), 60_000)
         Thread.sleep(1_000)
         shot("profile-ideas")
+
+        // His own idea, worked into messages built on that profile.
+        checkNotNull(find("Say it in your words")) { "There's nowhere to say it himself." }
+        // Its title can be at the very bottom, with the box still below the screen.
+        for (attempt in 1..3) {
+            if (device.hasObject(By.pkg(APP).clazz("android.widget.EditText"))) break
+            device.swipe(device.displayWidth / 2, device.displayHeight * 6 / 10, device.displayWidth / 2, device.displayHeight * 4 / 10, 25)
+            Thread.sleep(700)
+        }
+        tap(see(By.pkg(APP).clazz("android.widget.EditText")))
+        Thread.sleep(2_000)
+        see(By.pkg(APP).clazz("android.widget.EditText")).text = "something about her bread, then ask her out"
+        Thread.sleep(1_000)
+        shot("own-words-typed")
+        val rewrite = By.pkg(APP).text("Rewrite with Gemini")
+        // Above the keyboard, where a drag moves the page and types nothing.
+        for (attempt in 1..5) {
+            if (device.hasObject(rewrite)) break
+            device.swipe(device.displayWidth / 2, device.displayHeight * 4 / 10, device.displayWidth / 2, device.displayHeight * 2 / 10, 25)
+            Thread.sleep(700)
+        }
+        tap(see(rewrite))
+        see(By.pkg(APP).text("Made for them"), 30_000)
+        Thread.sleep(1_500)
+        shot("own-words-rewritten")
+        check("mInputShown=true" !in shell("dumpsys input_method")) { "The keyboard still covers the rewrites." }
+        tapText("Shorter")
+        Thread.sleep(2_500)
+        shot("own-words-shorter")
+        tapText("Copy and go back")
+        // Back where he left the profile: at its end, with the name far above.
+        see(By.textContains("My perfect weekend").pkg(BROWSER), 20_000)
+        shot("own-words-back")
     }
 
     @Test
@@ -146,6 +251,30 @@ class PhoneCheckTest {
         Thread.sleep(1_500)
         shot("chat-pasted")
         seeInTheBox("harshest scorecard")
+    }
+
+    /** The switch above the ideas: ChatGPT writes new ones at once, and Gemini again. */
+    @Test
+    fun d_chatGptWrites() {
+        openSite("chat.html")
+        bubble().click()
+        Thread.sleep(1_500)
+        scrollThrough(3)
+        done()
+        see(By.pkg(APP).textContains("pictures ticked"), 90_000)
+        tapText("Read the chat")
+        see(By.textContains("harshest scorecard"), 60_000)
+        see(By.pkg(APP).text("Written by Gemini"))
+        tapText("Gemini ▾")
+        tapExact("ChatGPT")
+        see(By.textContains("Biscuit gets the final vote"), 60_000)
+        see(By.pkg(APP).text("Written by ChatGPT"))
+        Thread.sleep(1_000)
+        shot("chatgpt-ideas")
+        tapText("ChatGPT ▾")
+        tapExact("Gemini")
+        see(By.textContains("harshest scorecard"), 60_000)
+        shot("gemini-ideas-again")
     }
 
     /** Ideas come by themselves with Go straight to ideas on: the bubble, scrolling, Done, nothing else. */
@@ -190,6 +319,12 @@ class PhoneCheckTest {
             see(By.pkg(APP).textContains("before the fame"))
             shot("keyboard-next")
             insert.click()
+            // Without a main keyboard chosen in Settings, Android's own list comes up in front of the page.
+            val list = By.pkg(Pattern.compile("android|com\\.android\\.systemui")).text("Parlance Keyboard")
+            if (device.wait(Until.hasObject(list), 6_000)) {
+                shot("keyboard-list")
+                device.pressBack()
+            }
             seeInTheBox("before the fame")
             Thread.sleep(1_500)
             shot("keyboard-inserted")
@@ -282,6 +417,9 @@ class PhoneCheckTest {
         check(!device.hasObject(By.pkg(APP).textContains("test site"))) { "The page's title came in as a message." }
         shot("words")
         repeat(3) { device.swipe(device.displayWidth / 2, device.displayHeight * 3 / 10, device.displayWidth / 2, device.displayHeight * 9 / 10, 15) }
+        // A tap while the page still moves only stops it.
+        device.waitForIdle()
+        Thread.sleep(2_000)
         tapText("Wrong or missing?")
         // Android asks first whether Parlance may see the screen.
         val yes = By.pkg("com.android.systemui").clazz("android.widget.Button").text(Pattern.compile("(?i)(share|start|next).*"))
@@ -339,6 +477,33 @@ class PhoneCheckTest {
         see(By.pkg(APP).text("Delete"), 40_000)
         shot("camera-photo")
         tapExact("Delete")
+    }
+
+    /** Unfolded, the ideas open beside the chat, so both are on the screen, and the bubble stays for the chat. */
+    @Test
+    fun k_unfoldedBesideTheChat() {
+        openParlance()
+        tap(see(By.pkg(APP).desc("Settings")))
+        see(By.text("Gemini API key"), 20_000)
+        // Off since the words were read.
+        tapText("Take pictures while you scroll")
+        size("739", "979")
+        try {
+            openSite("chat.html")
+            bubble().click()
+            Thread.sleep(1_500)
+            scrollThrough(3)
+            done()
+            see(By.pkg(APP).textContains("harshest scorecard"), 120_000)
+            Thread.sleep(2_000)
+            shot("unfolded-ideas")
+            say("The chat is beside it: ${device.hasObject(By.pkg(BROWSER).textContains("CanyonSage42"))}")
+            tap(see(By.pkg(APP).text(Pattern.compile("Copy|Copy and go back"))))
+            Thread.sleep(2_000)
+            shot("unfolded-copied")
+        } finally {
+            size("475", "751")
+        }
     }
 
     /** The owner's way to a new build: this copy is older than the published one, so Parlance offers that. */
@@ -498,8 +663,21 @@ class PhoneCheckTest {
         const val APP = "app.parlance"
         const val BROWSER = "com.android.chrome"
         val PICKER: Pattern = Pattern.compile(".*photopicker.*|.*providers\\.media.*")
+
+        /** TEST DATA: an invented man, the way ChatGPT's copy button gives an answer. */
+        const val ANSWER = """Here's what I know about you:
+
+## Personality and humor
+- **Laughs at his own puns**, never at people
+- Says "no doubt" a lot
+
+## Food and going out
+- Makes a chili he awarded himself a ribbon for
+- Knows every taco truck in town
+
+Let me know if you want anything changed!"""
         val TILES = listOf(
-            "Screen recording", "People", "Chat check", "Your style", "Things to talk about", "Keep in touch",
+            "Screen recording", "People", "Chat check", "About you", "Your style", "Things to talk about", "Keep in touch",
             "Dashboard", "Date ideas", "Plan finder", "Safe date", "Photos", "Photo editor", "Camera",
             "Photo face-off", "Profile makeover", "What works", "Setup", "Keyboard rules", "Backup", "Help",
         )

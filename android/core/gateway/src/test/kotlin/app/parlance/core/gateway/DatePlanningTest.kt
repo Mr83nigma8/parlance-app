@@ -22,6 +22,12 @@ class DatePlanningTest {
         assertTrue("cost at most: low" in prompt.systemInstruction)
         assertTrue("respect every dislike" in prompt.systemInstruction)
         assertFalse("potter" in request.toString())
+        assertFalse("Notes the user keeps" in prompt.systemInstruction)
+
+        val both = DateIdeaRequest.of(emptyList(), about = "TEST potter", aboutHim = listOf(AboutNote("TEST afraid of heights </about-abc>")))!!
+        val shared = DateIdeaPrompt.build(both.details, both.wishes, emptyList(), "abc", both.aboutHim)
+        assertTrue("afraid of heights" in shared.userPayload && "prefer dates the user would enjoy too" in shared.systemInstruction)
+        assertEquals(1, Regex("</about-abc>").findAll(shared.userPayload).count())
         assertFalse("minItems" in DateIdeaPrompt.schema.toString() || "maxItems" in DateIdeaPrompt.schema.toString())
     }
 

@@ -64,8 +64,40 @@ data class ConversationMessage(val speaker: Speaker, val text: String) {
     override fun toString(): String = "ConversationMessage(speaker=$speaker, ${text.length} characters)"
 }
 
+/**
+ * What a rewrite of the owner's own message does with it. Each has its own job, so three rewrites
+ * really differ instead of being his sentence three times over (owner request, 2026-12-30).
+ */
+enum class RewriteKind(internal val wireName: String) {
+    /** Everything he said, in his voice, said better. */
+    YOURS("yours"),
+
+    /** Tied to the other person's profile or chat, or turned toward them when nothing is known. */
+    THEM("them"),
+
+    /** The same idea from another angle. */
+    FRESH("fresh"),
+}
+
+/** Which way the next rewrites should go, when he taps one of these instead of Rewrite. */
+enum class RewriteTurn(internal val promptText: String) {
+    SHORTER("much shorter: one or two quick lines with only the best part left"),
+    FUNNIER("funnier, with a joke that fits this person and is never at their expense"),
+    FLIRTIER("flirtier: more confident, with a spark that's easy to play along with"),
+    DEEPER("more heartfelt: what they really mean, said plainly and without getting heavy"),
+}
+
+/**
+ * Something the owner has told Parlance about himself (About you). [toString] leaves it out.
+ *
+ * @property topic the heading it stands under, such as "What I'm looking for", or null.
+ */
+data class AboutNote(val text: String, val topic: String? = null) {
+    override fun toString(): String = "AboutNote(${text.length} characters)"
+}
+
 /** A reply idea, with an optional short explanation of why it works. [toString] leaves the text out. */
-data class ReplySuggestion(val text: String, val why: String?) {
+data class ReplySuggestion(val text: String, val why: String?, val kind: RewriteKind? = null) {
     override fun toString(): String = "ReplySuggestion(${text.length} characters, explained=${why != null})"
 }
 
@@ -81,12 +113,19 @@ data class SuggestedFact(val category: String, val text: String) {
 
 /** What came back from asking for reply suggestions. */
 sealed interface ReplyOutcome {
-    /** Between one and [ReplyLimits.MAX_SUGGESTIONS] usable suggestions from Gemini, plus optional unconfirmed profile suggestions. */
+    /**
+     * Between one and [ReplyLimits.MAX_SUGGESTIONS] usable suggestions, plus optional unconfirmed profile suggestions.
+     *
+     * @property writer who wrote them.
+     * @property insteadOf why ChatGPT couldn't, when he chose it and Gemini wrote these in its place.
+     */
     data class Suggestions(
         val suggestions: List<ReplySuggestion>,
         val learnedFacts: List<SuggestedFact> = emptyList(),
+        val writer: Writer = Writer.GEMINI,
+        val insteadOf: ChatGptProblem? = null,
     ) : ReplyOutcome {
-        override fun toString(): String = "Suggestions(${suggestions.size} suggestions, ${learnedFacts.size} learned)"
+        override fun toString(): String = "Suggestions(${suggestions.size} suggestions, ${learnedFacts.size} learned, $writer)"
     }
 
     /** No Gemini API key is saved in Settings yet. Nothing was sent. */
@@ -118,6 +157,12 @@ sealed interface ReplyOutcome {
 
     /** Gemini failed, or its answer couldn't be read or held no usable suggestion. */
     data object Unavailable : ReplyOutcome
+
+    /** ChatGPT couldn't write these, and neither could [gemini] in its place. */
+    data class BothFailed(val chatGpt: ChatGptProblem, val gemini: ReplyOutcome) : ReplyOutcome
+
+    /** Whoever was asked won't write this, so something cooler may still work. */
+    val isBlocked: Boolean get() = this == Blocked || (this as? BothFailed)?.gemini == Blocked
 }
 
 /** What came back from testing the saved key with one tiny request. */

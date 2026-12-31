@@ -51,7 +51,7 @@ class ProfileWriterTest {
     }
 
     private fun service() = GeminiService(
-        config = GeminiConfig(baseUrl = server.url("/").toString()),
+        config = GeminiConfig(baseUrl = server.url("/").toString(), olderModel = null),
         keys = keys,
         cap = cap,
         clientFactory = { geminiClientBuilder().build() },
@@ -84,7 +84,7 @@ class ProfileWriterTest {
     private fun sentJson(): JsonObject {
         val sent = server.takeRequest()
         assertEquals("POST", sent.method)
-        assertEquals("/v1beta/models/gemini-4-hydrogen:generateContent", sent.target)
+        assertEquals("/v1beta/models/gemini-helium:generateContent", sent.target)
         assertEquals(WRITING_TEST_KEY, sent.headers[API_KEY_HEADER])
         assertFalse("The key must not be in the URL", WRITING_TEST_KEY in sent.target)
         val body = sent.body!!.utf8()

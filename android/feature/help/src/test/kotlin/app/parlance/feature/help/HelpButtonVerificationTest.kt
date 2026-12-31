@@ -35,6 +35,7 @@ class HelpButtonVerificationTest {
             "bubble_not_showing",
             "restricted_settings",
             "keyboard_not_switching_back",
+            "chatgpt_sign_in",
             "refused_gemini_key",
             "daily_limit",
             "late_reminders",

@@ -6,6 +6,15 @@ fun interface WritingStyle {
     suspend fun guidance(): String?
 }
 
+/** Who the owner is, in his own notes (About you), so ideas can say true things about him. */
+fun interface AboutUser {
+    /** The notes he lets Parlance use. Empty when there are none or he turned them off. */
+    suspend fun notes(): List<AboutNote>
+
+    /** He hasn't noted anything yet, which isn't the same as turning his notes off. */
+    suspend fun isUnknown(): Boolean = notes().isEmpty()
+}
+
 /** Gets reply suggestions for a conversation. */
 interface ReplyRepository {
     /**

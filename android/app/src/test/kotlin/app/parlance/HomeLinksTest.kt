@@ -40,6 +40,9 @@ class HomeLinksTest {
     fun dateIdeasOpen() = opensAndReturns("Date ideas")
 
     @Test
+    fun aboutYouOpens() = opensAndReturns("About you")
+
+    @Test
     fun yourStyleOpens() = opensAndReturns("Your style")
 
     @Test

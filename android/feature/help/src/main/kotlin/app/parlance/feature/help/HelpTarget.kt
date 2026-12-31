@@ -12,6 +12,7 @@ enum class HelpTarget {
     KEYBOARD_RULES,
     CHAT_CHECK,
     VOICE,
+    ABOUT_YOU,
     TOPICS,
     KEEP_IN_TOUCH,
     DASHBOARD,

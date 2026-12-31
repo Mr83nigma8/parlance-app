@@ -1,12 +1,15 @@
 package app.parlance.di
 
 import app.parlance.core.gateway.BackgroundCleaner
+import app.parlance.core.gateway.ChatGptWriter
+import app.parlance.core.gateway.ChosenWriter
 import app.parlance.core.gateway.DailyRequestCap
 import app.parlance.core.gateway.DateIdeaMaker
 import app.parlance.core.gateway.GeminiKeySource
 import app.parlance.core.gateway.GeminiKeyTester
 import app.parlance.core.gateway.GeminiService
 import app.parlance.core.gateway.ReplyRepository
+import app.parlance.core.gateway.WriterChoice
 import app.parlance.core.gateway.geminiService
 import dagger.Module
 import dagger.Provides
@@ -27,9 +30,10 @@ object GeminiModule {
     @Singleton
     fun provideGeminiService(keys: GeminiKeySource, cap: DailyRequestCap): GeminiService = geminiService(keys, cap)
 
-    /** Reply suggestions for the reply screen. */
+    /** Reply ideas and rewrites, from whoever he chose in Settings: Gemini, or his own ChatGPT. */
     @Provides
-    fun provideReplyRepository(service: GeminiService): ReplyRepository = service
+    fun provideReplyRepository(service: GeminiService, chatGpt: ChatGptWriter, choice: WriterChoice): ReplyRepository =
+        ChosenWriter(service, chatGpt, choice)
 
     /** Date ideas made for one person. */
     @Provides

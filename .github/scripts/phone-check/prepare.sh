@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Prepares CI's throwaway copy of the source for the check on a real Android system. Nothing here is
-# committed or shipped: this copy of the owner's kind of build (release, not debug) asks the stand-in for
-# Gemini on this computer instead of Google, trusts the certificate made here for it, and runs on the
+# committed or shipped: this copy of the owner's kind of build (release, not debug) asks the stand-ins for
+# Gemini and ChatGPT on this computer instead of Google and OpenAI, trusts the certificate made here for it, and runs on the
 # emulator's processor.
 set -euo pipefail
 work="$1"
@@ -34,6 +34,9 @@ XML
 
 module=android/app/src/main/kotlin/app/parlance/di/GeminiModule.kt
 sed -i 's|geminiService(keys, cap)$|geminiService(keys, cap, app.parlance.core.gateway.GeminiConfig(baseUrl = "https://10.0.2.2:8443/"))|' "$module"
+grep -q "10.0.2.2:8443" "$module"
+module=android/app/src/main/kotlin/app/parlance/di/ChatGptModule.kt
+sed -i 's|= ChatGptConfig.DEFAULT$|= ChatGptConfig("https://10.0.2.2:8443", "https://10.0.2.2:8443/v1")|' "$module"
 grep -q "10.0.2.2:8443" "$module"
 sed -i 's|abiFilters += "arm64-v8a"|abiFilters += "x86_64"|' android/app/build.gradle.kts
 grep -q 'abiFilters += "x86_64"' android/app/build.gradle.kts

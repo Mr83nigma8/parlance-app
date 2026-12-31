@@ -14,6 +14,9 @@ class FakeReplyRepository(var outcome: ReplyOutcome = ReplyOutcome.Unavailable) 
 
     val requests = mutableListOf<PreparedReplyRequest>()
 
+    /** Given first, one for each request, before [outcome]. */
+    val first = ArrayDeque<ReplyOutcome>()
+
     /** Hotter requests than this are refused, as Gemini's safety filters might. */
     var blocksAbove: ReplySpice = ReplySpice.HOT
 
@@ -23,6 +26,6 @@ class FakeReplyRepository(var outcome: ReplyOutcome = ReplyOutcome.Unavailable) 
     override suspend fun suggestReplies(request: PreparedReplyRequest): ReplyOutcome {
         requests += request
         gate?.await()
-        return if (request.spice > blocksAbove) ReplyOutcome.Blocked else outcome
+        return if (request.spice > blocksAbove) ReplyOutcome.Blocked else first.removeFirstOrNull() ?: outcome
     }
 }

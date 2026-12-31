@@ -58,6 +58,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
@@ -67,6 +68,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
@@ -77,11 +79,14 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import app.parlance.core.designsystem.adaptive.AdaptivePanes
 import app.parlance.core.designsystem.adaptive.MaxContentWidth
 import app.parlance.core.designsystem.adaptive.PaneLayout
 import app.parlance.core.designsystem.adaptive.currentPaneLayout
+import app.parlance.core.gateway.ChatGptProblem
 import app.parlance.core.gateway.ChatReadLimits
 import app.parlance.core.gateway.GeminiProblem
 import app.parlance.core.gateway.ReplyGoal
@@ -89,7 +94,9 @@ import app.parlance.core.gateway.ReplyOutcome
 import app.parlance.core.gateway.ReplySpice
 import app.parlance.core.gateway.ReplySuggestion
 import app.parlance.core.gateway.ReplyTone
+import app.parlance.core.gateway.RewriteTurn
 import app.parlance.core.gateway.Speaker
+import app.parlance.core.gateway.Writer
 import app.parlance.core.gateway.takesSpice
 import app.parlance.core.model.ConnectionId
 import app.parlance.core.momentum.ChatMessage
@@ -100,6 +107,7 @@ import app.parlance.core.replycheck.ReplyTipKind
 import app.parlance.feature.chatcheck.ChatSignals
 import app.parlance.feature.keyboard.KeyboardReadiness
 import app.parlance.feature.keyboard.openKeyboardList
+import kotlinx.coroutines.launch
 
 /** Test tags for the reply screen's controls, used by UI tests here and in the app. */
 object ReplyScreenTags {
@@ -116,6 +124,11 @@ object ReplyScreenTags {
     const val MAKE_SPICIER = "reply_make_spicier"
     const val COOLED_DOWN = "reply_cooled_down"
 
+    /** Who wrote the ideas, once there's a choice; or why it wasn't ChatGPT. */
+    const val WRITTEN_BY = "reply_written_by"
+    const val GEMINI_INSTEAD = "reply_gemini_instead"
+    const val WRITER_SETTINGS = "reply_writer_settings"
+
     // The chat Parlance read for him, folded away so the ideas come first (2026-12-28).
     const val CHAT_CARD = "reply_chat_card"
     const val SHOW_ALL = "reply_show_all"
@@ -128,6 +141,12 @@ object ReplyScreenTags {
 
     /** Copies an idea and goes back to the app the chat came from. */
     fun copyAndGoBack(index: Int): String = "reply_copy_back_$index"
+
+    /** Puts idea [index] in the box for his own words. */
+    fun edit(index: Int): String = "reply_edit_$index"
+
+    /** Opens About you, while Parlance has nothing there. */
+    const val ABOUT_YOU = "reply_about_you"
     const val TOPIC = "reply_topic"
     const val FIND_PLAN = "reply_find_plan"
     const val FIND_DATES = "reply_find_dates"
@@ -228,6 +247,8 @@ object ReplyScreenTags {
 
     fun spice(spice: ReplySpice): String = "reply_spice_${spice.name}"
 
+    fun writer(writer: Writer): String = "reply_writer_${writer.name}"
+
     fun removeProfileLine(index: Int): String = "reply_profile_remove_$index"
 
     /** Why some pictures weren't added. */
@@ -303,11 +324,25 @@ fun ReplyScreen(
     onAddRecording: (() -> Unit)? = null,
     onFindPlan: ((chat: String, person: ConnectionId?) -> Unit)? = null,
     onFindDates: ((profile: String, person: ConnectionId?) -> Unit)? = null,
+    onOpenAboutYou: (() -> Unit)? = null,
     viewModel: ReplyViewModel = hiltViewModel(),
 ) {
     val context = LocalContext.current
     val activity = LocalActivity.current
     val clipLabel = stringResource(R.string.reply_clip_label)
+    val focus = LocalFocusManager.current
+    // A box he typed in keeps the cursor, and with it the keyboard came back over the ideas (his recording, 2026-12-30).
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { focus.clearFocus() }
+    // Beside the chat there's nowhere to go back to: it's already on the screen.
+    val goBackToChat: ((String) -> Unit)? = if (viewModel.state.canGoBack && activity?.isInMultiWindowMode == false) {
+        { text ->
+            copyToClipboard(context, clipLabel, text)
+            Toast.makeText(context.applicationContext, R.string.reply_copied_go_paste, Toast.LENGTH_LONG).show()
+            activity.moveTaskToBack(true)
+        }
+    } else {
+        null
+    }
     // Android's photo picker: the owner chooses the pictures, and Parlance gets only those.
     val pickScreenshots = rememberLauncherForActivityResult(
         remember { ActivityResultContracts.PickMultipleVisualMedia(ChatReadLimits.MAX_SCREENSHOTS) },
@@ -353,28 +388,45 @@ fun ReplyScreen(
         onToneChange = viewModel::onToneChange,
         onCustomToneChange = viewModel::onCustomToneChange,
         onSpiceChange = viewModel::onSpiceChange,
-        onMakeSpicier = viewModel::onMakeSpicier,
+        onWriterChange = viewModel::onWriterChange,
+        onMakeSpicier = {
+            focus.clearFocus()
+            viewModel.onMakeSpicier()
+        },
         onIdeasInView = viewModel::onIdeasInView,
         onUseFreeTimes = viewModel::onUseFreeTimes,
         onCalendarDenied = viewModel::onCalendarDenied,
         onRemoveFreeTime = viewModel::onRemoveFreeTime,
-        onRewriteDraft = viewModel::onRewriteDraft,
+        onRewriteDraft = { turn ->
+            focus.clearFocus()
+            viewModel.onRewriteDraft(turn)
+        },
         onUseRewrite = viewModel::onUseRewrite,
-        onGetReplies = viewModel::onGetReplies,
+        onEditIdea = viewModel::onEditIdea,
+        onCopyRewrite = { index, text ->
+            copyToClipboard(context, clipLabel, text)
+            viewModel.onRewriteCopied(index)
+        },
+        onRewriteGoBack = goBackToChat?.let { back ->
+            { index, text ->
+                viewModel.onRewriteCopied(index)
+                back(text)
+            }
+        },
+        onOpenAboutYou = onOpenAboutYou,
+        onGetReplies = {
+            focus.clearFocus()
+            viewModel.onGetReplies()
+        },
         onCopy = { index, text ->
             copyToClipboard(context, clipLabel, text)
             viewModel.onCopied(index)
         },
-        // Beside the chat there's nowhere to go back to: it's already on the screen.
-        onCopyAndGoBack = if (viewModel.state.canGoBack && activity?.isInMultiWindowMode == false) {
+        onCopyAndGoBack = goBackToChat?.let { back ->
             { index, text ->
-                copyToClipboard(context, clipLabel, text)
                 viewModel.onCopied(index)
-                Toast.makeText(context.applicationContext, R.string.reply_copied_go_paste, Toast.LENGTH_LONG).show()
-                activity.moveTaskToBack(true)
+                back(text)
             }
-        } else {
-            null
         },
         onToggleTucked = viewModel::onToggleTucked,
         onUseWithKeyboard = viewModel::onUseWithKeyboard,
@@ -445,13 +497,18 @@ private fun ReplyContent(
     onToneChange: (ReplyTone) -> Unit,
     onCustomToneChange: (String) -> Unit,
     onSpiceChange: (ReplySpice) -> Unit,
+    onWriterChange: (Writer) -> Unit,
     onMakeSpicier: () -> Unit,
     onIdeasInView: () -> Unit,
     onUseFreeTimes: () -> Unit,
     onCalendarDenied: () -> Unit,
     onRemoveFreeTime: (Int) -> Unit,
-    onRewriteDraft: () -> Unit,
+    onRewriteDraft: (RewriteTurn?) -> Unit,
     onUseRewrite: (Int) -> Unit,
+    onEditIdea: (Int) -> Unit,
+    onCopyRewrite: (index: Int, text: String) -> Unit,
+    onRewriteGoBack: ((index: Int, text: String) -> Unit)?,
+    onOpenAboutYou: (() -> Unit)?,
     onGetReplies: () -> Unit,
     onCopy: (index: Int, text: String) -> Unit,
     onCopyAndGoBack: ((index: Int, text: String) -> Unit)?,
@@ -492,6 +549,9 @@ private fun ReplyContent(
     val snackbarHostState = remember { SnackbarHostState() }
     RemovalSnackbar(state.undoableRemoval, snackbarHostState, onUndoRemoval, onRemovalSettled)
     BackHandler(enabled = state.personPicker != null) { onPickerBack() }
+    // His own words, further down: an idea he wants to change goes there, and so does the screen.
+    val ownWords = remember { BringIntoViewRequester() }
+    val scope = rememberCoroutineScope()
     // Asked for from somewhere else on the screen, or on another one: show the progress, then the ideas.
     val ideas = remember { BringIntoViewRequester() }
     LaunchedEffect(state.jumpToIdeas, state.isLoading) {
@@ -528,7 +588,6 @@ private fun ReplyContent(
             state = state,
             onOpenPicker = onOpenPersonPicker,
             onClearPerson = onClearPerson,
-            onToggleMaskPersonName = onToggleMaskPersonName,
             onConfirmDetected = onConfirmDetectedPerson,
             onDismissDetected = onDismissDetectedPerson,
             onSaveThem = onStartCreatePerson,
@@ -546,7 +605,7 @@ private fun ReplyContent(
                     Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         ChatCard(state, onToggleTucked)
                         ChatStatus(state, onOpenSettings)
-                        StyleBar(state, onGoalChange, onToneChange, onCustomToneChange, onSpiceChange)
+                        StyleBar(state, onGoalChange, onToneChange, onCustomToneChange, onSpiceChange, onWriterChange)
                         if (state.goal == ReplyGoal.ASK_THEM_OUT || state.goal == ReplyGoal.MAKE_PLANS) {
                             FreeTimes(state, onUseFreeTimes, onCalendarDenied, onRemoveFreeTime)
                         }
@@ -590,6 +649,14 @@ private fun ReplyContent(
                         if (state.profile.isNotEmpty() || state.textIsProfile) {
                             TheirProfile(state, onRemoveProfileLine, onTextIsChat)
                         }
+                        if (state.selectedPerson != null) {
+                            FilterChip(
+                                selected = state.maskPersonName,
+                                onClick = { onToggleMaskPersonName(!state.maskPersonName) },
+                                label = { Text(stringResource(R.string.reply_person_mask_name, state.writer.displayName())) },
+                                modifier = Modifier.testTag(ReplyScreenTags.MASK_PERSON_TOGGLE),
+                            )
+                        }
                         NamesInput(
                             text = state.namesText,
                             tooLongCount = state.namesTooLongCount,
@@ -603,6 +670,7 @@ private fun ReplyContent(
                         ChoiceGroup(R.string.reply_tone_title, ReplyTone.entries, state.tone, { it.labelRes() }, onToneChange)
                         if (state.tone == ReplyTone.CUSTOM) CustomTone(state.customTone, onCustomToneChange)
                         if (state.goal.takesSpice) Spice(state, onSpiceChange)
+                        if (state.canChooseWriter) WriterChoices(state.writer, onWriterChange)
                         val topic = state.topic
                         if (topic != null) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -652,6 +720,13 @@ private fun ReplyContent(
                         onMakeSpicier = onMakeSpicier,
                         onCopy = onCopy,
                         onCopyAndGoBack = onCopyAndGoBack,
+                        onEditIdea = { index ->
+                            onEditIdea(index)
+                            scope.launch {
+                                withFrameNanos {}
+                                ownWords.bringIntoView()
+                            }
+                        },
                         onUseWithKeyboard = onUseWithKeyboard,
                         onOpenKeyboardList = onOpenKeyboardList,
                         onSaveLearnedFact = onSaveLearnedFact,
@@ -670,6 +745,7 @@ private fun ReplyContent(
                         if (state.messages.isNotEmpty()) WhatNow(state, onGoalChange)
                     }
                     CheckMyOwnMessageCard(
+                        modifier = Modifier.bringIntoViewRequester(ownWords),
                         draftText = state.draftCheckText,
                         tips = state.draftCheckTips,
                         copied = state.draftCheckCopied,
@@ -681,10 +757,22 @@ private fun ReplyContent(
                         canRewrite = state.canRewrite,
                         rewriting = state.work == ChatWork.REWRITING,
                         rewrites = state.draftRewrites,
-                        problem = state.draftProblem?.let { problemText(it, spicy = state.spiceUsed != ReplySpice.OFF) },
+                        copiedRewrite = state.copiedRewrite,
+                        // Cooler ones were tried too, so turning Spice down wouldn't help.
+                        problem = state.draftProblem?.let { problemText(it, state.writer, rewriting = true) },
+                        writer = state.writer,
+                        insteadOf = state.rewrittenInsteadOf,
+                        onOpenSettings = onOpenSettings,
                         onRewrite = onRewriteDraft,
                         onUseRewrite = onUseRewrite,
+                        onCopyRewrite = onCopyRewrite,
+                        onCopyAndGoBack = onRewriteGoBack,
                     )
+                    if (onOpenAboutYou != null && state.knowsNothingAboutHim) {
+                        TextButton(onClick = onOpenAboutYou, modifier = Modifier.testTag(ReplyScreenTags.ABOUT_YOU)) {
+                            Text(stringResource(R.string.reply_about_you))
+                        }
+                    }
                     if (onFindDates != null && (state.profile.isNotEmpty() || state.selectedPerson != null)) {
                         TextButton(
                             onClick = { onFindDates(state.profile.joinToString("\n"), state.selectedPerson?.id) },
@@ -1068,7 +1156,8 @@ private fun chatProblemText(notice: ChatNotice): String = when (notice) {
         GeminiProblem.Blocked -> stringResource(R.string.reply_read_problem_blocked)
         GeminiProblem.Unavailable -> stringResource(R.string.reply_read_problem_unavailable)
         // The rest read the same whatever was asked.
-        else -> problemText(problem.toReplyOutcome())
+        // Gemini reads chats and pictures, whoever writes the ideas.
+        else -> problemText(problem.toReplyOutcome(), Writer.GEMINI)
     }
 }
 
@@ -1429,6 +1518,7 @@ private fun Results(
     onMakeSpicier: () -> Unit,
     onCopy: (Int, String) -> Unit,
     onCopyAndGoBack: ((Int, String) -> Unit)?,
+    onEditIdea: (Int) -> Unit,
     onUseWithKeyboard: (Int) -> Unit,
     onOpenKeyboardList: () -> Unit,
     onSaveLearnedFact: (Int) -> Unit,
@@ -1456,6 +1546,17 @@ private fun Results(
             if (state.ideasAreStale) {
                 StaleIdeasBanner(onRefresh = onRefreshIdeas, canSend = state.canAsk)
             }
+            val insteadOf = outcome.insteadOf
+            if (insteadOf != null) {
+                GeminiInstead(insteadOf, onOpenSettings)
+            } else if (state.canChooseWriter) {
+                Text(
+                    text = stringResource(R.string.reply_written_by, outcome.writer.displayName()),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.testTag(ReplyScreenTags.WRITTEN_BY),
+                )
+            }
             SuggestionList(
                 suggestions = outcome.suggestions,
                 suggestionTips = state.suggestionTips,
@@ -1464,7 +1565,8 @@ private fun Results(
                 keyboardReadiness = state.keyboardReadiness,
                 onCopy = onCopy,
                 onCopyAndGoBack = onCopyAndGoBack,
-                inKeyboardToo = state.tucked && state.keyboardReadiness != KeyboardReadiness.TURNED_OFF,
+                onEditIdea = onEditIdea,
+                tucked = state.tucked,
                 onUseWithKeyboard = onUseWithKeyboard,
                 onOpenKeyboardList = onOpenKeyboardList,
                 onOpenSettings = onOpenSettings,
@@ -1472,7 +1574,7 @@ private fun Results(
             )
             if (state.cooledDown) {
                 Text(
-                    text = stringResource(R.string.reply_cooled_down),
+                    text = stringResource(R.string.reply_cooled_down, outcome.writer.displayName()),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.testTag(ReplyScreenTags.COOLED_DOWN),
@@ -1497,7 +1599,7 @@ private fun Results(
         outcome != null -> Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
                 // Cooler ones were tried too, so turning Spice down wouldn't help.
-                text = problemText(outcome),
+                text = problemText(outcome, state.writer),
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.error,
                 modifier = Modifier.testTag(ReplyScreenTags.PROBLEM),
@@ -1519,27 +1621,76 @@ private fun Results(
     }
 }
 
-/** What went wrong, in plain words. [spicy]: some heat was asked for, which may be why Gemini said no. */
+/** What went wrong, in plain words. [rewriting]: with a message of his own. */
 @Composable
-private fun problemText(outcome: ReplyOutcome, spicy: Boolean = false): String = when (outcome) {
+private fun problemText(outcome: ReplyOutcome, writer: Writer, rewriting: Boolean = false): String = when (outcome) {
     ReplyOutcome.NoKey -> stringResource(R.string.reply_problem_no_key)
     ReplyOutcome.KeyUnreadable -> stringResource(R.string.reply_problem_key_unreadable)
     ReplyOutcome.KeyRejected -> stringResource(R.string.reply_problem_key_rejected)
     is ReplyOutcome.DailyLimitReached ->
         pluralStringResource(R.plurals.reply_problem_daily_limit, outcome.limit, outcome.limit)
     ReplyOutcome.QuotaExhausted -> stringResource(R.string.reply_problem_quota)
-    ReplyOutcome.NoConnection -> stringResource(R.string.reply_problem_no_connection)
+    ReplyOutcome.NoConnection -> stringResource(R.string.reply_problem_no_connection, writer.displayName())
     ReplyOutcome.NeedsUpdate -> stringResource(R.string.reply_problem_needs_update)
-    ReplyOutcome.Blocked -> stringResource(if (spicy) R.string.reply_problem_blocked_spicy else R.string.reply_problem_blocked)
+    ReplyOutcome.Blocked ->
+        stringResource(if (rewriting) R.string.reply_problem_blocked_rewrite else R.string.reply_problem_blocked, writer.displayName())
     ReplyOutcome.Under18 -> stringResource(R.string.reply_problem_under_18)
     ReplyOutcome.Unavailable -> stringResource(R.string.reply_problem_unavailable)
+    is ReplyOutcome.BothFailed -> "${chatGptProblemText(outcome.chatGpt)} ${problemText(outcome.gemini, Writer.GEMINI, rewriting)}"
     // Suggestions aren't a problem; Results shows them instead.
     is ReplyOutcome.Suggestions -> ""
 }
 
+/** Why ChatGPT didn't write these. */
+@Composable
+private fun chatGptProblemText(problem: ChatGptProblem): String = stringResource(
+    when (problem) {
+        ChatGptProblem.LIMIT_REACHED -> R.string.reply_chatgpt_limit
+        ChatGptProblem.SIGN_IN_AGAIN, ChatGptProblem.NOT_SIGNED_IN -> R.string.reply_chatgpt_sign_in
+        ChatGptProblem.NO_PLAN_USE -> R.string.reply_chatgpt_no_plan
+        ChatGptProblem.NEEDS_UPDATE -> R.string.reply_chatgpt_needs_update
+        ChatGptProblem.UNAVAILABLE, ChatGptProblem.NO_CONNECTION -> R.string.reply_chatgpt_unavailable
+    },
+)
+
+/** He chose ChatGPT, and Gemini wrote these: why, and the way to Settings when that puts it right. */
+@Composable
+internal fun GeminiInstead(problem: ChatGptProblem, onOpenSettings: () -> Unit) {
+    Column {
+        Text(
+            text = stringResource(R.string.reply_gemini_instead, chatGptProblemText(problem)),
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.testTag(ReplyScreenTags.GEMINI_INSTEAD),
+        )
+        if (problem.settingsCanFix) {
+            TextButton(onClick = onOpenSettings, modifier = Modifier.testTag(ReplyScreenTags.WRITER_SETTINGS)) {
+                Text(stringResource(R.string.reply_open_settings))
+            }
+        }
+    }
+}
+
+private val ChatGptProblem.settingsCanFix: Boolean
+    get() = this == ChatGptProblem.SIGN_IN_AGAIN || this == ChatGptProblem.NOT_SIGNED_IN || this == ChatGptProblem.NO_PLAN_USE
+
+/** Gemini or ChatGPT, once he has connected his ChatGPT in Settings. */
+@Composable
+internal fun WriterChoices(writer: Writer, onChange: (Writer) -> Unit) =
+    ChoiceGroup(R.string.reply_writer_title, listOf(Writer.CHATGPT, Writer.GEMINI), writer, { it.nameRes() }, onChange, ReplyScreenTags::writer)
+
+@StringRes
+private fun Writer.nameRes(): Int = when (this) {
+    Writer.GEMINI -> R.string.reply_writer_gemini
+    Writer.CHATGPT -> R.string.reply_writer_chatgpt
+}
+
+@Composable
+internal fun Writer.displayName(): String = stringResource(nameRes())
+
 /** Problems the owner fixes in Settings: the key, or the daily limit. */
 private fun ReplyOutcome.settingsCanFix(): Boolean = when (this) {
     ReplyOutcome.NoKey, ReplyOutcome.KeyUnreadable, ReplyOutcome.KeyRejected, is ReplyOutcome.DailyLimitReached -> true
+    is ReplyOutcome.BothFailed -> chatGpt.settingsCanFix || gemini.settingsCanFix()
     else -> false
 }
 
@@ -1552,7 +1703,8 @@ private fun SuggestionList(
     keyboardReadiness: KeyboardReadiness,
     onCopy: (Int, String) -> Unit,
     onCopyAndGoBack: ((Int, String) -> Unit)?,
-    inKeyboardToo: Boolean,
+    onEditIdea: (Int) -> Unit,
+    tucked: Boolean,
     onUseWithKeyboard: (Int) -> Unit,
     onOpenKeyboardList: () -> Unit,
     onOpenSettings: () -> Unit,
@@ -1569,14 +1721,18 @@ private fun SuggestionList(
                 keyboardReadiness = keyboardReadiness,
                 onCopy = { onCopy(index, suggestion.text) },
                 onCopyAndGoBack = onCopyAndGoBack?.let { back -> { back(index, suggestion.text) } },
-                onUseWithKeyboard = { onUseWithKeyboard(index) },
+                onEdit = { onEditIdea(index) },
+                // Ideas that came by themselves for a chat all wait in the keyboard already.
+                onUseWithKeyboard = { onUseWithKeyboard(index) }.takeUnless { tucked && onCopyAndGoBack != null },
                 onOpenKeyboardList = onOpenKeyboardList,
                 onOpenSettings = onOpenSettings,
                 onDismissTip = { kind -> onDismissSuggestionTip(index, kind) },
             )
         }
         Text(
-            text = stringResource(if (inKeyboardToo) R.string.reply_never_sends_keyboard else R.string.reply_never_sends),
+            text = stringResource(
+                if (tucked && keyboardReadiness != KeyboardReadiness.TURNED_OFF) R.string.reply_never_sends_keyboard else R.string.reply_never_sends,
+            ),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -1594,7 +1750,8 @@ private fun SuggestionCard(
     keyboardReadiness: KeyboardReadiness,
     onCopy: () -> Unit,
     onCopyAndGoBack: (() -> Unit)?,
-    onUseWithKeyboard: () -> Unit,
+    onEdit: () -> Unit,
+    onUseWithKeyboard: (() -> Unit)?,
     onOpenKeyboardList: () -> Unit,
     onOpenSettings: () -> Unit,
     onDismissTip: (ReplyTipKind) -> Unit,
@@ -1627,17 +1784,22 @@ private fun SuggestionCard(
             } else {
                 Button(onClick = onCopy, modifier = Modifier.fillMaxWidth().testTag(ReplyScreenTags.copy(index))) { Text(copyText) }
             }
-            // One gold button per idea; the rest are quieter, so three ideas fit where one and a half did.
+            // One gold button per idea; the rest are quieter and fit on one line of the cover screen.
             FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (onCopyAndGoBack != null) {
                     TextButton(onClick = onCopy, modifier = Modifier.testTag(ReplyScreenTags.copy(index))) { Text(copyText) }
                 }
-                TextButton(onClick = onUseWithKeyboard, modifier = Modifier.testTag(ReplyScreenTags.useWithKeyboard(index))) {
-                    Text(stringResource(if (savedForKeyboard) R.string.reply_keyboard_ready else R.string.reply_use_with_keyboard))
+                TextButton(onClick = onEdit, modifier = Modifier.testTag(ReplyScreenTags.edit(index))) {
+                    Text(stringResource(R.string.reply_use_rewrite))
                 }
                 if (why != null) {
                     TextButton(onClick = { showWhy = !showWhy }, modifier = Modifier.testTag(ReplyScreenTags.why(index))) {
                         Text(stringResource(if (showWhy) R.string.reply_why_hide else R.string.reply_why_show))
+                    }
+                }
+                if (onUseWithKeyboard != null) {
+                    TextButton(onClick = onUseWithKeyboard, modifier = Modifier.testTag(ReplyScreenTags.useWithKeyboard(index))) {
+                        Text(stringResource(if (savedForKeyboard) R.string.reply_keyboard_ready else R.string.reply_use_with_keyboard))
                     }
                 }
             }

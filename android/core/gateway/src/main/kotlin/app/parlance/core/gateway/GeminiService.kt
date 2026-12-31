@@ -57,23 +57,7 @@ class GeminiService internal constructor(
             }
             if (!cap.tryUse()) return ReplyOutcome.DailyLimitReached(cap.status().limit)
             val masker = Masker(request.names)
-            val prompt = ReplyPrompt.build(
-                messages = request.messages.map { it.copy(text = masker.mask(it.text)) },
-                goal = request.goal,
-                tone = request.tone,
-                count = request.count,
-                nonce = nonce(),
-                profileFacts = request.profileFacts.map { it.copy(text = masker.mask(it.text)) },
-                askForLearnedFacts = request.askForLearnedFacts,
-                writingStyle = request.writingStyle?.let(masker::mask),
-                topic = request.topic?.let(masker::mask),
-                customTone = request.customTone?.let(masker::mask),
-                draft = request.draft?.let(masker::mask),
-                seenIdeas = request.seenIdeas.map(masker::mask),
-                fromProfile = request.fromProfile,
-                freeTimes = request.freeTimes,
-                spice = request.spice,
-            )
+            val prompt = request.toPrompt(masker, nonce())
             when (val result = http.generateContent(key, suggestionsRequestBody(prompt))) {
                 is CallResult.Answered -> readSuggestions(result.body, masker, request)
                 is CallResult.Failed -> result.failure.toReplyOutcome()
@@ -217,6 +201,7 @@ class GeminiService internal constructor(
                 wishes = request.wishes,
                 seen = request.seen.map(masker::mask),
                 nonce = nonce(),
+                aboutHim = request.aboutHim.map { AboutNote(masker.mask(it.text), it.topic?.let(masker::mask)) },
             )
             when (val result = http.generateContent(key, profileWritingRequestBody(prompt, DateIdeaPrompt.schema))) {
                 is CallResult.Answered -> readDateIdeas(result.body, masker)
@@ -275,10 +260,11 @@ class GeminiService internal constructor(
             systemInstruction = ContentDto(listOf(textPart(prompt.systemInstruction))),
             contents = listOf(ContentDto(listOf(textPart(prompt.conversation)), role = "user")),
             generationConfig = GenerationConfigDto(
-                maxOutputTokens = config.maxOutputTokens,
-                thinkingConfig = ThinkingConfigDto(config.thinkingLevel),
+                // Thinking counts too, so a rewrite gets more room.
+                maxOutputTokens = if (prompt.isRewrite) config.readMaxOutputTokens else config.maxOutputTokens,
+                thinkingConfig = ThinkingConfigDto(if (prompt.isRewrite) config.rewriteThinkingLevel else config.thinkingLevel),
                 responseFormat = ResponseFormatDto(
-                    TextFormatDto(JSON_MIME_TYPE, ReplyPrompt.suggestionsSchema(prompt.count, prompt.includeLearnedFacts)),
+                    TextFormatDto(JSON_MIME_TYPE, ReplyPrompt.suggestionsSchema(prompt.count, prompt.includeLearnedFacts, prompt.isRewrite)),
                 ),
             ),
             store = false,
@@ -409,28 +395,12 @@ private fun modelAnswer(body: String): ModelAnswer {
 }
 
 /** Usable suggestions (and optional unconfirmed learned facts) from a successful answer, or what went wrong. */
-private fun readSuggestions(body: String, masker: Masker, request: PreparedReplyRequest): ReplyOutcome {
-    val answer = when (val read = modelAnswer(body)) {
-        is ModelAnswer.Written -> read
-        ModelAnswer.Blocked -> return ReplyOutcome.Blocked
-        ModelAnswer.Unreadable -> return ReplyOutcome.Unavailable
+private fun readSuggestions(body: String, masker: Masker, request: PreparedReplyRequest): ReplyOutcome =
+    when (val read = modelAnswer(body)) {
+        is ModelAnswer.Written -> suggestionsFrom(read.text, read.safetyStop, masker, request)
+        ModelAnswer.Blocked -> ReplyOutcome.Blocked
+        ModelAnswer.Unreadable -> ReplyOutcome.Unavailable
     }
-    val written = try {
-        SuggestionsJson.decodeFromString(ModelSuggestionsDto.serializer(), answer.text)
-    } catch (malformed: IllegalArgumentException) {
-        return if (answer.safetyStop) ReplyOutcome.Blocked else ReplyOutcome.Unavailable
-    }
-    // The rules tell Gemini to write nothing when it shouldn't.
-    if (written.suggestions.isEmpty()) return ReplyOutcome.Blocked
-    val usable = usableSuggestions(written.suggestions, masker, request.count)
-    if (usable.isEmpty()) return ReplyOutcome.Unavailable
-    val learned = if (request.askForLearnedFacts) {
-        usableLearnedFacts(written.learnedFacts, masker, request.profileFacts)
-    } else {
-        emptyList()
-    }
-    return ReplyOutcome.Suggestions(usable, learned)
-}
 
 /**
  * Learned facts from Gemini: unmasked, trimmed, checked against allowed categories and length
@@ -583,19 +553,25 @@ private fun readSenders(body: String, request: PreparedSortRequest): SenderSortO
  * trim, and drop any suggestion that's empty, too long, or still holds a placeholder (the model
  * invented or broke one). An explanation that's empty or too long is dropped on its own.
  */
-internal fun usableSuggestions(written: List<ModelSuggestionDto>, masker: Masker, count: Int): List<ReplySuggestion> {
+internal fun usableSuggestions(
+    written: List<ModelSuggestionDto>,
+    masker: Masker,
+    count: Int,
+    maxLength: Int = ReplyLimits.MAX_SUGGESTION_LENGTH,
+): List<ReplySuggestion> {
     val usable = ArrayList<ReplySuggestion>()
     for (item in written) {
         val text = masker.unmask(item.text).trimForGateway()
         val why = item.why?.let { masker.unmask(it).trimForGateway() }.orEmpty()
         if (text.isEmpty() ||
-            text.length > ReplyLimits.MAX_SUGGESTION_LENGTH ||
+            text.length > maxLength ||
             masker.hasUnresolvedPlaceholder(text) ||
             masker.hasUnresolvedPlaceholder(why)
         ) {
             continue
         }
-        usable += ReplySuggestion(text, why.takeIf { it.isNotEmpty() && it.length <= ReplyLimits.MAX_WHY_LENGTH })
+        val kind = RewriteKind.entries.firstOrNull { it.wireName == item.kind }
+        usable += ReplySuggestion(text, why.takeIf { it.isNotEmpty() && it.length <= ReplyLimits.MAX_WHY_LENGTH }, kind)
         if (usable.size == count) break
     }
     return usable

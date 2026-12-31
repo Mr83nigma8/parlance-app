@@ -12,6 +12,7 @@
     <string name="backup_unknown">Other data</string>
     <string name="backup_part_dashboard">Dashboard reminders</string>
     <string name="backup_part_voice">Writing styles</string>
+    <string name="backup_part_about_you">About you</string>
     <string name="backup_part_insights">Profile insights</string>
     <string name="backup_part_dates">Saved date ideas</string>
     <string name="backup_part_topics">Topic marks</string>

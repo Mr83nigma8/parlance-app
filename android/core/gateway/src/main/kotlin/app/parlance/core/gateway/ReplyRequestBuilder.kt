@@ -19,6 +19,8 @@ package app.parlance.core.gateway
  * @property freeTimes when he's free, in words. Never what's in his calendar.
  * @property fromProfile some of [profileFacts] are what the other person's own profile says.
  * @property spice how much heat, never more than fits: see [ReplyRequestBuilder.spiceThatFits].
+ * @property about what the owner has noted about himself, so ideas can say true things about him.
+ * @property turn which way he wants a rewrite of [draft] to go, or null for three different ones.
  */
 class PreparedReplyRequest internal constructor(
     val messages: List<ConversationMessage>,
@@ -38,7 +40,13 @@ class PreparedReplyRequest internal constructor(
     val fromProfile: Boolean = false,
     val freeTimes: List<String> = emptyList(),
     val spice: ReplySpice = ReplySpice.OFF,
+    val about: List<AboutNote> = emptyList(),
+    val turn: RewriteTurn? = null,
 ) {
+    /** The longest suggestion that's usable. A long message of his own may come back about as long. */
+    internal val maxSuggestionLength: Int
+        get() = if (draft == null) ReplyLimits.MAX_SUGGESTION_LENGTH else maxOf(ReplyLimits.MAX_SUGGESTION_LENGTH, rewriteLength(draft) + 200)
+
     /** The other person says they're under 18, in the chat or on their profile. */
     val showsUnder18: Boolean by lazy {
         messages.any { it.speaker == Speaker.THEM && saysUnder18(it.text) } ||
@@ -47,7 +55,7 @@ class PreparedReplyRequest internal constructor(
 
     override fun toString(): String =
         "PreparedReplyRequest(${messages.size} messages, ${names.size} names, ${profileFacts.size} profileFacts, " +
-            "goal=$goal, tone=$tone, count=$count, leftOut=$leftOutMessages, opener=$isOpener, learn=$askForLearnedFacts, styled=${writingStyle != null}, topic=${topic != null}, draft=${draft != null}, seen=${seenIdeas.size}, spice=$spice)"
+            "goal=$goal, tone=$tone, count=$count, leftOut=$leftOutMessages, opener=$isOpener, learn=$askForLearnedFacts, styled=${writingStyle != null}, topic=${topic != null}, draft=${draft != null}, seen=${seenIdeas.size}, spice=$spice, about=${about.size}, turn=$turn)"
 }
 
 /**
@@ -114,6 +122,8 @@ object ReplyRequestBuilder {
         fromProfile: Boolean = false,
         freeTimes: List<String> = emptyList(),
         spice: ReplySpice = ReplySpice.OFF,
+        about: List<AboutNote> = emptyList(),
+        turn: RewriteTurn? = null,
     ): PreparedReplyRequest? {
         require(count in 1..ReplyLimits.MAX_SUGGESTIONS) {
             "Ask for 1 to ${ReplyLimits.MAX_SUGGESTIONS} suggestions."
@@ -169,7 +179,27 @@ object ReplyRequestBuilder {
             fromProfile = fromProfile && cleanedProfile.isNotEmpty(),
             freeTimes = freeTimes.take(ReplyLimits.MAX_FREE_TIMES).mapNotNull(::oneLine),
             spice = spiceThatFits(spice, goal, theyWrote = ownDraft != null || keptMessages.any { it.speaker == Speaker.THEM }),
+            about = cleanAboutNotes(about),
+            turn = turn.takeIf { ownDraft != null },
         )
+    }
+
+    /** Each note on one line and never too long, blank and repeated ones dropped, as many as fit [ReplyLimits]. */
+    fun cleanAboutNotes(notes: List<AboutNote>): List<AboutNote> {
+        val kept = ArrayList<AboutNote>()
+        val seen = HashSet<String>()
+        var bytes = 2 // JSON list brackets
+        for (note in notes) {
+            if (kept.size == ReplyLimits.MAX_ABOUT_NOTES) break
+            val text = splitLongText(note.text.onOneLine(), ReplyLimits.MAX_ABOUT_NOTE_LENGTH).firstOrNull() ?: continue
+            if (!seen.add(text.lowercase())) continue
+            val topic = note.topic?.let { splitLongText(it.onOneLine(), ReplyLimits.MAX_ABOUT_TOPIC_LENGTH).firstOrNull() }
+            val size = utf8Size(GeminiJson.encodeToString(AboutNoteDto.serializer(), AboutNoteDto(text, topic))) + if (kept.isEmpty()) 0 else 1
+            if (bytes + size > ReplyLimits.MAX_ABOUT_BYTES) break
+            bytes += size
+            kept += AboutNote(text, topic)
+        }
+        return kept
     }
 
     /**
@@ -202,7 +232,7 @@ object ReplyRequestBuilder {
 
     /** One line, so it can't pass for another rule. Null when it's blank. */
     private fun oneLine(text: String): String? =
-        splitLongText(text.replace(Regex("\\s+"), " ").trimForGateway(), ReplyLimits.MAX_WRITING_STYLE_LENGTH).firstOrNull()
+        splitLongText(text.onOneLine(), ReplyLimits.MAX_WRITING_STYLE_LENGTH).firstOrNull()
 
     private class Part(val messageIndex: Int, val speaker: Speaker, val text: String) {
         val dto = MessageDto(speaker.wireName, text)
@@ -211,6 +241,13 @@ object ReplyRequestBuilder {
 
 /** Names to hide, trimmed, with blank or overlong ones dropped, up to [ReplyLimits.MAX_NAMES]. */
 internal fun cleanNames(names: List<String>): List<String> = ReplyRequestBuilder.inspectNames(names).usable
+
+private val SPACES = Regex("\\s+")
+
+private fun String.onOneLine(): String = replace(SPACES, " ").trimForGateway()
+
+/** The longest a rewrite of [draft] should be: as short as any idea, or with a little room around a long message. */
+internal fun rewriteLength(draft: String): Int = (draft.length + 150).coerceIn(300, 900)
 
 internal fun utf8Size(text: String): Int = text.encodeToByteArray().size
 

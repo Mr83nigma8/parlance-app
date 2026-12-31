@@ -29,6 +29,12 @@ object ReplyLimits {
     /** Characters of the owner's writing style summary (issue #142), and of a topic to bring up (issue #166). */
     const val MAX_WRITING_STYLE_LENGTH = 600
 
+    /** What the owner has noted about himself, all of it with every request (About you). */
+    const val MAX_ABOUT_NOTES = 80
+    const val MAX_ABOUT_NOTE_LENGTH = 300
+    const val MAX_ABOUT_TOPIC_LENGTH = 40
+    const val MAX_ABOUT_BYTES = 12 * 1024
+
     /** Characters of a tone in the owner's own words. */
     const val MAX_CUSTOM_TONE_LENGTH = 100
 

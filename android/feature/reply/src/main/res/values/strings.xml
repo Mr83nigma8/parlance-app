@@ -73,7 +73,7 @@
         <item quantity="other">%d confirmed details used</item>
     </plurals>
     <string name="reply_person_no_details">No confirmed details yet</string>
-    <string name="reply_person_mask_name">Hide their name from Gemini</string>
+    <string name="reply_person_mask_name">Hide their name from %1$s</string>
     <string name="reply_person_detected">Looks like %1$s (%2$s · %3$s). Use their profile?</string>
     <string name="reply_person_same_name">Is this the %1$s you know from %2$s? Say yes only if you\'re sure: names repeat.</string>
     <string name="reply_person_not_saved">%1$s isn\'t in People yet.</string>
@@ -219,11 +219,23 @@
     <string name="reply_spice_hot">Hot and heavy</string>
     <string name="reply_spice_note_off">Turn it up when things get hot, or when you\'d like them to.</string>
     <string name="reply_spice_note_warm_up">Flirtier and more charged, one step further than the chat so far.</string>
-    <string name="reply_spice_note_hot">Bold and steamy, for when it\'s already hot between you. It stays suggestive, because Gemini doesn\'t allow explicit messages.</string>
+    <string name="reply_spice_note_hot">Bold and steamy, for when it\'s already hot between you. It stays suggestive, because the AI doesn\'t allow explicit messages.</string>
     <string name="reply_spice_note_first">First messages go up to Warm it up. Hot and heavy starts once they\'ve written back.</string>
     <string name="reply_make_spicier">Make them spicier</string>
-    <string name="reply_cooled_down">Gemini wouldn\'t go as hot as you asked, so these are cooler.</string>
+    <string name="reply_cooled_down">%1$s wouldn\'t go as hot as you asked, so these are cooler.</string>
     <string name="reply_get_different">Get different ideas</string>
+
+    <!-- Who writes the ideas, once ChatGPT is connected in Settings (owner request, 2026-12-30). -->
+    <string name="reply_writer_title">Who writes</string>
+    <string name="reply_writer_gemini">Gemini</string>
+    <string name="reply_writer_chatgpt">ChatGPT</string>
+    <string name="reply_written_by">Written by %1$s</string>
+    <string name="reply_chatgpt_limit">Your ChatGPT allowance is used up for now.</string>
+    <string name="reply_chatgpt_sign_in">ChatGPT needs you to sign in again, in Settings.</string>
+    <string name="reply_chatgpt_no_plan">ChatGPT didn\'t let Parlance use your plan. Settings says more.</string>
+    <string name="reply_chatgpt_needs_update">ChatGPT refused Parlance\'s request, so Parlance needs an update. Tell Claude what happened.</string>
+    <string name="reply_chatgpt_unavailable">ChatGPT couldn\'t answer right now.</string>
+    <string name="reply_gemini_instead">%1$s Gemini wrote these instead.</string>
 
     <!-- The chat Parlance read, folded away so the ideas come first. -->
     <string name="reply_card_chat">Your chat</string>
@@ -275,21 +287,32 @@
         <item quantity="other">You\'ve used today\'s limit of %d requests. The count starts again at midnight, or you can raise the limit in Settings.</item>
     </plurals>
     <string name="reply_problem_quota">Gemini says your key is out of quota or credit, or billing isn\'t set up for it. Check aistudio.google.com/billing, or try again later.</string>
-    <string name="reply_problem_no_connection">Couldn\'t reach Gemini. Check your internet connection and try again.</string>
+    <string name="reply_problem_no_connection">Couldn\'t reach %1$s. Check your internet connection and try again.</string>
     <string name="reply_problem_needs_update">Gemini refused Parlance\'s request, so Parlance needs an update. Tell Claude what happened.</string>
-    <string name="reply_problem_blocked">Gemini wouldn\'t suggest replies for this conversation.</string>
-    <string name="reply_problem_blocked_spicy">Gemini wouldn\'t write these this spicy. Turn Spice down a step and try again.</string>
+    <string name="reply_problem_blocked">%1$s wouldn\'t suggest replies for this conversation.</string>
+    <string name="reply_problem_blocked_rewrite">%1$s wouldn\'t write this one. Try saying it another way.</string>
     <string name="reply_problem_under_18">They say they\'re under 18, so Parlance won\'t write replies here. To close the chat, set the goal to End it kindly.</string>
     <string name="reply_problem_unavailable">Reply ideas aren\'t available right now. Try again in a moment.</string>
     <string name="reply_open_settings">Open Settings</string>
 
     <!-- On-device draft and reply tips (issue #188). -->
-    <string name="reply_check_own_title">Check my own message</string>
-    <string name="reply_check_own_note">Tips are made on your phone, and nothing here is saved. Rewrite with Gemini sends this message and the chat to Gemini, the same way as for reply ideas.</string>
-    <string name="reply_check_own_hint">Write or paste a message you plan to send</string>
+    <string name="reply_check_own_title">Say it in your words</string>
+    <string name="reply_check_own_note">Type a message or just the idea. Rough is fine. %1$s works it into messages that fit them, from their profile, the chat and what Parlance knows about you.</string>
+    <string name="reply_check_own_private">Tips come up as you type and stay on your phone. Your words go to %1$s only when you tap one of these.</string>
+    <string name="reply_check_own_hint">Something about her music, then ask her out</string>
     <string name="reply_rewrite">Rewrite with Gemini</string>
+    <string name="reply_rewrite_chatgpt">Rewrite with ChatGPT</string>
     <string name="reply_rewriting">Rewriting…</string>
-    <string name="reply_use_rewrite">Use this one</string>
+    <string name="reply_rewrite_again">Rewrite it differently</string>
+    <string name="reply_turn_shorter">Shorter</string>
+    <string name="reply_turn_funnier">Funnier</string>
+    <string name="reply_turn_flirtier">Flirtier</string>
+    <string name="reply_turn_deeper">More heartfelt</string>
+    <string name="reply_kind_yours">Closest to yours</string>
+    <string name="reply_kind_them">Made for them</string>
+    <string name="reply_kind_fresh">A fresh take</string>
+    <string name="reply_use_rewrite">Edit it</string>
+    <string name="reply_about_you">Tell Parlance about you, so ideas sound like you</string>
     <string name="reply_tip_caution">Heads up</string>
     <string name="reply_tip_info">Tip</string>
     <string name="reply_tip_dismiss">Dismiss</string>

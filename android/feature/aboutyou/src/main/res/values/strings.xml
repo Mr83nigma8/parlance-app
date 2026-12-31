@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="about_you_title">About you</string>
+    <string name="about_you_back">Back</string>
+    <string name="about_you_intro">What you love, how you joke, what you\'re looking for. Reply ideas, rewrites and date ideas use it, so they sound like you and only say things that are true.</string>
+
+    <!-- Bringing it over. -->
+    <string name="about_you_bring_title">Bring over what ChatGPT knows</string>
+    <string name="about_you_bring_ask">1. Tap Ask ChatGPT. It opens with a question about you. If the message box is empty, touch and hold it and tap Paste. Then send it.</string>
+    <string name="about_you_bring_copy">2. Copy ChatGPT\'s answer with the copy button under it.</string>
+    <string name="about_you_bring_paste">3. Come back here and tap Paste the answer.</string>
+    <string name="about_you_ask_chatgpt">Ask ChatGPT</string>
+    <string name="about_you_paste">Paste the answer</string>
+    <string name="about_you_copy_question">Copy the question</string>
+    <string name="about_you_question_copied">Question copied</string>
+    <string name="about_you_other_assistants">The same question works in Gemini or Claude.</string>
+    <string name="about_you_question_label">Question for ChatGPT</string>
+
+    <!-- The notes. -->
+    <string name="about_you_notes_title">What Parlance knows</string>
+    <string name="about_you_notes_hint">Tap a note to change it. Take out anything that\'s wrong or that you\'d rather keep to yourself.</string>
+    <string name="about_you_empty">Nothing yet. Bring it over from ChatGPT, or type something yourself.</string>
+    <string name="about_you_own_topic">More about you</string>
+    <string name="about_you_add_label">Add something yourself</string>
+    <string name="about_you_add_example">Makes the best chili in the family</string>
+    <string name="about_you_add">Add</string>
+    <string name="about_you_remove">Remove</string>
+    <string name="about_you_remove_this">Remove: %1$s</string>
+    <string name="about_you_save">Save</string>
+    <string name="about_you_cancel">Cancel</string>
+
+    <!-- What just happened. -->
+    <plurals name="about_you_added">
+        <item quantity="one">%d note came over. Remove it if it\'s wrong.</item>
+        <item quantity="other">%d notes came over. Remove any that are wrong or that you\'d rather keep to yourself.</item>
+    </plurals>
+    <plurals name="about_you_replaced">
+        <item quantity="one">%d note took the place of the last answer. What you wrote yourself is still here.</item>
+        <item quantity="other">%d notes took the place of the last answer. What you wrote yourself is still here.</item>
+    </plurals>
+    <string name="about_you_removed">Removed.</string>
+    <string name="about_you_undo">Undo</string>
+    <string name="about_you_all_deleted">Everything about you is deleted.</string>
+    <string name="about_you_thats_the_question">That\'s still the question. Copy ChatGPT\'s answer first, then paste it here.</string>
+    <string name="about_you_nothing_to_paste">There\'s no answer to paste yet. Copy ChatGPT\'s answer first.</string>
+    <string name="about_you_not_saved">That couldn\'t be saved. Try again.</string>
+    <string name="about_you_nowhere">ChatGPT couldn\'t be opened. The question is copied, so you can paste it there yourself.</string>
+
+    <!-- Choices. -->
+    <string name="about_you_use">Use these in ideas</string>
+    <string name="about_you_use_note">Off keeps your notes here without using them.</string>
+    <string name="about_you_private">Your notes are stored encrypted on your phone. They go to Gemini, or to ChatGPT if it writes your replies, only along with something you ask for, the way your chats do, with phone numbers, email addresses and links hidden.</string>
+    <string name="about_you_delete">Delete everything about me</string>
+    <string name="about_you_delete_title">Delete everything about you?</string>
+    <string name="about_you_delete_text">Your notes are deleted from this phone. You can\'t undo this.</string>
+    <string name="about_you_delete_confirm">Delete</string>
+    <string name="about_you_unreadable">Your phone can\'t open your saved notes, for example after its secure storage was reset. Nothing has been changed. Delete them to start again.</string>
+</resources>

@@ -216,6 +216,7 @@ private fun ChoiceRow(label: String, id: String, checked: Boolean, enabled: Bool
 private fun partTitle(id: String) = when (id) {
     "dashboard" -> R.string.backup_part_dashboard
     "voice" -> R.string.backup_part_voice
+    "aboutyou" -> R.string.backup_part_about_you
     "insights" -> R.string.backup_part_insights
     "dates" -> R.string.backup_part_dates
     "topics" -> R.string.backup_part_topics

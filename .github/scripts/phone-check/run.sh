@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Starts an Android emulator the size of the Galaxy Z Fold8, an invented dating site and a stand-in
-# for Gemini, then runs the phone check. Pictures of each step end up in the out folder.
+# Starts an Android emulator the size of the Galaxy Z Fold8, an invented dating site and stand-ins
+# for Gemini and ChatGPT, then runs the phone check. Pictures of each step end up in the out folder.
 set -euo pipefail
 work="$1"
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -68,7 +68,9 @@ for scale in window_animation_scale transition_animation_scale; do adb shell set
 adb shell settings put system screen_off_timeout 1800000
 adb shell svc power stayon true
 adb shell settings put secure show_ime_with_hard_keyboard 1
-adb shell "echo 'chrome --disable-fre --no-default-browser-check --no-first-run' > /data/local/tmp/chrome-command-line"
+# The browser takes the certificate made for ChatGPT's stand-in, and only that one.
+spki="$(openssl x509 -in "$work/ca.pem" -pubkey -noout | openssl pkey -pubin -outform der | openssl dgst -sha256 -binary | base64)"
+adb shell "echo 'chrome --disable-fre --no-default-browser-check --no-first-run --ignore-certificate-errors-spki-list=$spki' > /data/local/tmp/chrome-command-line"
 adb shell "mkdir -p /data/local/tmp/check && chmod 777 /data/local/tmp/check"
 
 adb shell pm grant com.android.chrome android.permission.POST_NOTIFICATIONS || true
@@ -101,7 +103,20 @@ grep -E "^OK|^FAILURES|Tests run|^[0-9]+\) |Process crashed" "$out/logic.txt" | 
 grep -E -A 6 "^[0-9]+\) " "$out/logic.txt" | cut -c1-240 | head -200 || true
 grep -q "^OK (" "$out/logic.txt" || status=1
 
-timeout 1800 adb shell am instrument -w -r -e class app.parlance.phonecheck.PhoneCheckTest "$runner" > "$out/results.txt" 2>&1 || status=1
+# What OpenAI itself answers to the request Parlance makes. Nobody signs in, and it may well turn a
+# computer in the cloud away, so this is only to look at.
+echo "== OpenAI's own sign-in"
+curl -s -m 20 https://auth.openai.com/.well-known/openid-configuration > "$work/openai.json" || true
+grep -E 'issuer|_endpoint"|jwks_uri|code_challenge|S256' "$work/openai.json" || true
+if page="$(python3 -I "$here/openai_page.py" "$work/openai.json")"; then
+  curl -s -m 20 -o /dev/null -w '%{http_code} %{redirect_url}\n' "$page" | cut -c1-400 || true
+  adb shell "am start -W -a android.intent.action.VIEW -d '$page' com.android.chrome" > /dev/null 2>&1 || true
+  sleep 20
+  adb shell screencap -p /data/local/tmp/check/00-openai.png || true
+  adb shell am force-stop com.android.chrome || true
+fi
+
+timeout 2100 adb shell am instrument -w -r -e class app.parlance.phonecheck.PhoneCheckTest "$runner" > "$out/results.txt" 2>&1 || status=1
 adb pull /data/local/tmp/check "$out/pictures" > /dev/null 2>&1 || true
 adb logcat -d > "$out/logcat.txt" || true
 grep -E "^INSTRUMENTATION_STATUS: (test|stack|said)=|^OK|^FAILURES|Tests run|Exception|Error" "$out/results.txt" | uniq | head -120 || true
@@ -109,7 +124,7 @@ grep -E "FATAL EXCEPTION" -A 25 "$out/logcat.txt" | head -80 || true
 grep -q "^OK (" "$out/results.txt" || status=1
 cat "$out/start-times.txt" || true
 grep -aE "AndroidRuntime|ActivityTaskManager: START|parlance.*(E|W) |ANR in" "$out/logcat.txt" | grep -avE "chrome" | cut -c1-260 | tail -60 || true
-echo "== Gemini's stand-in"; tail -20 "$out/fake.log" || true
+echo "== The stand-ins"; tail -20 "$out/fake.log" || true
 grep -aE "javax.net.ssl|CertPath|SSLHandshake|okhttp" "$out/logcat.txt" | head -20 || true
 python3 -I "$here/sheets.py" "$out" || true
 exit "$status"
