@@ -417,6 +417,9 @@ class PhoneCheckTest {
         check(!device.hasObject(By.pkg(APP).textContains("test site"))) { "The page's title came in as a message." }
         shot("words")
         repeat(3) { device.swipe(device.displayWidth / 2, device.displayHeight * 3 / 10, device.displayWidth / 2, device.displayHeight * 9 / 10, 15) }
+        // A tap while the page still moves only stops it.
+        device.waitForIdle()
+        Thread.sleep(2_000)
         tapText("Wrong or missing?")
         // Android asks first whether Parlance may see the screen.
         val yes = By.pkg("com.android.systemui").clazz("android.widget.Button").text(Pattern.compile("(?i)(share|start|next).*"))
